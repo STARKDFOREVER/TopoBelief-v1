@@ -44,11 +44,13 @@ from topobelief.models.probe.tristate_evidence import TriStateEvidenceAggregator
 class TopoBeliefWorldModel(nn.Module):
     """Single coherent architectural spine for TopoBelief / Topo-UNIQUE across all stages & online loop.
 
-        Guarantees identical tensor contracts, coordinate frames, and upstream backbone wiring
-        across Stage 1 (Privileged Teacher), Stage 2 (JEPA + STC-Flow), Stage 3 (Probe + Calibration),
-        and Algorithm 1 (20-30 Hz Online Strategic Planning with optional Action Expert & UNIQUE Executor).
+            Guarantees identical tensor contracts, coordinate frames, and upstream backbone wiring
+            across Stage 1 (Privileged Teacher), Stage 2 (JEPA + STC-Flow), Stage 3 (Probe + Calibration),
+            and Algorithm 1 (20-30 Hz Online Strategic Planning with optional Action Expert & UNIQUE Executor).
 
-    中文说明：`TopoBeliefWorldModel` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`TopoBeliefWorldModel` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`from_config`、`configure_stage`、`_set_grad`、`encode_scene`、`imagine_coupled_scenarios`、`query_topology` 等。
     """
 
     def __init__(
@@ -81,7 +83,11 @@ class TopoBeliefWorldModel(nn.Module):
     ) -> "TopoBeliefWorldModel":
         """Construct the complete unified world model from a Hydra DictConfig.
 
-        中文：实现 `TopoBeliefWorldModel.from_config` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefWorldModel.from_config` 功能逻辑。
+        - 输入：`cfg`、`include_teacher` (bool)、`include_evidence` (bool)。
+        - 输出：`'TopoBeliefWorldModel'` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         encoder = SCENE_ENCODER_REGISTRY.build(cfg.model.jepa.encoder)
         upstream_pred = getattr(getattr(encoder, "backbone_hub", None), "predictor_ext", None)
@@ -163,7 +169,11 @@ class TopoBeliefWorldModel(nn.Module):
     def configure_stage(self, stage: str | int) -> None:
         """Enforce exact module freeze/remove protocol across training stages & online inference.
 
-        中文：实现 `TopoBeliefWorldModel.configure_stage` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefWorldModel.configure_stage` 功能逻辑。
+        - 输入：`stage` (str | int)。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         stage_s = str(stage).lower()
         if stage_s == "1":
@@ -196,7 +206,11 @@ class TopoBeliefWorldModel(nn.Module):
     def _set_grad(module: Optional[nn.Module], flag: bool) -> None:
         """Execute `_set_grad`.
 
-        中文：实现 `TopoBeliefWorldModel._set_grad` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefWorldModel._set_grad` 功能逻辑。
+        - 输入：`module` (Optional[nn.Module])、`flag` (bool)。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         if module is None:
             return
@@ -207,7 +221,11 @@ class TopoBeliefWorldModel(nn.Module):
     def encode_scene(self, history: ObservationHistory) -> LatentContext:
         """Execute `encode_scene`.
 
-        中文：实现 `TopoBeliefWorldModel.encode_scene` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefWorldModel.encode_scene` 功能逻辑。
+        - 输入：`history` (ObservationHistory)。
+        - 输出：`LatentContext` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         return self.jepa.encode_context(history)
 
@@ -220,7 +238,11 @@ class TopoBeliefWorldModel(nn.Module):
     ) -> CoupledScenarios:
         """Execute `imagine_coupled_scenarios`.
 
-        中文：实现 `TopoBeliefWorldModel.imagine_coupled_scenarios` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefWorldModel.imagine_coupled_scenarios` 功能逻辑。
+        - 输入：`z_t` (LatentContext)、`history` (ObservationHistory)、`num_scenarios` (int)、`ode_steps` (int)。
+        - 输出：`CoupledScenarios` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         return self.flow.sample(
             z_t=z_t,
@@ -239,7 +261,11 @@ class TopoBeliefWorldModel(nn.Module):
     ) -> ClearanceOutput:
         """Execute `query_topology`.
 
-        中文：实现 `TopoBeliefWorldModel.query_topology` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefWorldModel.query_topology` 功能逻辑。
+        - 输入：`scenarios` (CoupledScenarios)、`query` (CurveQuery)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`ClearanceOutput` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         return self.probe(scenarios.scene_codes, query, z_t=z_t, history=history)
 
@@ -251,7 +277,11 @@ class TopoBeliefWorldModel(nn.Module):
     ):
         """Execute `generate_candidates`.
 
-        中文：实现 `TopoBeliefWorldModel.generate_candidates` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefWorldModel.generate_candidates` 功能逻辑。
+        - 输入：`observer_state` (torch.Tensor)、`scenarios` (CoupledScenarios)、`z_t` (Optional[LatentContext])。
+        - 输出：返回计算结果张量/字典/对象。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         if isinstance(self.candidate_gen, HybridProposalGenerator):
             return self.candidate_gen.generate(observer_state, scenarios, z_t=z_t)
@@ -266,7 +296,11 @@ class TopoBeliefWorldModel(nn.Module):
     ) -> Tuple[StrategicDecision, CoupledScenarios, LatentContext]:
         """Execute `plan_strategic_maneuver`.
 
-        中文：实现 `TopoBeliefWorldModel.plan_strategic_maneuver` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefWorldModel.plan_strategic_maneuver` 功能逻辑。
+        - 输入：`history` (ObservationHistory)、`num_scenarios` (int)、`ode_steps` (int)。
+        - 输出：`Tuple[StrategicDecision, CoupledScenarios, LatentContext]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
         """
         z_t = self.encode_scene(history)
         scenarios = self.imagine_coupled_scenarios(z_t, history, num_scenarios, ode_steps)

@@ -25,10 +25,12 @@ from topobelief.models.planner.branch_evaluator import _compute_stage_utilities
 class ClairvoyantEvaluator(BaseStrategicEvaluator):
     """Table 3 ablation 4: Clairvoyant average sum_j w_j max_{A'} U(A', omega^{(j)}).
 
-        Assumes the observer magically learns the exact hidden scenario omega^{(j)} before recourse,
-        providing the Proposition 4 upper bound V_clair(A) >= V_cont(A).
+            Assumes the observer magically learns the exact hidden scenario omega^{(j)} before recourse,
+            providing the Proposition 4 upper bound V_clair(A) >= V_cont(A).
 
-    中文说明：`ClairvoyantEvaluator` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`ClairvoyantEvaluator` 核心模块类（继承自 `BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`compute_clairvoyant_from_utilities`、`evaluate`。
     """
 
     def __init__(
@@ -56,7 +58,11 @@ class ClairvoyantEvaluator(BaseStrategicEvaluator):
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """Compute V_clair(A) = sum_j w_j max_{A'} U(A', omega^{(j)}).
 
-        中文：计算或获取 `compute_clairvoyant_from_utilities` 对应的几何/张量/统计结果。
+        中文说明：
+        - 作用：实现 `ClairvoyantEvaluator.compute_clairvoyant_from_utilities` 功能逻辑。
+        - 输入：`stage1_util` (torch.Tensor)、`stage2_util` (torch.Tensor)、`prior_weights` (Optional[torch.Tensor])。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         B, K, S = stage1_util.shape
         if prior_weights is None:
@@ -83,7 +89,11 @@ class ClairvoyantEvaluator(BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `ClairvoyantEvaluator.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `ClairvoyantEvaluator.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         _, u_s1, u_s2 = _compute_stage_utilities(
             candidates=candidates,
@@ -113,7 +123,9 @@ class ClairvoyantEvaluator(BaseStrategicEvaluator):
 class OpenLoopExpectedEvaluator(BaseStrategicEvaluator):
     """Table 3 ablation 5: Open-loop expected visibility without recourse branching.
 
-    中文说明：`OpenLoopExpectedEvaluator` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`OpenLoopExpectedEvaluator` 核心模块类（继承自 `BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`evaluate`。
     """
 
     def __init__(
@@ -143,7 +155,11 @@ class OpenLoopExpectedEvaluator(BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `OpenLoopExpectedEvaluator.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `OpenLoopExpectedEvaluator.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         _, u_s1, u_s2 = _compute_stage_utilities(
             candidates=candidates,

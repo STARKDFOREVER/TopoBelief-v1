@@ -14,10 +14,12 @@ from typing import Dict, Optional
 class ExperimentLogger:
     """Writes per-epoch and per-step scalar metrics to both console and a JSONL file.
 
-        Keeps zero external dependencies (no wandb/tensorboard required) while making
-        loss curves, gradient norms, and calibration metrics trivial to inspect or plot.
+            Keeps zero external dependencies (no wandb/tensorboard required) while making
+            loss curves, gradient norms, and calibration metrics trivial to inspect or plot.
 
-    中文说明：`ExperimentLogger` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`ExperimentLogger` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`log`。
     """
 
     def __init__(self, log_dir: str | Path, stage_name: str) -> None:
@@ -37,7 +39,11 @@ class ExperimentLogger:
     ) -> None:
         """Execute `log`.
 
-        中文：实现 `ExperimentLogger.log` 核心逻辑。
+        中文说明：
+        - 作用：实现 `ExperimentLogger.log` 功能逻辑。
+        - 输入：`metrics` (Dict[str, float])、`step` (int)、`epoch` (Optional[int])、`split` (str)、`print_console` (bool)。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：将内存中的数组/指标结构化序列化并写入磁盘文件（.npz/.mat/.json/.csv）。
         """
         record: Dict[str, object] = {
             "stage": self.stage_name,

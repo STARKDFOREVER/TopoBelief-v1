@@ -41,9 +41,13 @@ def _unproject_depth_obstacle_points(
 ) -> Optional[torch.Tensor]:
     """Subsample real-depth frame D_t into a compact 3D world-frame obstacle point cloud [B, M, 3].
 
-        Returns None when depth is missing or contains no valid metric measurements (pure-RGB mode).
+            Returns None when depth is missing or contains no valid metric measurements (pure-RGB mode).
 
-    中文：实现 `_unproject_depth_obstacle_points` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_unproject_depth_obstacle_points` 功能逻辑。
+    - 输入：`history` (Optional[ObservationHistory])、`max_points` (int)、`min_depth` (float)、`max_depth` (float)。
+    - 输出：`Optional[torch.Tensor]` 类型结果。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     if history is None or history.depth is None:
         return None
@@ -94,7 +98,9 @@ def _unproject_depth_obstacle_points(
 class DecoupledSafetyPassthrough(nn.Module):
     """Preserves original v1 behavior: passes StrategicDecision directly to downstream filter.
 
-    中文说明：`DecoupledSafetyPassthrough` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`DecoupledSafetyPassthrough` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`refine`。
     """
 
     def refine(
@@ -108,7 +114,11 @@ class DecoupledSafetyPassthrough(nn.Module):
     ) -> Tuple[StrategicDecision, Dict[str, float]]:
         """Execute `refine`.
 
-        中文：实现 `DecoupledSafetyPassthrough.refine` 核心逻辑。
+        中文说明：
+        - 作用：实现 `DecoupledSafetyPassthrough.refine` 功能逻辑。
+        - 输入：`decision` (StrategicDecision)、`history` (Optional[ObservationHistory])、`scenarios` (Optional[CoupledScenarios])、`probe_fn` (Optional[ProbeFn])、`z_t` (Optional[LatentContext])、`prev_trajectory` (Optional[torch.Tensor])。
+        - 输出：`Tuple[StrategicDecision, Dict[str, float]]` 类型结果。
+        - 计算方法：在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
         """
         del prev_trajectory
         return decision, {"executor_ms": 0.0, "cascaded_active": 0.0}
@@ -118,14 +128,16 @@ class DecoupledSafetyPassthrough(nn.Module):
 class TemporalCascadedMPCExecutor(nn.Module):
     """Two-phase Temporal-Cascaded Multi-Fidelity Trajectory Optimizer (Topo-UNIQUE).
 
-        Uses 1-shot Real-Time Iteration (RTI) supporting-hyperplane linearization of TopoBelief's
-        1-Lipschitz clearance probe before the inner MPC loop:
-            m_hat(p) approx m_0 + <grad_p m_0, p - p_0>
-        cutting neural probe overhead by >10x while propagating topological clearance gradients
-        directly into near-horizon Phase-1 control. In pure-RGB deployments where depth is absent
-        or invalid, automatically activates a 1-shot RTI single-point SDF safety hyperplane fallback.
+            Uses 1-shot Real-Time Iteration (RTI) supporting-hyperplane linearization of TopoBelief's
+            1-Lipschitz clearance probe before the inner MPC loop:
+                m_hat(p) approx m_0 + <grad_p m_0, p - p_0>
+            cutting neural probe overhead by >10x while propagating topological clearance gradients
+            directly into near-horizon Phase-1 control. In pure-RGB deployments where depth is absent
+            or invalid, automatically activates a 1-shot RTI single-point SDF safety hyperplane fallback.
 
-    中文说明：`TemporalCascadedMPCExecutor` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`TemporalCascadedMPCExecutor` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_rollout_two_phase`、`_expand_scenario_inputs`、`_compute_rti_topo_linearization`、`_compute_rti_point_safety_linearization`、`refine`。
     """
 
     def __init__(
@@ -183,7 +195,11 @@ class TemporalCascadedMPCExecutor(nn.Module):
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """Integrate Phase 1 (HF) then Phase 2 (LF) with exact (p, v, a) boundary coupling.
 
-        中文：实现 `TemporalCascadedMPCExecutor._rollout_two_phase` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TemporalCascadedMPCExecutor._rollout_two_phase` 功能逻辑。
+        - 输入：`p0` (torch.Tensor)、`v0` (torch.Tensor)、`a0` (torch.Tensor)、`j_hf` (torch.Tensor)、`j_lf` (torch.Tensor)。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
         """
         p, v, a = p0, v0, a0
         pts_hf, acc_hf = [], []
@@ -221,7 +237,11 @@ class TemporalCascadedMPCExecutor(nn.Module):
     ) -> Tuple[torch.Tensor, Optional[LatentContext], Optional[ObservationHistory]]:
         """Execute `_expand_scenario_inputs`.
 
-        中文：实现 `TemporalCascadedMPCExecutor._expand_scenario_inputs` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TemporalCascadedMPCExecutor._expand_scenario_inputs` 功能逻辑。
+        - 输入：`scenarios` (CoupledScenarios)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`Tuple[torch.Tensor, Optional[LatentContext], Optional[ObservationHistory]]` 类型结果。
+        - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         sc_all = scenarios.scene_codes.detach().clone()
         B, S = sc_all.shape[0], sc_all.shape[1]
@@ -274,7 +294,11 @@ class TemporalCascadedMPCExecutor(nn.Module):
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """Multi-scenario risk-weighted 1-shot RTI linearization preserving coupled (xi^{G,(j)}, X^{T,(j)}).
 
-        中文：实现 `TemporalCascadedMPCExecutor._compute_rti_topo_linearization` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TemporalCascadedMPCExecutor._compute_rti_topo_linearization` 功能逻辑。
+        - 输入：`p_lin_hf` (torch.Tensor)、`p_lin_lf` (torch.Tensor)、`scenarios` (CoupledScenarios)、`hf_idx` (int)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext]) 等共 7 个参数。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         B, S, H_sc, _ = scenarios.target_trajs.shape
         mid_t = min(hf_idx, H_sc - 1)
@@ -324,10 +348,14 @@ class TemporalCascadedMPCExecutor(nn.Module):
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """Pure-RGB 1-shot RTI single-point obstacle clearance linearization via the 1-Lipschitz probe.
 
-                Uses degenerate zero-length segments [p, p] so any ProbeFn callable evaluates exact
-                pointwise obstacle clearance F_psi(p; xi^{G,(j)}) under all locked scenarios.
+                        Uses degenerate zero-length segments [p, p] so any ProbeFn callable evaluates exact
+                        pointwise obstacle clearance F_psi(p; xi^{G,(j)}) under all locked scenarios.
 
-        中文：实现 `TemporalCascadedMPCExecutor._compute_rti_point_safety_linearization` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TemporalCascadedMPCExecutor._compute_rti_point_safety_linearization` 功能逻辑。
+        - 输入：`p_lin_hf` (torch.Tensor)、`p_lin_lf` (torch.Tensor)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         B, S = scenarios.scene_codes.shape[0], scenarios.scene_codes.shape[1]
         p_h = p_lin_hf.detach().clone().requires_grad_(True)  # [B, 3]
@@ -371,7 +399,11 @@ class TemporalCascadedMPCExecutor(nn.Module):
     ) -> Tuple[StrategicDecision, Dict[str, float]]:
         """Refine selected strategic trajectory via 1-shot RTI Temporal-Cascaded Multi-Fidelity MPC.
 
-        中文：实现 `TemporalCascadedMPCExecutor.refine` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TemporalCascadedMPCExecutor.refine` 功能逻辑。
+        - 输入：`decision` (StrategicDecision)、`history` (Optional[ObservationHistory])、`scenarios` (Optional[CoupledScenarios])、`probe_fn` (Optional[ProbeFn])、`z_t` (Optional[LatentContext])、`prev_trajectory` (Optional[torch.Tensor])。
+        - 输出：`Tuple[StrategicDecision, Dict[str, float]]` 类型结果。
+        - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         ref_traj = decision.best_trajectory  # [B, H, 3]
         B, H, _ = ref_traj.shape

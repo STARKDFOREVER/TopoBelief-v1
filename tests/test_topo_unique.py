@@ -32,7 +32,11 @@ CONFIG_DIR = str((Path(__file__).resolve().parents[1] / "configs").resolve())
 def test_flow_action_expert_ot_cfm_loss_and_hybrid_proposals() -> None:
     """Execute `test_flow_action_expert_ot_cfm_loss_and_hybrid_proposals`.
 
-    中文：回归单元测试，验证 `test_flow_action_expert_ot_cfm_loss_and_hybrid_proposals` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_flow_action_expert_ot_cfm_loss_and_hybrid_proposals`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；按配置权重加权聚合各子项损失并返回标量总损失及分项指标字典。
     """
     B, S, H = 2, 4, 12
     expert = FlowMatchingActionExpert(context_dim=32, hidden_dim=64, num_proposals=6, ode_steps=2)
@@ -65,7 +69,11 @@ def test_flow_action_expert_ot_cfm_loss_and_hybrid_proposals() -> None:
 def test_temporal_cascaded_mpc_executor_refinement_and_bounds() -> None:
     """Execute `test_temporal_cascaded_mpc_executor_refinement_and_bounds`.
 
-    中文：回归单元测试，验证 `test_temporal_cascaded_mpc_executor_refinement_and_bounds` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_temporal_cascaded_mpc_executor_refinement_and_bounds`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
     """
     env = SyntheticBifurcationEnv(history_len=2, img_height=32, img_width=32, episode_steps=5)
     hist, _ = env.reset(seed=7)
@@ -99,7 +107,11 @@ def test_dense_voxel_decoder_ablation_and_pure_action_expert_e2e() -> None:
     # 1. Direct DenseVoxelDecoderProbe contract
     """Execute `test_dense_voxel_decoder_ablation_and_pure_action_expert_e2e`.
 
-    中文：回归单元测试，验证 `test_dense_voxel_decoder_ablation_and_pure_action_expert_e2e` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_dense_voxel_decoder_ablation_and_pure_action_expert_e2e`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     probe = DenseVoxelDecoderProbe(scene_code_dim=32, voxel_res=32, num_anchors=6)
     sc = torch.randn(1, 2, 4, 32)
@@ -136,7 +148,11 @@ def test_dense_voxel_decoder_ablation_and_pure_action_expert_e2e() -> None:
 def test_sota_baselines_end_to_end():
     """Verify Elastic-Tracker, TD-MPC2, and OA-VAT PPO-RL baselines instantiate & plan cleanly.
 
-    中文：回归单元测试，验证 `test_sota_baselines_end_to_end` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_sota_baselines_end_to_end`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态或执行副作用）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
     """
     from pathlib import Path
     from hydra import compose, initialize_config_dir
@@ -164,7 +180,11 @@ def test_sota_baselines_end_to_end():
 def test_jepa_topology_fusion_and_lipschitz_bound():
     """Verify JEPA latent tokens actively modulate LipschitzCurveProbe while preserving Lip <= 1.
 
-    中文：回归单元测试，验证 `test_jepa_topology_fusion_and_lipschitz_bound` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_jepa_topology_fusion_and_lipschitz_bound`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态或执行副作用）。
+    - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
     """
     import torch
     from topobelief.core.types import CurveQuery, LatentContext
@@ -201,7 +221,11 @@ def test_jepa_topology_fusion_and_lipschitz_bound():
 def test_stateful_online_temporal_pipeline():
     """Verify TopoBeliefOnlinePipeline maintains temporal latent EMA, warm-start, and clean reset.
 
-    中文：回归单元测试，验证 `test_stateful_online_temporal_pipeline` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_stateful_online_temporal_pipeline`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态或执行副作用）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；构造确定性输入张量或临时测试夹具，运行目标模块并断言输出维度、有限性与数学性质。
     """
     from pathlib import Path
     from hydra import compose, initialize_config_dir
@@ -243,7 +267,11 @@ def test_stateful_online_temporal_pipeline():
 def test_refactored_jepa_predictor_ema_fmap_and_conf_loss():
     """Verify online jepa.predictor activation, synced EMA feature_map, ActionExpert obstacle fusion & l_conf.
 
-    中文：回归单元测试，验证 `test_refactored_jepa_predictor_ema_fmap_and_conf_loss` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_refactored_jepa_predictor_ema_fmap_and_conf_loss`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态或执行副作用）。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     from hydra import compose, initialize_config_dir
     import topobelief.models  # noqa

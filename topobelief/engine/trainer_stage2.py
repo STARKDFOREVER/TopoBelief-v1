@@ -22,7 +22,9 @@ from topobelief.models.planner.action_expert import FlowMatchingActionExpert
 class Stage2WorldFlowTrainer(BaseStageTrainer):
     """Freezes privileged teacher T_eta and jointly optimizes DenseRGBDJEPA + STC-Flow + Action Expert.
 
-    中文说明：`Stage2WorldFlowTrainer` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`Stage2WorldFlowTrainer` 核心模块类（继承自 `BaseStageTrainer`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_build_oracle_los_action`、`_forward_batch`、`train_step`、`val_step`、`build_checkpoint_payload`、`fit`。
     """
 
     stage_name = "stage2_world_flow"
@@ -67,7 +69,11 @@ class Stage2WorldFlowTrainer(BaseStageTrainer):
     ) -> torch.Tensor:
         """Compute obstacle- & LOS-clearance-verified strategic endpoint [d_fwd, d_lat, d_up, v_fwd, v_lat, v_up].
 
-        中文：实现 `Stage2WorldFlowTrainer._build_oracle_los_action` 核心逻辑。
+        中文说明：
+        - 作用：实现 `Stage2WorldFlowTrainer._build_oracle_los_action` 功能逻辑。
+        - 输入：`obs_state` (torch.Tensor)、`gt_target_trajs` (torch.Tensor)、`obstacles`、`desired_dist` (float)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B = obs_state.shape[0]
         device, dtype = obs_state.device, obs_state.dtype
@@ -127,7 +133,11 @@ class Stage2WorldFlowTrainer(BaseStageTrainer):
     def _forward_batch(self, batch: Dict) -> tuple[torch.Tensor, Dict[str, float]]:
         """Execute `_forward_batch`.
 
-        中文：实现 `Stage2WorldFlowTrainer._forward_batch` 核心逻辑。
+        中文说明：
+        - 作用：实现 `Stage2WorldFlowTrainer._forward_batch` 功能逻辑。
+        - 输入：`batch` (Dict)。
+        - 输出：`tuple[torch.Tensor, Dict[str, float]]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         history_ctx = batch["history_ctx"].to(self.device)
         history_fut = batch["history_fut"].to(self.device)
@@ -177,7 +187,11 @@ class Stage2WorldFlowTrainer(BaseStageTrainer):
     def train_step(self, batch: Dict) -> Dict[str, float]:
         """Execute `train_step`.
 
-        中文：实现 `Stage2WorldFlowTrainer.train_step` 核心逻辑。
+        中文说明：
+        - 作用：实现 `Stage2WorldFlowTrainer.train_step` 功能逻辑。
+        - 输入：`batch` (Dict)。
+        - 输出：`Dict[str, float]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         self.jepa.train()
         self.flow.train()
@@ -192,7 +206,11 @@ class Stage2WorldFlowTrainer(BaseStageTrainer):
     def val_step(self, batch: Dict) -> Dict[str, float]:
         """Execute `val_step`.
 
-        中文：实现 `Stage2WorldFlowTrainer.val_step` 核心逻辑。
+        中文说明：
+        - 作用：实现 `Stage2WorldFlowTrainer.val_step` 功能逻辑。
+        - 输入：`batch` (Dict)。
+        - 输出：`Dict[str, float]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         self.jepa.eval()
         self.flow.eval()
@@ -204,7 +222,11 @@ class Stage2WorldFlowTrainer(BaseStageTrainer):
     def build_checkpoint_payload(self) -> Dict:
         """Execute `build_checkpoint_payload`.
 
-        中文：根据配置或参数构建 `build_checkpoint_payload` 对应的模块/场景/对象实例。
+        中文说明：
+        - 作用：实现 `Stage2WorldFlowTrainer.build_checkpoint_payload` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Dict` 类型结果。
+        - 计算方法：序列化或安全恢复模型权重字典（state_dict）与训练元信息。
         """
         payload = {
             "jepa": self.jepa.state_dict(),
@@ -223,7 +245,11 @@ class Stage2WorldFlowTrainer(BaseStageTrainer):
     ) -> Dict[str, float]:
         """Execute `fit`.
 
-        中文：执行 `Stage2WorldFlowTrainer.fit` 训练循环并返回本轮训练指标。
+        中文说明：
+        - 作用：实现 `Stage2WorldFlowTrainer.fit` 功能逻辑。
+        - 输入：`dataloader` (DataLoader)、`epochs` (int)、`save_path` (str | Path)、`val_loader` (Optional[DataLoader])。
+        - 输出：`Dict[str, float]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         return self.fit_loop(
             train_loader=dataloader,

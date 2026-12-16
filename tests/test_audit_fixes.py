@@ -32,7 +32,11 @@ from topobelief.models.probe.tristate_evidence import TriStateEvidenceAggregator
 def _make_optical_pose(pos: list[float], yaw: float) -> torch.Tensor:
     """Execute `_make_optical_pose`.
 
-    中文：实现 `_make_optical_pose` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_make_optical_pose` 功能逻辑。
+    - 输入：`pos` (list[float])、`yaw` (float)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     T = torch.eye(4)
     c, s = math.cos(yaw), math.sin(yaw)
@@ -46,7 +50,11 @@ def _make_optical_pose(pos: list[float], yaw: float) -> torch.Tensor:
 def _make_dummy_history(B: int = 1, T: int = 3, H: int = 16, W: int = 16, depth_val: float = 0.0) -> ObservationHistory:
     """Execute `_make_dummy_history`.
 
-    中文：实现 `_make_dummy_history` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_make_dummy_history` 功能逻辑。
+    - 输入：`B` (int)、`T` (int)、`H` (int)、`W` (int)、`depth_val` (float)。
+    - 输出：`ObservationHistory` 类型结果。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
     """
     K = torch.tensor([[16.0, 0.0, 8.0], [0.0, 16.0, 8.0], [0.0, 0.0, 1.0]])
     poses = _make_optical_pose([0.0, 0.0, 1.5], 0.0).view(1, 1, 4, 4).repeat(B, T, 1, 1)
@@ -65,7 +73,11 @@ def _make_dummy_history(B: int = 1, T: int = 3, H: int = 16, W: int = 16, depth_
 def test_branch_evaluator_jepa_camera_frame_se3_and_frame_step_dt() -> None:
     """Fix 1: Online jepa_predictor must receive camera-frame SE(3) delta_pose (with yaw) and frame-step delta_t.
 
-    中文：回归单元测试，验证 `test_branch_evaluator_jepa_camera_frame_se3_and_frame_step_dt` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_branch_evaluator_jepa_camera_frame_se3_and_frame_step_dt`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：构造确定性输入张量或临时测试夹具，运行目标模块并断言输出维度、有限性与数学性质。
     """
     captured = {}
 
@@ -121,7 +133,11 @@ def test_branch_evaluator_jepa_camera_frame_se3_and_frame_step_dt() -> None:
 def test_stc_flow_translation_invariance_and_last_valid_anchor() -> None:
     """Fix 2: TargetHistoryEncoder is translation-invariant and OTCFM anchors on last valid frame under occlusion.
 
-    中文：回归单元测试，验证 `test_stc_flow_translation_invariance_and_last_valid_anchor` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_stc_flow_translation_invariance_and_last_valid_anchor`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；构造确定性输入张量或临时测试夹具，运行目标模块并断言输出维度、有限性与数学性质。
     """
     torch.manual_seed(0)
     enc = TargetHistoryEncoder(hidden_dim=32).eval()
@@ -155,7 +171,11 @@ def test_stc_flow_translation_invariance_and_last_valid_anchor() -> None:
 def test_curved_corridor_cover_radius_arc_length_upper_bound() -> None:
     """Fix 3: Curved polyline cover radius (P > 2) must strictly upper-bound Hausdorff distance (Proposition 3).
 
-    中文：回归单元测试，验证 `test_curved_corridor_cover_radius_arc_length_upper_bound` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_curved_corridor_cover_radius_arc_length_upper_bound`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
     """
     # 90-degree L-shaped corridor: (0,0,0) -> (2,0,0) -> (2,2,0), total arc length = 4.0
     ctrl = torch.tensor([[[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 2.0, 0.0]]])  # [1, 3, 3]
@@ -194,7 +214,11 @@ def test_curved_corridor_cover_radius_arc_length_upper_bound() -> None:
 def test_temporal_cascaded_mpc_pure_rgb_rti_safety_fallback() -> None:
     """Fix 4: Pure-RGB mode (all-zero depth) activates 1-shot RTI single-point SDF safety fallback.
 
-    中文：回归单元测试，验证 `test_temporal_cascaded_mpc_pure_rgb_rti_safety_fallback` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_temporal_cascaded_mpc_pure_rgb_rti_safety_fallback`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
     """
     B, S, H = 1, 2, 6
     history = _make_dummy_history(B=B, T=2, depth_val=0.0)  # All-zero depth => pure RGB
@@ -251,7 +275,11 @@ def test_temporal_cascaded_mpc_pure_rgb_rti_safety_fallback() -> None:
 def test_coupled_flow_transformer_sdpa_forward_backward() -> None:
     """Fix 5: CoupledFlowTransformer runs cleanly with need_weights=False SDPA kernels.
 
-    中文：回归单元测试，验证 `test_coupled_flow_transformer_sdpa_forward_backward` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_coupled_flow_transformer_sdpa_forward_backward`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；构造确定性输入张量或临时测试夹具，运行目标模块并断言输出维度、有限性与数学性质。
     """
     model = CoupledFlowTransformer(
         scene_dim=32, traj_dim=6, context_dim=32, hidden_dim=64, num_layers=2, num_heads=4, horizon=6
@@ -275,7 +303,11 @@ def test_coupled_flow_transformer_sdpa_forward_backward() -> None:
 def test_tristate_evidence_out_of_fov_zero_ctx_leak() -> None:
     """Fix 6: Out-of-FOV anchors must receive strictly zero ctx_proj contribution (no bias/LayerNorm leak).
 
-    中文：回归单元测试，验证 `test_tristate_evidence_out_of_fov_zero_ctx_leak` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_tristate_evidence_out_of_fov_zero_ctx_leak`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：构造确定性输入张量或临时测试夹具，运行目标模块并断言输出维度、有限性与数学性质。
     """
     agg = TriStateEvidenceAggregator(context_dim=16, evidence_dim=32, use_depth=False).eval()
     # Amplify ctx_proj bias so any leak would be huge
@@ -309,7 +341,11 @@ def test_tristate_evidence_out_of_fov_zero_ctx_leak() -> None:
 def test_webots_dat_lazy_tcp_connect_and_actionable_error() -> None:
     """WebotsDATTrackingEnv(mode='tcp') must defer TCP connect until reset() and emit actionable error.
 
-    中文：回归单元测试，验证 `test_webots_dat_lazy_tcp_connect_and_actionable_error` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_webots_dat_lazy_tcp_connect_and_actionable_error`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
     """
     import pytest
     from topobelief.envs.webots_dat_env import WebotsDATTrackingEnv
@@ -323,7 +359,11 @@ def test_webots_dat_lazy_tcp_connect_and_actionable_error() -> None:
 def test_branch_evaluator_los_eval_stride_reduces_queries() -> None:
     """los_eval_stride=2 evaluates fewer LOS rays while preserving exact output shapes and simplex.
 
-    中文：回归单元测试，验证 `test_branch_evaluator_los_eval_stride_reduces_queries` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_branch_evaluator_los_eval_stride_reduces_queries`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     B, K, S, H = 1, 4, 2, 12
     queried_counts = []
@@ -360,7 +400,11 @@ def test_branch_evaluator_los_eval_stride_reduces_queries() -> None:
 def test_scripts_run_without_pythonpath() -> None:
     """scripts/run_benchmark_suite.py must import cleanly with empty PYTHONPATH.
 
-    中文：回归单元测试，验证 `test_scripts_run_without_pythonpath` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_scripts_run_without_pythonpath`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；构造确定性输入张量或临时测试夹具，运行目标模块并断言输出维度、有限性与数学性质。
     """
     import os
     import subprocess

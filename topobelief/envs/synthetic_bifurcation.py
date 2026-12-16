@@ -34,10 +34,12 @@ from topobelief.ros_bridge.msg_converter import project_target_dynamic_mask
 class SyntheticBifurcationEnv(BaseTrackingEnv):
     """Multi-archetype 3D tracking benchmark with sphere-traced RGB-D & deterministic safety filter.
 
-        Supports all 4 topological occlusion archetypes from topobelief.envs.scenarios so both
-        offline dataset generation and closed-loop evaluation share identical physics and geometry.
+            Supports all 4 topological occlusion archetypes from topobelief.envs.scenarios so both
+            offline dataset generation and closed-loop evaluation share identical physics and geometry.
 
-    中文说明：`SyntheticBifurcationEnv` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`SyntheticBifurcationEnv` 核心模块类（继承自 `BaseTrackingEnv`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`current_scenario`、`current_obstacles`、`_observe`、`reset`、`step`。
     """
 
     def __init__(
@@ -86,7 +88,11 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
     def current_scenario(self) -> Optional[ScenarioSpec]:
         """Execute `current_scenario`.
 
-        中文：实现 `SyntheticBifurcationEnv.current_scenario` 核心逻辑。
+        中文说明：
+        - 作用：实现 `SyntheticBifurcationEnv.current_scenario` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Optional[ScenarioSpec]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         return self._scenario
 
@@ -94,14 +100,22 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
     def current_obstacles(self) -> Optional[ObstaclePrimitives]:
         """Execute `current_obstacles`.
 
-        中文：实现 `SyntheticBifurcationEnv.current_obstacles` 核心逻辑。
+        中文说明：
+        - 作用：实现 `SyntheticBifurcationEnv.current_obstacles` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Optional[ObstaclePrimitives]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         return self._obstacles
 
     def _observe(self) -> Tuple[ObservationHistory, StepInfo]:
         """Execute `_observe`.
 
-        中文：实现 `SyntheticBifurcationEnv._observe` 核心逻辑。
+        中文说明：
+        - 作用：实现 `SyntheticBifurcationEnv._observe` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Tuple[ObservationHistory, StepInfo]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
         """
         assert (
             self._p_obs is not None
@@ -197,7 +211,11 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
     ) -> Tuple[ObservationHistory, StepInfo]:
         """Execute `reset`.
 
-        中文：重置 `SyntheticBifurcationEnv.` 内部状态/环境并返回初始观测。
+        中文说明：
+        - 作用：重置 `SyntheticBifurcationEnv.` 环境/规划器状态并初始化首帧观测。
+        - 输入：`seed` (Optional[int])、`scenario_type` (Optional[str])。
+        - 输出：`Tuple[ObservationHistory, StepInfo]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         ep_seed = int(seed) if seed is not None else 0
         sc_type = scenario_type or self.scenario_types[ep_seed % len(self.scenario_types)]
@@ -215,7 +233,11 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
     def step(self, decision: StrategicDecision) -> Tuple[ObservationHistory, StepInfo]:
         """Execute `step`.
 
-        中文：推进 `SyntheticBifurcationEnv.` 单步交互/规划更新并返回最新状态与指标。
+        中文说明：
+        - 作用：推进 `SyntheticBifurcationEnv.` 单步闭环交互/规划计算并返回新状态。
+        - 输入：`decision` (StrategicDecision)。
+        - 输出：`Tuple[ObservationHistory, StepInfo]` 类型结果。
+        - 计算方法：在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
         """
         assert (
             self._p_obs is not None

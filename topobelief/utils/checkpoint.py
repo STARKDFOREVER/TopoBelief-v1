@@ -19,7 +19,11 @@ def save_checkpoint(
 ) -> Path:
     """Atomically save a checkpoint with optional epoch and validation metrics metadata.
 
-    中文：执行 `save_checkpoint` 对应的数据/权重/报表读写与导出操作。
+    中文说明：
+    - 作用：实现 `save_checkpoint` 功能逻辑。
+    - 输入：`path` (str | Path)、`payload` (Dict[str, Any])、`epoch` (Optional[int])、`metrics` (Optional[Dict[str, float]])。
+    - 输出：`Path` 类型结果。
+    - 计算方法：序列化或安全恢复模型权重字典（state_dict）与训练元信息。
     """
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -40,7 +44,11 @@ def load_checkpoint(
 ) -> Dict[str, Any]:
     """Load a saved checkpoint dictionary cleanly.
 
-    中文：执行 `load_checkpoint` 对应的数据/权重/报表读写与导出操作。
+    中文说明：
+    - 作用：实现 `load_checkpoint` 功能逻辑。
+    - 输入：`path` (str | Path)、`map_location` (str | torch.device)。
+    - 输出：`Dict[str, Any]` 类型结果。
+    - 计算方法：序列化或安全恢复模型权重字典（state_dict）与训练元信息。
     """
     p = Path(path)
     if not p.exists():

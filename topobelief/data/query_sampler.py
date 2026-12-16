@@ -16,7 +16,9 @@ from topobelief.core.types import ObstaclePrimitives
 class TopoQuerySampler:
     """Samples diverse LOS, near-tangency, homotopy corridor, and geometric-consistency curve queries.
 
-    中文说明：`TopoQuerySampler` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`TopoQuerySampler` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`sample_los_and_tangency`、`sample_homotopy_corridors`、`sample_consistency_pairs`。
     """
 
     def __init__(
@@ -39,7 +41,11 @@ class TopoQuerySampler:
     ) -> Dict[str, torch.Tensor]:
         """Sample Q line-of-sight rays [B, Q, 2, 3] including actual LOS + perturbed near-tangency rays.
 
-        中文：实现 `TopoQuerySampler.sample_los_and_tangency` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoQuerySampler.sample_los_and_tangency` 功能逻辑。
+        - 输入：`obs_pos` (torch.Tensor)、`tgt_pos` (torch.Tensor)、`obstacles` (ObstaclePrimitives)。
+        - 输出：`Dict[str, torch.Tensor]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         B = obs_pos.shape[0]
         Q = self.num_los_queries
@@ -76,7 +82,11 @@ class TopoQuerySampler:
     ) -> Dict[str, torch.Tensor]:
         """Sample Q quadratic Bezier recovery corridors [B, Q, 3, 3] spanning left/right/vertical homotopy classes.
 
-        中文：实现 `TopoQuerySampler.sample_homotopy_corridors` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoQuerySampler.sample_homotopy_corridors` 功能逻辑。
+        - 输入：`obs_pos` (torch.Tensor)、`tgt_pos` (torch.Tensor)、`obstacles` (ObstaclePrimitives)。
+        - 输出：`Dict[str, torch.Tensor]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         B = obs_pos.shape[0]
         Q = self.num_corridor_queries
@@ -108,7 +118,11 @@ class TopoQuerySampler:
     def sample_consistency_pairs(self, ctrl_points: torch.Tensor) -> Dict[str, torch.Tensor]:
         """Construct reversal, sub-segment concatenation, and shared-point consistency queries for L_geo.
 
-        中文：实现 `TopoQuerySampler.sample_consistency_pairs` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoQuerySampler.sample_consistency_pairs` 功能逻辑。
+        - 输入：`ctrl_points` (torch.Tensor)。
+        - 输出：`Dict[str, torch.Tensor]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         # ctrl_points: [B, Q, 2, 3]
         p0 = ctrl_points[..., 0, :]

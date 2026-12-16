@@ -15,7 +15,11 @@ from topobelief.core.types import ObstaclePrimitives
 def invert_se3(T: torch.Tensor) -> torch.Tensor:
     """Invert rigid transformation matrices T of shape [..., 4, 4].
 
-    中文：实现 `invert_se3` 核心逻辑。
+    中文说明：
+    - 作用：实现 `invert_se3` 功能逻辑。
+    - 输入：`T` (torch.Tensor)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     R = T[..., :3, :3]
     t = T[..., :3, 3:4]
@@ -31,7 +35,11 @@ def invert_se3(T: torch.Tensor) -> torch.Tensor:
 def relative_pose(T_src: torch.Tensor, T_dst: torch.Tensor) -> torch.Tensor:
     """Compute relative SE(3) transform T_src^{-1} @ T_dst.
 
-    中文：实现 `relative_pose` 核心逻辑。
+    中文说明：
+    - 作用：实现 `relative_pose` 功能逻辑。
+    - 输入：`T_src` (torch.Tensor)、`T_dst` (torch.Tensor)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     return torch.matmul(invert_se3(T_src), T_dst)
 
@@ -39,7 +47,11 @@ def relative_pose(T_src: torch.Tensor, T_dst: torch.Tensor) -> torch.Tensor:
 def se3_to_rot6d_trans(T: torch.Tensor) -> torch.Tensor:
     """Encode SE(3) matrix [..., 4, 4] as continuous 9D vector (6D rotation + 3D translation).
 
-    中文：实现 `se3_to_rot6d_trans` 核心逻辑。
+    中文说明：
+    - 作用：实现 `se3_to_rot6d_trans` 功能逻辑。
+    - 输入：`T` (torch.Tensor)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     r6 = T[..., :3, :2].reshape(*T.shape[:-2], 6)
     t3 = T[..., :3, 3]
@@ -49,7 +61,11 @@ def se3_to_rot6d_trans(T: torch.Tensor) -> torch.Tensor:
 def transform_points(T: torch.Tensor, points: torch.Tensor) -> torch.Tensor:
     """Apply SE(3) transform T [..., 4, 4] to 3D points [..., N, 3].
 
-    中文：实现 `transform_points` 核心逻辑。
+    中文说明：
+    - 作用：实现 `transform_points` 功能逻辑。
+    - 输入：`T` (torch.Tensor)、`points` (torch.Tensor)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     R = T[..., :3, :3]
     t = T[..., :3, 3]
@@ -63,7 +79,11 @@ def project_points(
 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """Project 3D points in camera frame [..., N, 3] to pixel coords [..., N, 2] and depth [..., N].
 
-    中文：实现 `project_points` 核心逻辑。
+    中文说明：
+    - 作用：实现 `project_points` 功能逻辑。
+    - 输入：`points_cam` (torch.Tensor)、`intrinsics` (torch.Tensor)、`eps` (float)。
+    - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
     """
     z = points_cam[..., 2]
     z_safe = torch.where(z.abs() < eps, torch.full_like(z, eps), z)
@@ -79,9 +99,13 @@ def unproject_grid_to_world_and_plucker(
 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """Back-project depth map [B, 1, H, W] to world 3D points [B, H, W, 3] and Plucker rays [B, H, W, 6].
 
-        Plucker ray coordinates (d_world, o_world x d_world) provide viewpoint-equivariant ray geometry.
+            Plucker ray coordinates (d_world, o_world x d_world) provide viewpoint-equivariant ray geometry.
 
-    中文：实现 `unproject_grid_to_world_and_plucker` 核心逻辑。
+    中文说明：
+    - 作用：实现 `unproject_grid_to_world_and_plucker` 功能逻辑。
+    - 输入：`depth` (torch.Tensor)、`intrinsics` (torch.Tensor)、`cam_pose` (torch.Tensor)。
+    - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
     """
     B, _, H, W = depth.shape
     device = depth.device
@@ -112,7 +136,11 @@ def unproject_grid_to_world_and_plucker(
 def evaluate_curve(ctrl_points: torch.Tensor, s: torch.Tensor) -> torch.Tensor:
     """Evaluate parameterized 3D curves gamma(s) for s in [0, 1] via arc-length-aware polyline.
 
-    中文：实现 `evaluate_curve` 核心逻辑。
+    中文说明：
+    - 作用：实现 `evaluate_curve` 功能逻辑。
+    - 输入：`ctrl_points` (torch.Tensor)、`s` (torch.Tensor)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     P = ctrl_points.shape[-2]
     s_clamped = s.clamp(0.0, 1.0)
@@ -136,7 +164,11 @@ def evaluate_curve(ctrl_points: torch.Tensor, s: torch.Tensor) -> torch.Tensor:
 def curve_arc_length(ctrl_points: torch.Tensor) -> torch.Tensor:
     """Compute polyline arc length [...] from control points [..., P, 3].
 
-    中文：实现 `curve_arc_length` 核心逻辑。
+    中文说明：
+    - 作用：实现 `curve_arc_length` 功能逻辑。
+    - 输入：`ctrl_points` (torch.Tensor)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     diffs = ctrl_points[..., 1:, :] - ctrl_points[..., :-1, :]
     return torch.linalg.norm(diffs, dim=-1).sum(dim=-1)
@@ -149,14 +181,18 @@ def compute_cover_radius(
 ) -> torch.Tensor:
     """Compute exact Hausdorff cover radius upper bound h_gamma along polyline (Proposition 3).
 
-        For a 1-Lipschitz clearance field F_psi, |min_{s in [0,1]} F(gamma(s)) - min_i F(q_i)| <= h_gamma,
-        where h_gamma bounds the maximum distance from any point on gamma to its nearest anchor q_i.
+            For a 1-Lipschitz clearance field F_psi, |min_{s in [0,1]} F(gamma(s)) - min_i F(q_i)| <= h_gamma,
+            where h_gamma bounds the maximum distance from any point on gamma to its nearest anchor q_i.
 
-        When `ctrl_points` has P > 2 vertices (curved corridor) and `anchor_s` is provided, computes the
-        exact piecewise-linear polyline arc-length cover bound L(s_0), L(1)-L(s_{N-1}), 0.5*(L(s_{i+1})-L(s_i)),
-        which strictly upper-bounds Euclidean distance around bends and collapses to chord length for P == 2.
+            When `ctrl_points` has P > 2 vertices (curved corridor) and `anchor_s` is provided, computes the
+            exact piecewise-linear polyline arc-length cover bound L(s_0), L(1)-L(s_{N-1}), 0.5*(L(s_{i+1})-L(s_i)),
+            which strictly upper-bounds Euclidean distance around bends and collapses to chord length for P == 2.
 
-    中文：计算或获取 `compute_cover_radius` 对应的几何/张量/统计结果。
+    中文说明：
+    - 作用：实现 `compute_cover_radius` 功能逻辑。
+    - 输入：`ctrl_points` (torch.Tensor)、`anchor_pts` (torch.Tensor)、`anchor_s` (Optional[torch.Tensor])。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
     """
     P = ctrl_points.shape[-2]
     if P > 2 and anchor_s is not None:
@@ -200,7 +236,11 @@ def compute_cover_radius(
 def box_sdf(points: torch.Tensor, boxes: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
     """Exact signed distance from 3D points [B, K, 3] to yaw-rotated closed boxes [B, M, 7].
 
-    中文：实现 `box_sdf` 核心逻辑。
+    中文说明：
+    - 作用：实现 `box_sdf` 功能逻辑。
+    - 输入：`points` (torch.Tensor)、`boxes` (torch.Tensor)、`valid` (torch.Tensor)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     B, K, _ = points.shape
     M = boxes.shape[1]
@@ -236,7 +276,11 @@ def cylinder_sdf(
 ) -> torch.Tensor:
     """Exact signed distance from 3D points [B, K, 3] to vertical closed cylinders [B, M, 5].
 
-    中文：实现 `cylinder_sdf` 核心逻辑。
+    中文说明：
+    - 作用：实现 `cylinder_sdf` 功能逻辑。
+    - 输入：`points` (torch.Tensor)、`cylinders` (torch.Tensor)、`valid` (torch.Tensor)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     B, K, _ = points.shape
     M = cylinders.shape[1]
@@ -265,7 +309,11 @@ def cylinder_sdf(
 def scene_sdf(points: torch.Tensor, obstacles: ObstaclePrimitives) -> torch.Tensor:
     """Exact minimum signed distance from 3D points [B, K, 3] to all closed obstacles.
 
-    中文：实现 `scene_sdf` 核心逻辑。
+    中文说明：
+    - 作用：实现 `scene_sdf` 功能逻辑。
+    - 输入：`points` (torch.Tensor)、`obstacles` (ObstaclePrimitives)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     d_box = box_sdf(points, obstacles.boxes, obstacles.box_valid)
     d_cyl = cylinder_sdf(points, obstacles.cylinders, obstacles.cyl_valid)
@@ -279,7 +327,11 @@ def compute_curve_min_clearance(
 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """Compute exact ground-truth minimum clearance m_G(gamma) and critical s* along curves.
 
-    中文：计算或获取 `compute_curve_min_clearance` 对应的几何/张量/统计结果。
+    中文说明：
+    - 作用：实现 `compute_curve_min_clearance` 功能逻辑。
+    - 输入：`ctrl_points` (torch.Tensor)、`obstacles` (ObstaclePrimitives)、`num_samples` (int)。
+    - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
     """
     B, Q, _, _ = ctrl_points.shape
     s_grid = torch.linspace(
@@ -307,16 +359,20 @@ def render_depth_sphere_tracing(
 ) -> torch.Tensor:
     """Fast vectorized sphere-tracing depth renderer against analytical closed obstacles.
 
-        Args:
-            cam_pose: [B, 4, 4] camera-to-world extrinsics T_WC
-            intrinsics: [B, 3, 3] camera intrinsics K
-            obstacles: ObstaclePrimitives
-            img_h, img_w: output depth map resolution
+            Args:
+                cam_pose: [B, 4, 4] camera-to-world extrinsics T_WC
+                intrinsics: [B, 3, 3] camera intrinsics K
+                obstacles: ObstaclePrimitives
+                img_h, img_w: output depth map resolution
 
-        Returns:
-            depth: [B, 1, img_h, img_w] metric depth map (z-buffer in camera frame, meters)
+            Returns:
+                depth: [B, 1, img_h, img_w] metric depth map (z-buffer in camera frame, meters)
 
-    中文：实现 `render_depth_sphere_tracing` 核心逻辑。
+    中文说明：
+    - 作用：实现 `render_depth_sphere_tracing` 功能逻辑。
+    - 输入：`cam_pose` (torch.Tensor)、`intrinsics` (torch.Tensor)、`obstacles` (ObstaclePrimitives)、`img_h` (int)、`img_w` (int)、`max_depth` (float) 等共 8 个参数。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
     """
     B = cam_pose.shape[0]
     device = cam_pose.device

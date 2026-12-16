@@ -50,7 +50,11 @@ from topobelief.utils.seed import seed_everything
 def _obs_to_feat(hist: ObservationHistory, device: torch.device) -> torch.Tensor:
     """Convert ObservationHistory (B=1) to 20-dim feature vector matching sota_baselines._extract_proprio_features.
 
-    中文：实现 `_obs_to_feat` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_obs_to_feat` 功能逻辑。
+    - 输入：`hist` (ObservationHistory)、`device` (torch.device)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     raw_obs = hist.observer_state.to(device)
     obs_state = raw_obs[:, :7] if raw_obs.shape[-1] >= 7 else F.pad(raw_obs, (0, 7 - raw_obs.shape[-1]))
@@ -77,7 +81,11 @@ def _obs_to_feat(hist: ObservationHistory, device: torch.device) -> torch.Tensor
 def _obs_to_seq(hist: ObservationHistory, device: torch.device) -> torch.Tensor:
     """Execute `_obs_to_seq`.
 
-    中文：实现 `_obs_to_seq` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_obs_to_seq` 功能逻辑。
+    - 输入：`hist` (ObservationHistory)、`device` (torch.device)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
     """
     feat = _obs_to_feat(hist, device)  # [1, 20]
     T = hist.target_hist.shape[1]
@@ -102,7 +110,11 @@ def _action_to_decision(
 ) -> StrategicDecision:
     """Execute `_action_to_decision`.
 
-    中文：实现 `_action_to_decision` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_action_to_decision` 功能逻辑。
+    - 输入：`obs_pos` (torch.Tensor)、`tgt_pos` (torch.Tensor)、`act` (torch.Tensor)、`max_vel` (float)、`dt` (float)、`horizon` (int)。
+    - 输出：`StrategicDecision` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     vel = act.clamp(-1.0, 1.0) * max_vel
     steps = torch.arange(1, horizon + 1, device=obs_pos.device, dtype=obs_pos.dtype)[None, :, None]
@@ -121,7 +133,11 @@ def _action_to_decision(
 def _compute_step_reward(info, obs_pos: torch.Tensor, tgt_pos: torch.Tensor) -> float:
     """Dense active-tracking reward: visibility + standoff + collision penalty.
 
-    中文：实现 `_compute_step_reward` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_compute_step_reward` 功能逻辑。
+    - 输入：`info`、`obs_pos` (torch.Tensor)、`tgt_pos` (torch.Tensor)。
+    - 输出：`float` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     vis = 1.0 if bool(getattr(info, 'is_visible', getattr(info, 'visible', True))) else -0.6
     dist_xy = float(torch.linalg.norm((obs_pos - tgt_pos)[0, :2]).item())
@@ -135,7 +151,11 @@ def _compute_step_reward(info, obs_pos: torch.Tensor, tgt_pos: torch.Tensor) -> 
 def _build_training_env(args: argparse.Namespace, device: torch.device) -> BaseTrackingEnv:
     """Build Synthetic, AirSim, or Webots DAT environment for SOTA baseline training.
 
-    中文：实现 `_build_training_env` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_build_training_env` 功能逻辑。
+    - 输入：`args` (argparse.Namespace)、`device` (torch.device)。
+    - 输出：`BaseTrackingEnv` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     env_type = str(getattr(args, "env_type", "synthetic")).lower()
     if env_type == "airsim":
@@ -175,7 +195,11 @@ def _build_training_env(args: argparse.Namespace, device: torch.device) -> BaseT
 def train_tdmpc2(args: argparse.Namespace) -> None:
     """Execute `train_tdmpc2`.
 
-    中文：实现 `train_tdmpc2` 核心逻辑。
+    中文说明：
+    - 作用：实现 `train_tdmpc2` 功能逻辑。
+    - 输入：`args` (argparse.Namespace)。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；注入或合并低秩适配矩阵（LoRA A/B）并按配置控制主干参数冻结状态。
     """
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
     model = TDMPC2WorldModelBaseline(max_vel=2.4, dt=args.dt).to(device)
@@ -262,7 +286,11 @@ def train_tdmpc2(args: argparse.Namespace) -> None:
 def train_ppo_rl(args: argparse.Namespace) -> None:
     """Execute `train_ppo_rl`.
 
-    中文：实现 `train_ppo_rl` 核心逻辑。
+    中文说明：
+    - 作用：实现 `train_ppo_rl` 功能逻辑。
+    - 输入：`args` (argparse.Namespace)。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；按配置权重加权聚合各子项损失并返回标量总损失及分项指标字典。
     """
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
     model = OcclusionAwareRLBaseline(max_vel=2.4, dt=args.dt).to(device)
@@ -354,7 +382,11 @@ def train_ppo_rl(args: argparse.Namespace) -> None:
 def train_gc_vat(args: argparse.Namespace) -> None:
     """Execute `train_gc_vat`.
 
-    中文：实现 `train_gc_vat` 核心逻辑。
+    中文说明：
+    - 作用：实现 `train_gc_vat` 功能逻辑。
+    - 输入：`args` (argparse.Namespace)。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；按配置权重加权聚合各子项损失并返回标量总损失及分项指标字典。
     """
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
     model = GCVATPolicyBaseline(max_vel=2.4, dt=args.dt).to(device)
@@ -417,7 +449,11 @@ def train_gc_vat(args: argparse.Namespace) -> None:
 def train_trackvla_pp(args: argparse.Namespace) -> None:
     """Execute `train_trackvla_pp`.
 
-    中文：实现 `train_trackvla_pp` 核心逻辑。
+    中文说明：
+    - 作用：实现 `train_trackvla_pp` 功能逻辑。
+    - 输入：`args` (argparse.Namespace)。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；序列化或安全恢复模型权重字典（state_dict）与训练元信息。
     """
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
     model = TrackVLAPPBaseline(max_vel=2.4, dt=args.dt).to(device)
@@ -471,7 +507,11 @@ def train_trackvla_pp(args: argparse.Namespace) -> None:
 def main() -> None:
     """Execute `main`.
 
-    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    中文说明：
+    - 作用：命令行入口函数，解析配置并调度主流程执行。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
     """
     parser = argparse.ArgumentParser(description="Train SOTA baselines (TD-MPC2 / OA-VAT PPO-RL)")
     parser.add_argument("--algo", type=str, required=True, choices=["tdmpc2", "ppo_rl", "gc_vat", "trackvla_pp"])

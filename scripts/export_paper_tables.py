@@ -70,7 +70,11 @@ METRICS = ["TSR", "VR", "ART", "CR", "Latency_ms", "MAE", "ECE"]
 def _load_variant_runs(eval_dir: Path) -> Dict[str, List[Dict[str, Any]]]:
     """Load all `<variant>__seed<S>.json` or `<variant>.json` files from eval_dir.
 
-    中文：实现 `_load_variant_runs` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_load_variant_runs` 功能逻辑。
+    - 输入：`eval_dir` (Path)。
+    - 输出：`Dict[str, List[Dict[str, Any]]]` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     grouped: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for path in sorted(eval_dir.glob("*.json")):
@@ -90,7 +94,11 @@ def _load_variant_runs(eval_dir: Path) -> Dict[str, List[Dict[str, Any]]]:
 def _agg(values: List[float]) -> Tuple[float, float]:
     """Execute `_agg`.
 
-    中文：实现 `_agg` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_agg` 功能逻辑。
+    - 输入：`values` (List[float])。
+    - 输出：`Tuple[float, float]` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     arr = np.asarray(values, dtype=np.float64)
     if arr.size == 0:
@@ -101,7 +109,11 @@ def _agg(values: List[float]) -> Tuple[float, float]:
 def _fmt(mean: float, std: float, digits: int = 3, scale: float = 1.0, show_std: bool = False, bold: bool = False) -> str:
     """Execute `_fmt`.
 
-    中文：实现 `_fmt` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_fmt` 功能逻辑。
+    - 输入：`mean` (float)、`std` (float)、`digits` (int)、`scale` (float)、`show_std` (bool)、`bold` (bool)。
+    - 输出：`str` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     if np.isnan(mean):
         return "--"
@@ -116,7 +128,11 @@ def _fmt(mean: float, std: float, digits: int = 3, scale: float = 1.0, show_std:
 def aggregate_results(eval_dir: Path) -> Dict[str, Dict[str, Any]]:
     """Execute `aggregate_results`.
 
-    中文：实现 `aggregate_results` 核心逻辑。
+    中文说明：
+    - 作用：实现 `aggregate_results` 功能逻辑。
+    - 输入：`eval_dir` (Path)。
+    - 输出：`Dict[str, Dict[str, Any]]` 类型结果。
+    - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
     """
     grouped = _load_variant_runs(eval_dir)
     summary: Dict[str, Dict[str, Any]] = {}
@@ -147,7 +163,11 @@ def aggregate_results(eval_dir: Path) -> Dict[str, Dict[str, Any]]:
 def build_table1_tex(summary: Dict[str, Dict[str, Any]], show_std: bool) -> str:
     """Execute `build_table1_tex`.
 
-    中文：根据配置或参数构建 `build_table1_tex` 对应的模块/场景/对象实例。
+    中文说明：
+    - 作用：实现 `build_table1_tex` 功能逻辑。
+    - 输入：`summary` (Dict[str, Dict[str, Any]])、`show_std` (bool)。
+    - 输出：`str` 类型结果。
+    - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
     """
     lines = [
         r"% Auto-generated Table 1 (Main Closed-Loop Comparison)",
@@ -182,7 +202,11 @@ def build_table1_tex(summary: Dict[str, Dict[str, Any]], show_std: bool) -> str:
 def build_table2_tex(summary: Dict[str, Dict[str, Any]], show_std: bool) -> str:
     """Execute `build_table2_tex`.
 
-    中文：根据配置或参数构建 `build_table2_tex` 对应的模块/场景/对象实例。
+    中文说明：
+    - 作用：实现 `build_table2_tex` 功能逻辑。
+    - 输入：`summary` (Dict[str, Dict[str, Any]])、`show_std` (bool)。
+    - 输出：`str` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     lines = [
         r"% Auto-generated Table 2 (Per-Scenario Visibility Rate Breakdown)",
@@ -218,7 +242,11 @@ def build_table2_tex(summary: Dict[str, Dict[str, Any]], show_std: bool) -> str:
 def build_table3_tex(summary: Dict[str, Dict[str, Any]], show_std: bool) -> str:
     """Execute `build_table3_tex`.
 
-    中文：根据配置或参数构建 `build_table3_tex` 对应的模块/场景/对象实例。
+    中文说明：
+    - 作用：实现 `build_table3_tex` 功能逻辑。
+    - 输入：`summary` (Dict[str, Dict[str, Any]])、`show_std` (bool)。
+    - 输出：`str` 类型结果。
+    - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
     """
     lines = [
         r"% Auto-generated Table 3 (Ablation Matrix matching main.tex tab:ablation)",
@@ -255,7 +283,11 @@ def build_table3_tex(summary: Dict[str, Dict[str, Any]], show_std: bool) -> str:
 def build_markdown(summary: Dict[str, Dict[str, Any]]) -> str:
     """Execute `build_markdown`.
 
-    中文：根据配置或参数构建 `build_markdown` 对应的模块/场景/对象实例。
+    中文说明：
+    - 作用：实现 `build_markdown` 功能逻辑。
+    - 输入：`summary` (Dict[str, Dict[str, Any]])。
+    - 输出：`str` 类型结果。
+    - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
     """
     lines = [
         "| Variant | Seeds | TSR ↑ | VR ↑ | ART (s) ↓ | CR ↓ | MAE (m) ↓ | ECE ↓ | Latency (ms) ↓ |",
@@ -274,7 +306,11 @@ def build_markdown(summary: Dict[str, Dict[str, Any]]) -> str:
 def main() -> None:
     """Execute `main`.
 
-    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    中文说明：
+    - 作用：命令行入口函数，解析配置并调度主流程执行。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：将内存中的数组/指标结构化序列化并写入磁盘文件（.npz/.mat/.json/.csv）；通过 argparse 定义并解析命令行参数配置。
     """
     parser = argparse.ArgumentParser(description="Export Topo-UNIQUE v2 paper tables from eval JSONs")
     parser.add_argument("--eval-dir", type=str, required=True, help="Directory with variant evaluation JSONs")

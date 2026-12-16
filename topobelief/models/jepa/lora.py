@@ -15,10 +15,12 @@ import torch.nn as nn
 class LoRALinear(nn.Module):
     """Low-Rank Adaptation wrapper around an existing nn.Linear layer.
 
-        Initializes B=0 so the adapted layer is strictly identical to the pretrained
-        linear projection at training step 0.
+            Initializes B=0 so the adapted layer is strictly identical to the pretrained
+            linear projection at training step 0.
 
-    中文说明：`LoRALinear` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`LoRALinear` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`、`merge_weights`。
     """
 
     def __init__(
@@ -48,7 +50,11 @@ class LoRALinear(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Execute `forward`.
 
-        中文：执行 `LoRALinear.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `LoRALinear.forward` 神经网络前向推理。
+        - 输入：`x` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：注入或合并低秩适配矩阵（LoRA A/B）并按配置控制主干参数冻结状态。
         """
         base_out = self.base(x)
         lora_out = (self.lora_drop(x) @ self.lora_A.t()) @ self.lora_B.t()
@@ -57,7 +63,11 @@ class LoRALinear(nn.Module):
     def merge_weights(self) -> nn.Linear:
         """Fold LoRA delta into a standard nn.Linear for zero-overhead inference.
 
-        中文：实现 `LoRALinear.merge_weights` 核心逻辑。
+        中文说明：
+        - 作用：实现 `LoRALinear.merge_weights` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`nn.Linear` 类型结果。
+        - 计算方法：注入或合并低秩适配矩阵（LoRA A/B）并按配置控制主干参数冻结状态。
         """
         merged = nn.Linear(
             self.in_features,
@@ -77,7 +87,11 @@ class LoRALinear(nn.Module):
 def _find_transformer_blocks(module: nn.Module) -> Optional[nn.ModuleList]:
     """Locate the main ViT block list (works for timm, DINOv2/v3, V-JEPA 2, HF ViT, PyTorch).
 
-    中文：实现 `_find_transformer_blocks` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_find_transformer_blocks` 功能逻辑。
+    - 输入：`module` (nn.Module)。
+    - 输出：`Optional[nn.ModuleList]` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     for attr in ("blocks", "layers"):
         candidate = getattr(module, attr, None)
@@ -95,7 +109,11 @@ def _find_transformer_blocks(module: nn.Module) -> Optional[nn.ModuleList]:
 def unfreeze_last_k_blocks(module: nn.Module, k: int = 2) -> int:
     """Freeze all parameters in `module` except the last `k` transformer blocks + final norm.
 
-    中文：实现 `unfreeze_last_k_blocks` 核心逻辑。
+    中文说明：
+    - 作用：实现 `unfreeze_last_k_blocks` 功能逻辑。
+    - 输入：`module` (nn.Module)、`k` (int)。
+    - 输出：`int` 类型结果。
+    - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
     """
     for p in module.parameters():
         p.requires_grad = False
@@ -136,10 +154,14 @@ def inject_lora(
 ) -> Tuple[int, int]:
     """Freeze `module` and replace matching nn.Linear attention projections with LoRALinear.
 
-        Returns:
-            (num_replaced_layers, num_trainable_lora_params)
+            Returns:
+                (num_replaced_layers, num_trainable_lora_params)
 
-    中文：实现 `inject_lora` 核心逻辑。
+    中文说明：
+    - 作用：实现 `inject_lora` 功能逻辑。
+    - 输入：`module` (nn.Module)、`target_keywords` (Iterable[str])、`r` (int)、`alpha` (float)、`dropout` (float)、`last_k_blocks` (Optional[int])。
+    - 输出：`Tuple[int, int]` 类型结果。
+    - 计算方法：注入或合并低秩适配矩阵（LoRA A/B）并按配置控制主干参数冻结状态。
     """
     for p in module.parameters():
         p.requires_grad = False

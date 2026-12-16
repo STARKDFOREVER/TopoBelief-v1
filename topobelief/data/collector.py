@@ -14,7 +14,9 @@ import numpy as np
 class TrajectoryCollector:
     """Buffers per-step observations and obstacle primitives and saves each episode to .npz.
 
-    中文说明：`TrajectoryCollector` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`TrajectoryCollector` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`start_episode`、`add_step`、`save_episode`。
     """
 
     def __init__(self, data_dir: str | Path) -> None:
@@ -33,7 +35,11 @@ class TrajectoryCollector:
     ) -> None:
         """Execute `start_episode`.
 
-        中文：实现 `TrajectoryCollector.start_episode` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TrajectoryCollector.start_episode` 功能逻辑。
+        - 输入：`cam_intrinsics` (np.ndarray)、`boxes` (np.ndarray)、`cylinders` (np.ndarray)。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
         """
         self._cam_intrinsics = np.asarray(cam_intrinsics, dtype=np.float32)
         self._boxes = np.asarray(boxes, dtype=np.float32).reshape(-1, 7)
@@ -60,7 +66,11 @@ class TrajectoryCollector:
     ) -> None:
         """Execute `add_step`.
 
-        中文：实现 `TrajectoryCollector.add_step` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TrajectoryCollector.add_step` 功能逻辑。
+        - 输入：`rgb` (np.ndarray)、`depth` (np.ndarray)、`cam_pose` (np.ndarray)、`observer_state` (np.ndarray)、`target_state` (np.ndarray)、`target_valid` (bool) 等共 7 个参数。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         self._steps["rgb"].append(np.asarray(rgb, dtype=np.float32))
         self._steps["depth"].append(np.asarray(depth, dtype=np.float32))
@@ -73,7 +83,11 @@ class TrajectoryCollector:
     def save_episode(self, ep_id: int) -> Path:
         """Execute `save_episode`.
 
-        中文：执行 `save_episode` 对应的数据/权重/报表读写与导出操作。
+        中文说明：
+        - 作用：实现 `TrajectoryCollector.save_episode` 功能逻辑。
+        - 输入：`ep_id` (int)。
+        - 输出：`Path` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
         """
         assert self._cam_intrinsics is not None
         assert self._boxes is not None

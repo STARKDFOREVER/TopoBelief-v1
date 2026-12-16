@@ -22,7 +22,11 @@ CONFIG_DIR = str(Path(__file__).resolve().parents[1] / "configs")
 def test_world_model_stage_freeze_protocol() -> None:
     """Execute `test_world_model_stage_freeze_protocol`.
 
-    中文：回归单元测试，验证 `test_world_model_stage_freeze_protocol` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_world_model_stage_freeze_protocol`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；构造确定性输入张量或临时测试夹具，运行目标模块并断言输出维度、有限性与数学性质。
     """
     with initialize_config_dir(version_base=None, config_dir=CONFIG_DIR):
         cfg = compose(config_name="config", overrides=["device=cpu"])
@@ -54,7 +58,11 @@ def test_world_model_stage_freeze_protocol() -> None:
 def test_all_four_scenarios_and_planner_variants() -> None:
     """Execute `test_all_four_scenarios_and_planner_variants`.
 
-    中文：回归单元测试，验证 `test_all_four_scenarios_and_planner_variants` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_all_four_scenarios_and_planner_variants`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     env = SyntheticBifurcationEnv(
         history_len=4, img_height=32, img_width=32, episode_steps=5, device="cpu"

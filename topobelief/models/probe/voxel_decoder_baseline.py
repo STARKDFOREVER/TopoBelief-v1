@@ -25,7 +25,9 @@ from topobelief.models.probe.base import BaseClearanceProbe
 class DenseVoxelDecoderProbe(BaseClearanceProbe):
     """Decodes scene_codes xi^G into a dense 3D signed-distance voxel grid and samples curves via grid_sample.
 
-    中文说明：`DenseVoxelDecoderProbe` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`DenseVoxelDecoderProbe` 核心模块类（继承自 `BaseClearanceProbe`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
 
     def __init__(
@@ -75,7 +77,11 @@ class DenseVoxelDecoderProbe(BaseClearanceProbe):
         # scene_codes: [B, S, N_g, d_g]
         """Execute `forward`.
 
-        中文：执行 `DenseVoxelDecoderProbe.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `DenseVoxelDecoderProbe.forward` 神经网络前向推理。
+        - 输入：`scene_codes` (torch.Tensor)、`query` (CurveQuery)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`ClearanceOutput` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B, S, _, d_g = scene_codes.shape
         Q = query.ctrl_points.shape[1]

@@ -18,7 +18,9 @@ except ImportError:  # pragma: no cover
 class Registry:
     """Lightweight name-to-class registry supporting OmegaConf/Hydra DictConfig resolution.
 
-    中文说明：`Registry` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`Registry` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`register`、`get`、`build`、`list_registered`。
     """
 
     def __init__(self, name: str) -> None:
@@ -28,7 +30,11 @@ class Registry:
     def register(self, name: Optional[str] = None) -> Callable[[Type[Any]], Type[Any]]:
         """Execute `register`.
 
-        中文：实现 `Registry.register` 核心逻辑。
+        中文说明：
+        - 作用：实现 `Registry.register` 功能逻辑。
+        - 输入：`name` (Optional[str])。
+        - 输出：`Callable[[Type[Any]], Type[Any]]` 类型结果。
+        - 计算方法：从组件注册表中按名称索引目标类并用 Hydra 配置完成实例化。
         """
         def decorator(cls: Type[Any]) -> Type[Any]:
             key = name if name is not None else cls.__name__
@@ -42,7 +48,11 @@ class Registry:
     def get(self, name: str) -> Type[Any]:
         """Execute `get`.
 
-        中文：实现 `Registry.get` 核心逻辑。
+        中文说明：
+        - 作用：实现 `Registry.get` 功能逻辑。
+        - 输入：`name` (str)。
+        - 输出：`Type[Any]` 类型结果。
+        - 计算方法：从组件注册表中按名称索引目标类并用 Hydra 配置完成实例化。
         """
         if name not in self._registry:
             available = ", ".join(sorted(self._registry.keys()))
@@ -55,10 +65,14 @@ class Registry:
     def build(self, cfg: Mapping[str, Any], **extra_kwargs: Any) -> Any:
         """Instantiate a registered class from a dict or Hydra DictConfig with a `name` key.
 
-                Resolves OmegaConf interpolations and converts nested ListConfig/DictConfig into
-                native Python containers so downstream PyTorch constructors never hit struct errors.
+                        Resolves OmegaConf interpolations and converts nested ListConfig/DictConfig into
+                        native Python containers so downstream PyTorch constructors never hit struct errors.
 
-        中文：实现 `Registry.build` 核心逻辑。
+        中文说明：
+        - 作用：实现 `Registry.build` 功能逻辑。
+        - 输入：`cfg` (Mapping[str, Any])、`**extra_kwargs`。
+        - 输出：`Any` 类型结果。
+        - 计算方法：从组件注册表中按名称索引目标类并用 Hydra 配置完成实例化。
         """
         if HAS_OMEGACONF and isinstance(cfg, DictConfig):
             cfg_dict = OmegaConf.to_container(cfg, resolve=True)
@@ -74,7 +88,11 @@ class Registry:
     def list_registered(self) -> list[str]:
         """Execute `list_registered`.
 
-        中文：实现 `Registry.list_registered` 核心逻辑。
+        中文说明：
+        - 作用：实现 `Registry.list_registered` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`list[str]` 类型结果。
+        - 计算方法：从组件注册表中按名称索引目标类并用 Hydra 配置完成实例化。
         """
         return sorted(self._registry.keys())
 

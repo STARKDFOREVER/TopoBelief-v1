@@ -29,9 +29,11 @@ except ImportError:  # pragma: no cover
 @FLOW_MODEL_REGISTRY.register("ot_cfm_coupled_flow")
 class OTCFMCoupledFlow(BaseCoupledFlow):
     """Wraps `torchcfm` flow matchers (OT-CFM / I-CFM / SB-CFM) and models future target
-        trajectories as residuals anchored at the last valid observed target position p^T_{last_valid}.
+            trajectories as residuals anchored at the last valid observed target position p^T_{last_valid}.
 
-    中文说明：`OTCFMCoupledFlow` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`OTCFMCoupledFlow` 核心模块类（继承自 `BaseCoupledFlow`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_pack`、`_unpack`、`_anchor_origin`、`_index_context`、`_sample_conditional_flow`、`compute_loss` 等。
     """
 
     def __init__(
@@ -69,7 +71,11 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
     def _pack(self, scene: torch.Tensor, traj: torch.Tensor) -> torch.Tensor:
         """Execute `_pack`.
 
-        中文：实现 `OTCFMCoupledFlow._pack` 核心逻辑。
+        中文说明：
+        - 作用：实现 `OTCFMCoupledFlow._pack` 功能逻辑。
+        - 输入：`scene` (torch.Tensor)、`traj` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B = scene.shape[0]
         return torch.cat([scene.reshape(B, -1), traj.reshape(B, -1)], dim=-1)
@@ -77,7 +83,11 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
     def _unpack(self, u: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         """Execute `_unpack`.
 
-        中文：实现 `OTCFMCoupledFlow._unpack` 核心逻辑。
+        中文说明：
+        - 作用：实现 `OTCFMCoupledFlow._unpack` 功能逻辑。
+        - 输入：`u` (torch.Tensor)。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B = u.shape[0]
         s_size = self.num_scene_tokens * self.scene_dim
@@ -95,7 +105,11 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
     ) -> torch.Tensor:
         """Return last valid observed target 3D position [B, 1, 3] for target-anchored residual modeling.
 
-        中文：实现 `OTCFMCoupledFlow._anchor_origin` 核心逻辑。
+        中文说明：
+        - 作用：实现 `OTCFMCoupledFlow._anchor_origin` 功能逻辑。
+        - 输入：`target_hist` (Optional[torch.Tensor])、`device` (torch.device)、`dtype` (torch.dtype)、`B` (int)、`target_valid` (Optional[torch.Tensor])。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         if target_hist is None:
             return torch.zeros(B, 1, 3, device=device, dtype=dtype)
@@ -115,7 +129,11 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
     def _index_context(z_t: LatentContext, idx: torch.Tensor) -> LatentContext:
         """Execute `_index_context`.
 
-        中文：实现 `OTCFMCoupledFlow._index_context` 核心逻辑。
+        中文说明：
+        - 作用：实现 `OTCFMCoupledFlow._index_context` 功能逻辑。
+        - 输入：`z_t` (LatentContext)、`idx` (torch.Tensor)。
+        - 输出：`LatentContext` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         return LatentContext(
             tokens=z_t.tokens[idx],
@@ -136,7 +154,11 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, LatentContext, Optional[torch.Tensor], Optional[torch.Tensor]]:
         """Execute `_sample_conditional_flow`.
 
-        中文：实现 `OTCFMCoupledFlow._sample_conditional_flow` 核心逻辑。
+        中文说明：
+        - 作用：实现 `OTCFMCoupledFlow._sample_conditional_flow` 功能逻辑。
+        - 输入：`u0` (torch.Tensor)、`u1` (torch.Tensor)、`z_t` (LatentContext)、`target_hist` (Optional[torch.Tensor])、`target_valid` (Optional[torch.Tensor])。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor, torch.Tensor, LatentContext, Optional[torch.Tensor], Optional[torch.Tensor]]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B = u1.shape[0]
         device = u1.device
@@ -194,7 +216,11 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
     ) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
         """Execute `compute_loss`.
 
-        中文：计算或获取 `compute_loss` 对应的几何/张量/统计结果。
+        中文说明：
+        - 作用：实现 `OTCFMCoupledFlow.compute_loss` 功能逻辑。
+        - 输入：`gt_scene_codes` (torch.Tensor)、`gt_target_trajs` (torch.Tensor)、`z_t` (LatentContext)、`target_hist` (Optional[torch.Tensor])、`target_valid` (Optional[torch.Tensor])。
+        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；按配置权重加权聚合各子项损失并返回标量总损失及分项指标字典。
         """
         B = gt_scene_codes.shape[0]
         anchor = self._anchor_origin(
@@ -233,7 +259,11 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
     ) -> CoupledScenarios:
         """Execute `sample`.
 
-        中文：基于 `OTCFMCoupledFlow.` 执行多模态条件采样生成候选输出。
+        中文说明：
+        - 作用：执行 `OTCFMCoupledFlow.sample` 条件多模态采样。
+        - 输入：`z_t` (LatentContext)、`num_scenarios` (int)、`ode_steps` (int)、`target_hist` (Optional[torch.Tensor])、`target_valid` (Optional[torch.Tensor])。
+        - 输出：`CoupledScenarios` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B = z_t.tokens.shape[0]
         device = z_t.tokens.device

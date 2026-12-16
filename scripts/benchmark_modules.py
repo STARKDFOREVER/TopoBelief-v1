@@ -45,7 +45,11 @@ from topobelief.models.world_model import TopoBeliefWorldModel
 def _sync(device: torch.device) -> None:
     """Execute `_sync`.
 
-    中文：实现 `_sync` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_sync` 功能逻辑。
+    - 输入：`device` (torch.device)。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     if device.type == "cuda":
         torch.cuda.synchronize(device)
@@ -59,7 +63,11 @@ def _time_fn(
 ) -> Tuple[Any, Dict[str, float]]:
     """Execute `_time_fn`.
 
-    中文：实现 `_time_fn` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_time_fn` 功能逻辑。
+    - 输入：`fn` (Callable[[], Any])、`device` (torch.device)、`warmup` (int)、`runs` (int)。
+    - 输出：`Tuple[Any, Dict[str, float]]` 类型结果。
+    - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
     """
     out = None
     for _ in range(max(warmup, 0)):
@@ -83,7 +91,11 @@ def _time_fn(
 def _count_params(module: Optional[torch.nn.Module]) -> Dict[str, int]:
     """Execute `_count_params`.
 
-    中文：实现 `_count_params` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_count_params` 功能逻辑。
+    - 输入：`module` (Optional[torch.nn.Module])。
+    - 输出：`Dict[str, int]` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     if module is None:
         return {"total": 0, "trainable": 0}
@@ -95,7 +107,11 @@ def _count_params(module: Optional[torch.nn.Module]) -> Dict[str, int]:
 def _is_finite(t: Optional[torch.Tensor]) -> bool:
     """Execute `_is_finite`.
 
-    中文：实现 `_is_finite` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_is_finite` 功能逻辑。
+    - 输入：`t` (Optional[torch.Tensor])。
+    - 输出：`bool` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     return True if t is None else bool(torch.isfinite(t).all().item())
 
@@ -103,7 +119,11 @@ def _is_finite(t: Optional[torch.Tensor]) -> bool:
 def _shape(t: Optional[torch.Tensor]) -> Optional[List[int]]:
     """Execute `_shape`.
 
-    中文：实现 `_shape` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_shape` 功能逻辑。
+    - 输入：`t` (Optional[torch.Tensor])。
+    - 输出：`Optional[List[int]]` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     return None if t is None else list(t.shape)
 
@@ -117,7 +137,11 @@ def _load_optional_checkpoints(
 ) -> List[str]:
     """Execute `_load_optional_checkpoints`.
 
-    中文：实现 `_load_optional_checkpoints` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_load_optional_checkpoints` 功能逻辑。
+    - 输入：`wm` (TopoBeliefWorldModel)、`stage1_ckpt` (Optional[str])、`stage2_ckpt` (Optional[str])、`stage3_ckpt` (Optional[str])、`device` (torch.device)。
+    - 输出：`List[str]` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；序列化或安全恢复模型权重字典（state_dict）与训练元信息。
     """
     loaded: List[str] = []
     for path in [stage1_ckpt, stage2_ckpt, stage3_ckpt]:
@@ -142,7 +166,11 @@ def _collect_sample_pair(
 ) -> Tuple[ObservationHistory, ObservationHistory, Any]:
     """Roll out 2 consecutive simulator observations (t and t+2) plus ground-truth obstacles.
 
-    中文：实现 `_collect_sample_pair` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_collect_sample_pair` 功能逻辑。
+    - 输入：`device` (torch.device)、`seed` (int)。
+    - 输出：`Tuple[ObservationHistory, ObservationHistory, Any]` 类型结果。
+    - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
     """
     from topobelief.core.types import StrategicDecision
 
@@ -176,7 +204,11 @@ def bench_jepa(
 ) -> Tuple[Dict[str, Any], Any]:
     """Execute `bench_jepa`.
 
-    中文：实现 `bench_jepa` 核心逻辑。
+    中文说明：
+    - 作用：实现 `bench_jepa` 功能逻辑。
+    - 输入：`wm` (TopoBeliefWorldModel)、`hist_t` (ObservationHistory)、`hist_fut` (ObservationHistory)、`device` (torch.device)、`warmup` (int)、`runs` (int)。
+    - 输出：`Tuple[Dict[str, Any], Any]` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     with torch.no_grad():
         z_t, enc_timing = _time_fn(lambda: wm.encode_scene(hist_t), device, warmup, runs)
@@ -230,7 +262,11 @@ def bench_teacher(
 ) -> Tuple[Dict[str, Any], Optional[torch.Tensor]]:
     """Execute `bench_teacher`.
 
-    中文：实现 `bench_teacher` 核心逻辑。
+    中文说明：
+    - 作用：实现 `bench_teacher` 功能逻辑。
+    - 输入：`wm` (TopoBeliefWorldModel)、`obstacles` (Any)、`hist_t` (ObservationHistory)、`device` (torch.device)、`warmup` (int)、`runs` (int)。
+    - 输出：`Tuple[Dict[str, Any], Optional[torch.Tensor]]` 类型结果。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     if wm.teacher is None:
         return {"module": "PrivilegedSceneTeacher", "status": "SKIP", "reason": "teacher=None"}, None
@@ -282,7 +318,11 @@ def bench_stc_flow(
 ) -> Tuple[Dict[str, Any], Any]:
     """Execute `bench_stc_flow`.
 
-    中文：实现 `bench_stc_flow` 核心逻辑。
+    中文说明：
+    - 作用：实现 `bench_stc_flow` 功能逻辑。
+    - 输入：`wm` (TopoBeliefWorldModel)、`z_t` (Any)、`hist_t` (ObservationHistory)、`num_scenarios` (int)、`ode_steps` (int)、`device` (torch.device) 等共 8 个参数。
+    - 输出：`Tuple[Dict[str, Any], Any]` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     with torch.no_grad():
         scenarios, timing = _time_fn(
@@ -347,7 +387,11 @@ def bench_evidence(
 ) -> Dict[str, Any]:
     """Execute `bench_evidence`.
 
-    中文：实现 `bench_evidence` 核心逻辑。
+    中文说明：
+    - 作用：实现 `bench_evidence` 功能逻辑。
+    - 输入：`wm` (TopoBeliefWorldModel)、`z_t` (Any)、`hist_t` (ObservationHistory)、`device` (torch.device)、`warmup` (int)、`runs` (int)。
+    - 输出：`Dict[str, Any]` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     agg = getattr(wm.probe, "evidence_aggregator", None)
     if agg is None:
@@ -395,7 +439,11 @@ def bench_probe(
 ) -> Dict[str, Any]:
     """Execute `bench_probe`.
 
-    中文：实现 `bench_probe` 核心逻辑。
+    中文说明：
+    - 作用：实现 `bench_probe` 功能逻辑。
+    - 输入：`wm` (TopoBeliefWorldModel)、`scenarios` (Any)、`obstacles` (Any)、`z_t` (Any)、`hist_t` (ObservationHistory)、`device` (torch.device) 等共 8 个参数。
+    - 输出：`Dict[str, Any]` 类型结果。
+    - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
     """
     B = hist_t.rgb.shape[0]
     p_obs = hist_t.observer_state[:, :3]
@@ -480,7 +528,11 @@ def bench_candidates(
 ) -> Tuple[Dict[str, Any], Any]:
     """Execute `bench_candidates`.
 
-    中文：实现 `bench_candidates` 核心逻辑。
+    中文说明：
+    - 作用：实现 `bench_candidates` 功能逻辑。
+    - 输入：`wm` (TopoBeliefWorldModel)、`hist_t` (ObservationHistory)、`scenarios` (Any)、`z_t` (Any)、`device` (torch.device)、`warmup` (int) 等共 7 个参数。
+    - 输出：`Tuple[Dict[str, Any], Any]` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     with torch.no_grad():
         cands, timing = _time_fn(
@@ -532,7 +584,11 @@ def bench_planner(
 ) -> Tuple[Dict[str, Any], Any]:
     """Execute `bench_planner`.
 
-    中文：实现 `bench_planner` 核心逻辑。
+    中文说明：
+    - 作用：实现 `bench_planner` 功能逻辑。
+    - 输入：`wm` (TopoBeliefWorldModel)、`candidates` (Any)、`scenarios` (Any)、`z_t` (Any)、`hist_t` (ObservationHistory)、`device` (torch.device) 等共 8 个参数。
+    - 输出：`Tuple[Dict[str, Any], Any]` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     eval_kwargs: Dict[str, Any] = dict(
         candidates=candidates,
@@ -590,7 +646,11 @@ def bench_executor(
     # Mode A: Standard RGB-D history
     """Execute `bench_executor`.
 
-    中文：实现 `bench_executor` 核心逻辑。
+    中文说明：
+    - 作用：实现 `bench_executor` 功能逻辑。
+    - 输入：`wm` (TopoBeliefWorldModel)、`decision` (Any)、`hist_t` (ObservationHistory)、`scenarios` (Any)、`z_t` (Any)、`device` (torch.device) 等共 8 个参数。
+    - 输出：`Dict[str, Any]` 类型结果。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
     """
     (dec_rgbd, diag_rgbd), timing_rgbd = _time_fn(
         lambda: wm.executor.refine(
@@ -661,7 +721,11 @@ def run_module_benchmarks(
 ) -> Dict[str, Any]:
     """Execute `run_module_benchmarks`.
 
-    中文：实现 `run_module_benchmarks` 核心逻辑。
+    中文说明：
+    - 作用：实现 `run_module_benchmarks` 功能逻辑。
+    - 输入：`device_str` (str)、`planner_cfg` (str)、`flow_cfg` (str)、`jepa_cfg` (str)、`probe_cfg` (str)、`stage1_ckpt` (Optional[str]) 等共 13 个参数。
+    - 输出：`Dict[str, Any]` 类型结果。
+    - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     device = torch.device(device_str if (device_str == "cpu" or torch.cuda.is_available()) else "cpu")
     config_dir = str((Path(__file__).resolve().parent.parent / "configs").resolve())
@@ -745,7 +809,11 @@ def run_module_benchmarks(
 def _print_summary(report: Dict[str, Any]) -> None:
     """Execute `_print_summary`.
 
-    中文：实现 `_print_summary` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_print_summary` 功能逻辑。
+    - 输入：`report` (Dict[str, Any])。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：序列化或安全恢复模型权重字典（state_dict）与训练元信息。
     """
     print(f"\n=== TopoBelief v2 Per-Module Benchmark (device={report['device']}) ===")
     print(f"Loaded checkpoints: {report['loaded_checkpoints'] or ['(random init)']}")
@@ -772,7 +840,11 @@ def _print_summary(report: Dict[str, Any]) -> None:
 def main() -> None:
     """Execute `main`.
 
-    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    中文说明：
+    - 作用：命令行入口函数，解析配置并调度主流程执行。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     parser = argparse.ArgumentParser(description="Benchmark individual TopoBelief v2 modules.")
     parser.add_argument("--device", default="cpu", help="cpu or cuda")

@@ -36,7 +36,11 @@ except ImportError as exc:
 def _recv_exact(conn: socket.socket, nbytes: int) -> bytes:
     """Execute `_recv_exact`.
 
-    中文：实现 `_recv_exact` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_recv_exact` 功能逻辑。
+    - 输入：`conn` (socket.socket)、`nbytes` (int)。
+    - 输出：`bytes` 类型结果。
+    - 计算方法：通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
     """
     buf = bytearray()
     while len(buf) < nbytes:
@@ -50,7 +54,11 @@ def _recv_exact(conn: socket.socket, nbytes: int) -> bytes:
 def _recv_json(conn: socket.socket) -> Dict[str, Any]:
     """Execute `_recv_json`.
 
-    中文：实现 `_recv_json` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_recv_json` 功能逻辑。
+    - 输入：`conn` (socket.socket)。
+    - 输出：`Dict[str, Any]` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
     """
     hdr_len = struct.unpack("!I", _recv_exact(conn, 4))[0]
     return json.loads(_recv_exact(conn, hdr_len).decode("utf-8"))
@@ -64,7 +72,11 @@ def _send_frame(
 ) -> None:
     """Execute `_send_frame`.
 
-    中文：实现 `_send_frame` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_send_frame` 功能逻辑。
+    - 输入：`conn` (socket.socket)、`header` (Dict[str, Any])、`rgb_bytes` (bytes)、`depth_bytes` (bytes)。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
     """
     header["rgb_bytes"] = len(rgb_bytes)
     header["depth_bytes"] = len(depth_bytes)
@@ -75,7 +87,11 @@ def _send_frame(
 def _build_T_WC(pos: np.ndarray, yaw: float) -> np.ndarray:
     """Construct 4x4 T_WC in ENU with OpenCV optical axes (+Z forward, +X right, +Y down).
 
-    中文：实现 `_build_T_WC` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_build_T_WC` 功能逻辑。
+    - 输入：`pos` (np.ndarray)、`yaw` (float)。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     fwd = np.array([math.cos(yaw), math.sin(yaw), 0.0], dtype=np.float32)
     right = np.array([math.sin(yaw), -math.cos(yaw), 0.0], dtype=np.float32)
@@ -91,7 +107,9 @@ def _build_T_WC(pos: np.ndarray, yaw: float) -> np.ndarray:
 class TopoBeliefDATSupervisor:
     """TopoBeliefDATSupervisor implementation.
 
-    中文说明：`TopoBeliefDATSupervisor` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`TopoBeliefDATSupervisor` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_rebuild_obstacles`、`_update_distractors`、`_check_collision`、`_capture_rgb_depth`、`_step_sim`、`serve_forever`。
     """
     def __init__(self, host: str = "127.0.0.1", port: int = 5556) -> None:
         self.supervisor = Supervisor()
@@ -135,7 +153,11 @@ class TopoBeliefDATSupervisor:
     def _rebuild_obstacles(self, boxes: List[List[float]], cylinders: List[List[float]]) -> None:
         """Execute `_rebuild_obstacles`.
 
-        中文：实现 `TopoBeliefDATSupervisor._rebuild_obstacles` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefDATSupervisor._rebuild_obstacles` 功能逻辑。
+        - 输入：`boxes` (List[List[float]])、`cylinders` (List[List[float]])。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         self.boxes = boxes
         self.cylinders = cylinders
@@ -167,7 +189,11 @@ class TopoBeliefDATSupervisor:
     def _update_distractors(self, tgt_pos: np.ndarray) -> List[List[float]]:
         """Execute `_update_distractors`.
 
-        中文：实现 `TopoBeliefDATSupervisor._update_distractors` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefDATSupervisor._update_distractors` 功能逻辑。
+        - 输入：`tgt_pos` (np.ndarray)。
+        - 输出：`List[List[float]]` 类型结果。
+        - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         out: List[List[float]] = []
         for idx, field in enumerate(self.distractor_fields):
@@ -184,7 +210,11 @@ class TopoBeliefDATSupervisor:
     def _check_collision(self, p_obs: np.ndarray, radius: float = 0.35) -> bool:
         """Execute `_check_collision`.
 
-        中文：实现 `TopoBeliefDATSupervisor._check_collision` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefDATSupervisor._check_collision` 功能逻辑。
+        - 输入：`p_obs` (np.ndarray)、`radius` (float)。
+        - 输出：`bool` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         for b in self.boxes:
             c = np.array(b[:3], dtype=np.float32)
@@ -205,7 +235,11 @@ class TopoBeliefDATSupervisor:
     def _capture_rgb_depth(self) -> Tuple[bytes, bytes, int, int]:
         """Execute `_capture_rgb_depth`.
 
-        中文：实现 `TopoBeliefDATSupervisor._capture_rgb_depth` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefDATSupervisor._capture_rgb_depth` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Tuple[bytes, bytes, int, int]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         w = self.camera.getWidth()
         h = self.camera.getHeight()
@@ -220,7 +254,11 @@ class TopoBeliefDATSupervisor:
     def _step_sim(self, dt: float) -> None:
         """Execute `_step_sim`.
 
-        中文：实现 `TopoBeliefDATSupervisor._step_sim` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefDATSupervisor._step_sim` 功能逻辑。
+        - 输入：`dt` (float)。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
         """
         n_sub = max(1, int(round(dt * 1000.0 / max(self.timestep, 1))))
         for _ in range(n_sub):
@@ -231,7 +269,11 @@ class TopoBeliefDATSupervisor:
     def serve_forever(self) -> None:
         """Execute `serve_forever`.
 
-        中文：实现 `TopoBeliefDATSupervisor.serve_forever` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefDATSupervisor.serve_forever` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
         """
         while self.supervisor.step(self.timestep) != -1:
             self.server.settimeout(0.05)

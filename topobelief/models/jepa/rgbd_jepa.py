@@ -35,9 +35,11 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 
 class ZeroInitGeometricAdapter(nn.Module):
     """Zero-initialized residual geometric adapter injecting camera-ray origin + 6D Plucker rays
-        into visual patch tokens without perturbing pretrained representations at step 0.
+            into visual patch tokens without perturbing pretrained representations at step 0.
 
-    中文说明：`ZeroInitGeometricAdapter` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`ZeroInitGeometricAdapter` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
 
     def __init__(self, embed_dim: int, num_freqs: int = 4) -> None:
@@ -55,7 +57,11 @@ class ZeroInitGeometricAdapter(nn.Module):
     def forward(self, coords: torch.Tensor, plucker: torch.Tensor) -> torch.Tensor:
         """Execute `forward`.
 
-        中文：执行 `ZeroInitGeometricAdapter.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `ZeroInitGeometricAdapter.forward` 神经网络前向推理。
+        - 输入：`coords` (torch.Tensor)、`plucker` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
         """
         freqs = 2.0 ** torch.arange(self.num_freqs, device=coords.device, dtype=coords.dtype)
         angles = coords.unsqueeze(-1) * freqs
@@ -69,13 +75,15 @@ class ZeroInitGeometricAdapter(nn.Module):
 class UpstreamJEPABackboneHub(nn.Module):
     """Pure-RGB visual patch encoder supporting `builtin_vit`, `vjepa2`, `dino_wm`, or `dinov3`.
 
-        Supports flexible fine-tuning via `finetune_mode`:
-          - "freeze": freeze all pretrained backbone weights (default when freeze_backbone=True)
-          - "lora": freeze base weights and inject zero-init LoRA adapters into attention projections
-          - "last_k": unfreeze only the last `unfreeze_last_k` transformer blocks + norm
-          - "full": end-to-end full fine-tuning of the backbone
+            Supports flexible fine-tuning via `finetune_mode`:
+              - "freeze": freeze all pretrained backbone weights (default when freeze_backbone=True)
+              - "lora": freeze base weights and inject zero-init LoRA adapters into attention projections
+              - "last_k": unfreeze only the last `unfreeze_last_k` transformer blocks + norm
+              - "full": end-to-end full fine-tuning of the backbone
 
-    中文说明：`UpstreamJEPABackboneHub` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`UpstreamJEPABackboneHub` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_apply_finetune_policy`、`_try_load_vjepa2`、`_try_load_dinov2`、`_try_load_dinov3`、`_normalize_rgb`、`forward`。
     """
 
     def __init__(
@@ -170,7 +178,11 @@ class UpstreamJEPABackboneHub(nn.Module):
     ) -> None:
         """Execute `_apply_finetune_policy`.
 
-        中文：实现 `UpstreamJEPABackboneHub._apply_finetune_policy` 核心逻辑。
+        中文说明：
+        - 作用：实现 `UpstreamJEPABackboneHub._apply_finetune_policy` 功能逻辑。
+        - 输入：`mode` (str)、`lora_rank` (int)、`lora_alpha` (float)、`lora_dropout` (float)、`unfreeze_last_k` (int)。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；注入或合并低秩适配矩阵（LoRA A/B）并按配置控制主干参数冻结状态。
         """
         assert self.encoder_ext is not None
         if mode == "freeze":
@@ -202,7 +214,11 @@ class UpstreamJEPABackboneHub(nn.Module):
     ) -> Tuple[Optional[nn.Module], Optional[nn.Module]]:  # pragma: no cover
         """Execute `_try_load_vjepa2`.
 
-        中文：实现 `UpstreamJEPABackboneHub._try_load_vjepa2` 核心逻辑。
+        中文说明：
+        - 作用：实现 `UpstreamJEPABackboneHub._try_load_vjepa2` 功能逻辑。
+        - 输入：`variant` (str)、`local_dir` (Optional[str])、`ckpt_path` (Optional[str])。
+        - 输出：`Tuple[Optional[nn.Module], Optional[nn.Module]]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         try:
             if local_dir and Path(local_dir).exists():
@@ -239,7 +255,11 @@ class UpstreamJEPABackboneHub(nn.Module):
     def _try_load_dinov2(variant: str) -> Optional[nn.Module]:  # pragma: no cover
         """Execute `_try_load_dinov2`.
 
-        中文：实现 `UpstreamJEPABackboneHub._try_load_dinov2` 核心逻辑。
+        中文说明：
+        - 作用：实现 `UpstreamJEPABackboneHub._try_load_dinov2` 功能逻辑。
+        - 输入：`variant` (str)。
+        - 输出：`Optional[nn.Module]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         try:
             dino_name = variant if variant.startswith("dinov2_") else "dinov2_vits14"
@@ -255,7 +275,11 @@ class UpstreamJEPABackboneHub(nn.Module):
     ) -> Optional[nn.Module]:  # pragma: no cover
         """Load DINOv3 from local repo, torch.hub, HuggingFace transformers, or timm.
 
-        中文：实现 `UpstreamJEPABackboneHub._try_load_dinov3` 核心逻辑。
+        中文说明：
+        - 作用：实现 `UpstreamJEPABackboneHub._try_load_dinov3` 功能逻辑。
+        - 输入：`variant` (str)、`local_dir` (Optional[str])、`ckpt_path` (Optional[str])。
+        - 输出：`Optional[nn.Module]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         model: Optional[nn.Module] = None
         # 1) Local torch.hub repo (facebookresearch/dinov3 clone)
@@ -302,7 +326,11 @@ class UpstreamJEPABackboneHub(nn.Module):
     def _normalize_rgb(self, rgb_4d: torch.Tensor) -> torch.Tensor:
         """Execute `_normalize_rgb`.
 
-        中文：实现 `UpstreamJEPABackboneHub._normalize_rgb` 核心逻辑。
+        中文说明：
+        - 作用：实现 `UpstreamJEPABackboneHub._normalize_rgb` 功能逻辑。
+        - 输入：`rgb_4d` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         return (rgb_4d - self.img_mean.to(rgb_4d.dtype)) / self.img_std.to(rgb_4d.dtype)
 
@@ -313,7 +341,11 @@ class UpstreamJEPABackboneHub(nn.Module):
     ) -> torch.Tensor:
         """Extract dense 2D patch feature map [B, T, embed_dim, Hp, Wp] from pure RGB.
 
-        中文：执行 `UpstreamJEPABackboneHub.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `UpstreamJEPABackboneHub.forward` 神经网络前向推理。
+        - 输入：`rgb_static` (torch.Tensor)、`static_mask` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；从组件注册表中按名称索引目标类并用 Hydra 配置完成实例化。
         """
         B, T, _, H_img, W_img = rgb_static.shape
         ps = self.patch_size
@@ -372,10 +404,12 @@ class UpstreamJEPABackboneHub(nn.Module):
 class RGBDSceneEncoder(BaseSceneEncoder):
     """Pure-RGB view-conditioned dense JEPA encoder with Plucker 3D ray geometry.
 
-        Note: Kept class name `RGBDSceneEncoder` and registry alias `rgbd_scene_encoder`
-        for backward config compatibility; depth is strictly excluded from JEPA input.
+            Note: Kept class name `RGBDSceneEncoder` and registry alias `rgbd_scene_encoder`
+            for backward config compatibility; depth is strictly excluded from JEPA input.
 
-    中文说明：`RGBDSceneEncoder` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`RGBDSceneEncoder` 核心模块类（继承自 `BaseSceneEncoder`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`、`encode`。
     """
 
     def __init__(
@@ -443,14 +477,22 @@ class RGBDSceneEncoder(BaseSceneEncoder):
     def forward(self, history: ObservationHistory) -> LatentContext:
         """Execute `forward`.
 
-        中文：执行 `RGBDSceneEncoder.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `RGBDSceneEncoder.forward` 神经网络前向推理。
+        - 输入：`history` (ObservationHistory)。
+        - 输出：`LatentContext` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         return self.encode(history)
 
     def encode(self, history: ObservationHistory) -> LatentContext:
         """Execute `encode`.
 
-        中文：实现 `RGBDSceneEncoder.encode` 核心逻辑。
+        中文说明：
+        - 作用：实现 `RGBDSceneEncoder.encode` 功能逻辑。
+        - 输入：`history` (ObservationHistory)。
+        - 输出：`LatentContext` 类型结果。
+        - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B, T, _, H_img, W_img = history.rgb.shape
         static_mask_img = (1.0 - history.dynamic_mask.to(history.rgb.dtype)).clamp(0.0, 1.0)
@@ -499,10 +541,12 @@ class RGBDSceneEncoder(BaseSceneEncoder):
 class ViewConditionedLatentPredictor(BaseLatentPredictor):
     """Predicts future-viewpoint JEPA tokens conditioned on (delta_pose, delta_t).
 
-        When `upstream_predictor` is supplied (from V-JEPA 2 `vjepa2_ac_vit_*`), adapts
-        SE(3) relative pose into V-JEPA 2's action/state conditioning interface directly.
+            When `upstream_predictor` is supplied (from V-JEPA 2 `vjepa2_ac_vit_*`), adapts
+            SE(3) relative pose into V-JEPA 2's action/state conditioning interface directly.
 
-    中文说明：`ViewConditionedLatentPredictor` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`ViewConditionedLatentPredictor` 核心模块类（继承自 `BaseLatentPredictor`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`predict`。
     """
 
     def __init__(
@@ -552,7 +596,11 @@ class ViewConditionedLatentPredictor(BaseLatentPredictor):
     ) -> torch.Tensor:
         """Execute `predict`.
 
-        中文：实现 `ViewConditionedLatentPredictor.predict` 核心逻辑。
+        中文说明：
+        - 作用：实现 `ViewConditionedLatentPredictor.predict` 功能逻辑。
+        - 输入：`z_t` (LatentContext)、`delta_pose` (torch.Tensor)、`delta_t` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         pose_9d = se3_to_rot6d_trans(delta_pose)  # [B, 9]
         cond_10d = torch.cat([pose_9d, delta_t.view(-1, 1)], dim=-1)  # [B, 10]
@@ -575,7 +623,9 @@ class ViewConditionedLatentPredictor(BaseLatentPredictor):
 class DenseRGBDJEPA(nn.Module):
     """Pure-RGB JEPA wrapper managing online encoder, EMA target encoder, predictor, and L_gauss.
 
-    中文说明：`DenseRGBDJEPA` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`DenseRGBDJEPA` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`update_ema`、`encode_context`、`forward_loss`。
     """
 
     def __init__(
@@ -612,7 +662,11 @@ class DenseRGBDJEPA(nn.Module):
     def update_ema(self) -> None:
         """Execute `update_ema`.
 
-        中文：实现 `DenseRGBDJEPA.update_ema` 核心逻辑。
+        中文说明：
+        - 作用：实现 `DenseRGBDJEPA.update_ema` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         m = self.ema_decay
         for p_on, p_tgt in zip(self.encoder.parameters(), self.target_encoder.parameters()):
@@ -622,7 +676,11 @@ class DenseRGBDJEPA(nn.Module):
     def encode_context(self, history: ObservationHistory) -> LatentContext:
         """Execute `encode_context`.
 
-        中文：实现 `DenseRGBDJEPA.encode_context` 核心逻辑。
+        中文说明：
+        - 作用：实现 `DenseRGBDJEPA.encode_context` 功能逻辑。
+        - 输入：`history` (ObservationHistory)。
+        - 输出：`LatentContext` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         return self.encoder.encode(history)
 
@@ -635,7 +693,11 @@ class DenseRGBDJEPA(nn.Module):
     ) -> Tuple[torch.Tensor, LatentContext, Dict[str, torch.Tensor]]:
         """Execute `forward_loss`.
 
-        中文：实现 `DenseRGBDJEPA.forward_loss` 核心逻辑。
+        中文说明：
+        - 作用：实现 `DenseRGBDJEPA.forward_loss` 功能逻辑。
+        - 输入：`history_ctx` (ObservationHistory)、`history_fut` (ObservationHistory)、`delta_pose` (torch.Tensor)、`delta_t` (torch.Tensor)。
+        - 输出：`Tuple[torch.Tensor, LatentContext, Dict[str, torch.Tensor]]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；按配置权重加权聚合各子项损失并返回标量总损失及分项指标字典。
         """
         z_ctx = self.encoder.encode(history_ctx)
         z_pred = self.predictor.predict(z_ctx, delta_pose, delta_t)

@@ -33,7 +33,9 @@ SCENARIO_TYPES = (
 class ScenarioSpec:
     """Complete parametric specification of one tracking episode.
 
-    中文说明：`ScenarioSpec` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`ScenarioSpec` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`to_obstacle_primitives`。
     """
 
     name: str
@@ -47,7 +49,11 @@ class ScenarioSpec:
     def to_obstacle_primitives(self, device: torch.device) -> ObstaclePrimitives:
         """Execute `to_obstacle_primitives`.
 
-        中文：实现 `ScenarioSpec.to_obstacle_primitives` 核心逻辑。
+        中文说明：
+        - 作用：实现 `ScenarioSpec.to_obstacle_primitives` 功能逻辑。
+        - 输入：`device` (torch.device)。
+        - 输出：`ObstaclePrimitives` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         if len(self.boxes) > 0:
             boxes_t = torch.from_numpy(self.boxes.astype(np.float32)).unsqueeze(0).to(device)
@@ -77,7 +83,11 @@ def build_scenario(
 ) -> ScenarioSpec:
     """Construct a randomized episode of the requested 3D occlusion archetype.
 
-    中文：根据配置或参数构建 `build_scenario` 对应的模块/场景/对象实例。
+    中文说明：
+    - 作用：实现 `build_scenario` 功能逻辑。
+    - 输入：`scenario_type` (str)、`seed` (int)。
+    - 输出：`ScenarioSpec` 类型结果。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     rng = np.random.default_rng(seed)
     branch = 1.0 if (seed % 2 == 0) else -1.0
@@ -234,7 +244,11 @@ def look_at_camera_pose(
 ) -> Tuple[np.ndarray, float]:
     """Compute world-from-camera SE(3) matrix T_WC (z-forward optical frame) and yaw.
 
-    中文：实现 `look_at_camera_pose` 核心逻辑。
+    中文说明：
+    - 作用：实现 `look_at_camera_pose` 功能逻辑。
+    - 输入：`p_obs` (np.ndarray)、`p_tgt` (np.ndarray)。
+    - 输出：`Tuple[np.ndarray, float]` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     rel = p_tgt - p_obs
     yaw = float(np.arctan2(rel[1], rel[0]))

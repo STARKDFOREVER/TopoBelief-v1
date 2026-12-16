@@ -37,7 +37,11 @@ from scipy.io import savemat
 def _safe_float(val: Any, default: float = np.nan) -> float:
     """Execute `_safe_float`.
 
-    中文：实现 `_safe_float` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_safe_float` 功能逻辑。
+    - 输入：`val` (Any)、`default` (float)。
+    - 输出：`float` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     if val is None:
         return float(default)
@@ -52,7 +56,11 @@ def build_matlab_payload(
 ) -> Dict[str, Any]:
     """Pack evaluation summary and episode traces into a MATLAB-compatible dict.
 
-    中文：根据配置或参数构建 `build_matlab_payload` 对应的模块/场景/对象实例。
+    中文说明：
+    - 作用：实现 `build_matlab_payload` 功能逻辑。
+    - 输入：`summary` (Dict[str, Any])、`traces` (Optional[List[Dict[str, Any]]])、`method_name` (str)、`env_type` (str)。
+    - 输出：`Dict[str, Any]` 类型结果。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     mat_summary: Dict[str, Any] = {
         "method_name": str(method_name),
@@ -201,7 +209,11 @@ def save_matlab_dataset(
 ) -> Path:
     """Execute `save_matlab_dataset`.
 
-    中文：执行 `save_matlab_dataset` 对应的数据/权重/报表读写与导出操作。
+    中文说明：
+    - 作用：实现 `save_matlab_dataset` 功能逻辑。
+    - 输入：`output_mat_path` (str | Path)、`summary` (Dict[str, Any])、`traces` (Optional[List[Dict[str, Any]]])、`method_name` (str)、`env_type` (str)。
+    - 输出：`Path` 类型结果。
+    - 计算方法：将内存中的数组/指标结构化序列化并写入磁盘文件（.npz/.mat/.json/.csv）。
     """
     out_path = Path(output_mat_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -213,7 +225,11 @@ def save_matlab_dataset(
 def main() -> None:
     """Execute `main`.
 
-    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    中文说明：
+    - 作用：命令行入口函数，解析配置并调度主流程执行。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     parser = argparse.ArgumentParser(description="Convert TopoBelief evaluation JSON + traces into MATLAB .mat.")
     parser.add_argument("--summary-json", type=str, required=True, help="Path to eval summary JSON.")

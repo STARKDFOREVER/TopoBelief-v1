@@ -35,12 +35,14 @@ from topobelief.models.planner.candidate_gen import CandidateManeuverGenerator
 class FlowMatchingActionExpert(nn.Module):
     """2-step OT-CFM continuous strategic maneuver proposal generator.
 
-        Predicts a compact 6D maneuver endpoint parameterization in the target-centric LOS frame:
-            u = [delta_fwd, delta_lat, delta_up, v_end_fwd, v_end_lat, v_end_up]
-        conditioned on observer kinematics, pooled JEPA static context Z_t, and multimodal
-        STC-Flow target/scene scenario statistics (mean + spread across S coupled scenarios).
+            Predicts a compact 6D maneuver endpoint parameterization in the target-centric LOS frame:
+                u = [delta_fwd, delta_lat, delta_up, v_end_fwd, v_end_lat, v_end_up]
+            conditioned on observer kinematics, pooled JEPA static context Z_t, and multimodal
+            STC-Flow target/scene scenario statistics (mean + spread across S coupled scenarios).
 
-    中文说明：`FlowMatchingActionExpert` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`FlowMatchingActionExpert` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_encode_condition`、`forward_velocity`、`compute_ot_cfm_loss`、`sample_los_proposals`。
     """
 
     def __init__(
@@ -104,7 +106,11 @@ class FlowMatchingActionExpert(nn.Module):
     ) -> torch.Tensor:
         """Encode observer state, multimodal scenario spread, and JEPA context into [B, hidden_dim].
 
-        中文：实现 `FlowMatchingActionExpert._encode_condition` 核心逻辑。
+        中文说明：
+        - 作用：实现 `FlowMatchingActionExpert._encode_condition` 功能逻辑。
+        - 输入：`observer_state` (torch.Tensor)、`scenarios` (CoupledScenarios)、`z_t` (Optional[LatentContext])。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         p0 = observer_state[:, :3]
         v0 = observer_state[:, 3:6]
@@ -150,12 +156,16 @@ class FlowMatchingActionExpert(nn.Module):
     ) -> torch.Tensor:
         """Predict OT-CFM velocity v_theta(u_s, s | cond).
 
-                Args:
-                    u_s: [B, K, 6]
-                    s: [B, K, 1] in [0, 1]
-                    cond: [B, K, hidden_dim]
+                        Args:
+                            u_s: [B, K, 6]
+                            s: [B, K, 1] in [0, 1]
+                            cond: [B, K, hidden_dim]
 
-        中文：实现 `FlowMatchingActionExpert.forward_velocity` 核心逻辑。
+        中文说明：
+        - 作用：实现 `FlowMatchingActionExpert.forward_velocity` 功能逻辑。
+        - 输入：`u_s` (torch.Tensor)、`s` (torch.Tensor)、`cond` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         t_emb = self.time_mlp(s)
         inp = torch.cat([u_s, cond + t_emb], dim=-1)
@@ -170,10 +180,14 @@ class FlowMatchingActionExpert(nn.Module):
     ) -> torch.Tensor:
         """Rectified / OT-CFM training loss for distilling oracle or demonstration maneuvers.
 
-                Args:
-                    target_action_u: [B, 6] target endpoint parameters in LOS frame
+                        Args:
+                            target_action_u: [B, 6] target endpoint parameters in LOS frame
 
-        中文：计算或获取 `compute_ot_cfm_loss` 对应的几何/张量/统计结果。
+        中文说明：
+        - 作用：实现 `FlowMatchingActionExpert.compute_ot_cfm_loss` 功能逻辑。
+        - 输入：`observer_state` (torch.Tensor)、`scenarios` (CoupledScenarios)、`target_action_u` (torch.Tensor)、`z_t` (Optional[LatentContext])。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；按配置权重加权聚合各子项损失并返回标量总损失及分项指标字典。
         """
         B = target_action_u.shape[0]
         cond = self._encode_condition(observer_state, scenarios, z_t).unsqueeze(1)  # [B, 1, D]
@@ -193,10 +207,14 @@ class FlowMatchingActionExpert(nn.Module):
     ) -> torch.Tensor:
         """Sample K_neural continuous proposals via 2-step Heun/Midpoint ODE integration.
 
-                Returns:
-                    u: [B, K_neural, 6] bounded LOS-frame offsets and terminal velocities
+                        Returns:
+                            u: [B, K_neural, 6] bounded LOS-frame offsets and terminal velocities
 
-        中文：实现 `FlowMatchingActionExpert.sample_los_proposals` 核心逻辑。
+        中文说明：
+        - 作用：实现 `FlowMatchingActionExpert.sample_los_proposals` 功能逻辑。
+        - 输入：`observer_state` (torch.Tensor)、`scenarios` (CoupledScenarios)、`z_t` (Optional[LatentContext])、`num_proposals` (Optional[int])。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；注入或合并低秩适配矩阵（LoRA A/B）并按配置控制主干参数冻结状态。
         """
         K = int(num_proposals if num_proposals is not None else self.num_proposals)
         B = observer_state.shape[0]
@@ -233,10 +251,12 @@ class FlowMatchingActionExpert(nn.Module):
 class HybridProposalGenerator(CandidateManeuverGenerator):
     """Unions FlowMatchingActionExpert continuous proposals with conservative safety anchor primitives.
 
-        Guarantees both continuous 3D scene adaptability (solving discretization bottlenecks in narrow
-        canyons) and guaranteed coverage of safe fallback behaviors (standoff brake, climb, wide flanks).
+            Guarantees both continuous 3D scene adaptability (solving discretization bottlenecks in narrow
+            canyons) and guaranteed coverage of safe fallback behaviors (standoff brake, climb, wide flanks).
 
-    中文说明：`HybridProposalGenerator` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`HybridProposalGenerator` 核心模块类（继承自 `CandidateManeuverGenerator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`generate`。
     """
 
     def __init__(
@@ -263,7 +283,11 @@ class HybridProposalGenerator(CandidateManeuverGenerator):
     ) -> CandidateManeuverSet:
         """Execute `generate`.
 
-        中文：实现 `HybridProposalGenerator.generate` 核心逻辑。
+        中文说明：
+        - 作用：实现 `HybridProposalGenerator.generate` 功能逻辑。
+        - 输入：`observer_state` (torch.Tensor)、`scenarios` (CoupledScenarios)、`z_t` (Optional[LatentContext])。
+        - 输出：`CandidateManeuverSet` 类型结果。
+        - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         base_set = super().generate(observer_state, scenarios)
         if self.action_expert is None:
@@ -370,7 +394,9 @@ class HybridProposalGenerator(CandidateManeuverGenerator):
 class PureActionExpertBaseline(BaseStrategicEvaluator):
     """Ablation baseline: executes top-1 Action Expert proposal directly without V_cont screening.
 
-    中文说明：`PureActionExpertBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`PureActionExpertBaseline` 核心模块类（继承自 `BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`evaluate`。
     """
 
     def __init__(self, proposal_idx: int = 0) -> None:
@@ -386,7 +412,11 @@ class PureActionExpertBaseline(BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `PureActionExpertBaseline.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `PureActionExpertBaseline.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B, K = candidates.trajectories.shape[:2]
         device = candidates.trajectories.device

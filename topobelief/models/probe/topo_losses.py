@@ -17,7 +17,9 @@ from topobelief.core.types import ClearanceOutput
 class ClearanceCoverLoss(nn.Module):
     """Pillar 1 (L_clear): Huber min-clearance + critical-point concentration + cover radius E[h_gamma].
 
-    中文说明：`ClearanceCoverLoss` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`ClearanceCoverLoss` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
 
     def __init__(
@@ -43,7 +45,11 @@ class ClearanceCoverLoss(nn.Module):
     ) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
         """Execute `forward`.
 
-        中文：执行 `ClearanceCoverLoss.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `ClearanceCoverLoss.forward` 神经网络前向推理。
+        - 输入：`pred` (ClearanceOutput)、`gt_min_clearance` (torch.Tensor)、`gt_crit_s` (Optional[torch.Tensor])。
+        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；按配置权重加权聚合各子项损失并返回标量总损失及分项指标字典。
         """
         if gt_min_clearance.ndim == 2:
             gt_min = gt_min_clearance[:, None, :].expand_as(pred.min_clearance)
@@ -80,12 +86,14 @@ class ClearanceCoverLoss(nn.Module):
 
 class GeometricConsistencyLoss(nn.Module):
     """Pillar 2 (L_geo):
-        1. Concatenation: m(gamma_1 (+) gamma_2) == min(m(gamma_1), m(gamma_2))
-        2. Reversal:      m(gamma) == m(gamma^{-1})
-        3. Shared-intersection: for curves gamma_a, gamma_b intersecting at p*,
-           both curve minimums must satisfy m(gamma_a) <= F(p*) and m(gamma_b) <= F(p*).
+            1. Concatenation: m(gamma_1 (+) gamma_2) == min(m(gamma_1), m(gamma_2))
+            2. Reversal:      m(gamma) == m(gamma^{-1})
+            3. Shared-intersection: for curves gamma_a, gamma_b intersecting at p*,
+               both curve minimums must satisfy m(gamma_a) <= F(p*) and m(gamma_b) <= F(p*).
 
-    中文说明：`GeometricConsistencyLoss` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`GeometricConsistencyLoss` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
 
     def __init__(
@@ -112,7 +120,11 @@ class GeometricConsistencyLoss(nn.Module):
     ) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
         """Execute `forward`.
 
-        中文：执行 `GeometricConsistencyLoss.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `GeometricConsistencyLoss.forward` 神经网络前向推理。
+        - 输入：`m_concat` (Optional[torch.Tensor])、`m_part1` (Optional[torch.Tensor])、`m_part2` (Optional[torch.Tensor])、`m_fwd` (Optional[torch.Tensor])、`m_rev` (Optional[torch.Tensor])、`m_shared_a` (Optional[torch.Tensor]) 等共 8 个参数。
+        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         ref = next(
             (x for x in (m_concat, m_fwd, m_shared_a) if x is not None),
@@ -155,10 +167,12 @@ class GeometricConsistencyLoss(nn.Module):
 class RightCensoredHazardLoss(nn.Module):
     """Pillar 3 (L_event): Smooth discrete hazard rate h_k & right-censored NLL (Eq. 19).
 
-        Supports both first-occlusion (`event_type="occlusion"`, h_k = sigmoid(-kappa * m_k))
-        and reappearance (`event_type="reappearance"`, h_k = sigmoid(+kappa * m_k)) events.
+            Supports both first-occlusion (`event_type="occlusion"`, h_k = sigmoid(-kappa * m_k))
+            and reappearance (`event_type="reappearance"`, h_k = sigmoid(+kappa * m_k)) events.
 
-    中文说明：`RightCensoredHazardLoss` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`RightCensoredHazardLoss` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
 
     def __init__(self, sharpness: float = 8.0, eps: float = 1e-6) -> None:
@@ -175,7 +189,11 @@ class RightCensoredHazardLoss(nn.Module):
     ) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
         """Execute `forward`.
 
-        中文：执行 `RightCensoredHazardLoss.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `RightCensoredHazardLoss.forward` 神经网络前向推理。
+        - 输入：`los_clearance_seq` (torch.Tensor)、`event_step` (torch.Tensor)、`censored` (torch.Tensor)、`event_type` (str)。
+        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         sign = -1.0 if event_type == "occlusion" else 1.0
         hazard = torch.sigmoid(sign * self.sharpness * los_clearance_seq).clamp(
@@ -202,7 +220,9 @@ class RightCensoredHazardLoss(nn.Module):
 class TopoLoss(nn.Module):
     """Composite Section 4.3 loss: L_topo = L_clear + alpha_geo * L_geo + alpha_event * L_event.
 
-    中文说明：`TopoLoss` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`TopoLoss` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
 
     def __init__(
@@ -231,7 +251,11 @@ class TopoLoss(nn.Module):
     ) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
         """Execute `forward`.
 
-        中文：执行 `TopoLoss.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `TopoLoss.forward` 神经网络前向推理。
+        - 输入：`pred` (ClearanceOutput)、`gt_min_clearance` (torch.Tensor)、`gt_crit_s` (Optional[torch.Tensor])、`geo_kwargs` (Optional[Dict[str, torch.Tensor]])、`event_kwargs` (Optional[Dict[str, torch.Tensor]])。
+        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         l_clear, metrics = self.clear_loss(pred, gt_min_clearance, gt_crit_s)
         total = l_clear

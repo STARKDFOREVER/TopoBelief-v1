@@ -27,13 +27,19 @@ from topobelief.models.probe.tristate_evidence import TriStateEvidenceAggregator
 class GroupSort2(nn.Module):
     """Exact 1-Lipschitz gradient-norm-preserving activation (2-element GroupSort).
 
-    中文说明：`GroupSort2` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`GroupSort2` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Execute `forward`.
 
-        中文：执行 `GroupSort2.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `GroupSort2.forward` 神经网络前向推理。
+        - 输入：`x` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算。
         """
         a, b = x.chunk(2, dim=-1)
         return torch.cat([torch.minimum(a, b), torch.maximum(a, b)], dim=-1)
@@ -42,7 +48,11 @@ class GroupSort2(nn.Module):
 def _maybe_sn(layer: nn.Linear, use_spectral_norm: bool) -> nn.Module:
     """Execute `_maybe_sn`.
 
-    中文：实现 `_maybe_sn` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_maybe_sn` 功能逻辑。
+    - 输入：`layer` (nn.Linear)、`use_spectral_norm` (bool)。
+    - 输出：`nn.Module` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     nn.init.orthogonal_(layer.weight)
     if layer.bias is not None:
@@ -54,19 +64,21 @@ def _maybe_sn(layer: nn.Linear, use_spectral_norm: bool) -> nn.Module:
 class LipschitzCurveProbe(BaseClearanceProbe):
     """Section 4.3 spectral-normalized 1-Lipschitz clearance probe F_psi.
 
-        Guarantees ||grad_q F_psi(q; xi, e)||_2 <= 1 w.r.t. 3D query coordinates q when
-        `use_spectral_norm=True` (Proposition 2):
-            - Every linear layer in the 5-block coordinate trunk is orthogonally initialized
-              and spectral-normalized (||W_l||_2 <= 1).
-            - Every activation is GroupSort2 (Lipschitz constant = 1) inside 1-Lipschitz
-              convex residual blocks: h_{l+1} = 0.5 * h_l + 0.5 * GroupSort2(W_l h_l + b_l),
-              boosting non-convex multi-obstacle SDF capacity while strictly preserving Lip(F_psi) <= 1.
-            - Per-anchor spatial cross-attention over scene tokens xi^G, 3D-ray-aligned live JEPA
-              tokens (Z_t.tokens + Z_t.spatial_coords), along-curve anchor self-attention, and
-              tri-state RGB-D evidence all use detached anchor coordinates, entering strictly as
-              additive bias shifts so Proposition 2 holds exactly.
+            Guarantees ||grad_q F_psi(q; xi, e)||_2 <= 1 w.r.t. 3D query coordinates q when
+            `use_spectral_norm=True` (Proposition 2):
+                - Every linear layer in the 5-block coordinate trunk is orthogonally initialized
+                  and spectral-normalized (||W_l||_2 <= 1).
+                - Every activation is GroupSort2 (Lipschitz constant = 1) inside 1-Lipschitz
+                  convex residual blocks: h_{l+1} = 0.5 * h_l + 0.5 * GroupSort2(W_l h_l + b_l),
+                  boosting non-convex multi-obstacle SDF capacity while strictly preserving Lip(F_psi) <= 1.
+                - Per-anchor spatial cross-attention over scene tokens xi^G, 3D-ray-aligned live JEPA
+                  tokens (Z_t.tokens + Z_t.spatial_coords), along-curve anchor self-attention, and
+                  tri-state RGB-D evidence all use detached anchor coordinates, entering strictly as
+                  additive bias shifts so Proposition 2 holds exactly.
 
-    中文说明：`LipschitzCurveProbe` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`LipschitzCurveProbe` 核心模块类（继承自 `BaseClearanceProbe`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_attend_scene_tokens`、`_attend_jepa_tokens`、`_build_cond_raw`、`predict_point_clearance`、`query_single_point`、`forward`。
     """
 
     def __init__(
@@ -147,7 +159,11 @@ class LipschitzCurveProbe(BaseClearanceProbe):
     ) -> torch.Tensor:
         """Cross-attend detached 3D points [B, S, Q, N, 3] over scene tokens [B, S, N_g, d_g].
 
-        中文：实现 `LipschitzCurveProbe._attend_scene_tokens` 核心逻辑。
+        中文说明：
+        - 作用：实现 `LipschitzCurveProbe._attend_scene_tokens` 功能逻辑。
+        - 输入：`pts_detached` (torch.Tensor)、`scene_codes` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B, S, Q, N, _ = pts_detached.shape
         N_g = scene_codes.shape[2]
@@ -170,7 +186,11 @@ class LipschitzCurveProbe(BaseClearanceProbe):
     ) -> torch.Tensor:
         """Cross-attend detached 3D points [B, S, Q, N, 3] over 3D-ray-aligned JEPA tokens.
 
-        中文：实现 `LipschitzCurveProbe._attend_jepa_tokens` 核心逻辑。
+        中文说明：
+        - 作用：实现 `LipschitzCurveProbe._attend_jepa_tokens` 功能逻辑。
+        - 输入：`pts_detached` (torch.Tensor)、`jepa_tokens` (torch.Tensor)、`jepa_coords` (Optional[torch.Tensor])。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         B, S, Q, N, _ = pts_detached.shape
         d = self.scene_dim
@@ -201,7 +221,11 @@ class LipschitzCurveProbe(BaseClearanceProbe):
     ) -> torch.Tensor:
         """Execute `_build_cond_raw`.
 
-        中文：实现 `LipschitzCurveProbe._build_cond_raw` 核心逻辑。
+        中文说明：
+        - 作用：实现 `LipschitzCurveProbe._build_cond_raw` 功能逻辑。
+        - 输入：`scene_codes` (torch.Tensor)、`pts` (torch.Tensor)、`history` (Optional[ObservationHistory])、`z_t` (Optional[LatentContext])。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         pts_det = pts.detach()
         scene_ctx = self._attend_scene_tokens(pts_det, scene_codes)
@@ -240,7 +264,11 @@ class LipschitzCurveProbe(BaseClearanceProbe):
     ) -> torch.Tensor:
         """Evaluate strictly 1-Lipschitz signed clearance at 3D points anchor_pts [..., 3].
 
-        中文：实现 `LipschitzCurveProbe.predict_point_clearance` 核心逻辑。
+        中文说明：
+        - 作用：实现 `LipschitzCurveProbe.predict_point_clearance` 功能逻辑。
+        - 输入：`anchor_pts` (torch.Tensor)、`cond_bias` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         h_dim = self.q_in.out_features
         if cond_bias.shape[-1] == 5 * h_dim:
@@ -268,7 +296,11 @@ class LipschitzCurveProbe(BaseClearanceProbe):
     ) -> torch.Tensor:
         """Evaluate pointwise clearance F_psi(p*; xi) at explicit 3D points [B, Q, 3].
 
-        中文：实现 `LipschitzCurveProbe.query_single_point` 核心逻辑。
+        中文说明：
+        - 作用：实现 `LipschitzCurveProbe.query_single_point` 功能逻辑。
+        - 输入：`point_3d` (torch.Tensor)、`scene_codes` (torch.Tensor)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         B, S, _, _ = scene_codes.shape
         Q = point_3d.shape[1]
@@ -286,7 +318,11 @@ class LipschitzCurveProbe(BaseClearanceProbe):
     ) -> ClearanceOutput:
         """Execute `forward`.
 
-        中文：执行 `LipschitzCurveProbe.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `LipschitzCurveProbe.forward` 神经网络前向推理。
+        - 输入：`scene_codes` (torch.Tensor)、`query` (CurveQuery)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`ClearanceOutput` 类型结果。
+        - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         B, S, _, _ = scene_codes.shape
         Q = query.ctrl_points.shape[1]

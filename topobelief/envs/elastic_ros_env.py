@@ -22,11 +22,13 @@ from topobelief.ros_bridge.ros_node import HAS_ROSPY, TopoBeliefROSNode
 class ElasticTrackerROSEnv(BaseTrackingEnv):
     """Live ZJU-FAST-Lab/Elastic-Tracker environment conforming to BaseTrackingEnv.
 
-        Allows scripts/eval_closed_loop.py to evaluate TopoBelief directly against the live
-        C++ Elastic-Tracker simulator (local_sensing + mapping + MINCO/SFC safety bridge)
-        with zero changes to the evaluation loop.
+            Allows scripts/eval_closed_loop.py to evaluate TopoBelief directly against the live
+            C++ Elastic-Tracker simulator (local_sensing + mapping + MINCO/SFC safety bridge)
+            with zero changes to the evaluation loop.
 
-    中文说明：`ElasticTrackerROSEnv` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`ElasticTrackerROSEnv` 核心模块类（继承自 `BaseTrackingEnv`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_wait_for_observation`、`reset`、`step`。
     """
 
     def __init__(
@@ -59,7 +61,11 @@ class ElasticTrackerROSEnv(BaseTrackingEnv):
     def _wait_for_observation(self) -> Tuple[ObservationHistory, StepInfo]:
         """Execute `_wait_for_observation`.
 
-        中文：实现 `ElasticTrackerROSEnv._wait_for_observation` 核心逻辑。
+        中文说明：
+        - 作用：实现 `ElasticTrackerROSEnv._wait_for_observation` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Tuple[ObservationHistory, StepInfo]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         t0 = time.monotonic()
         while time.monotonic() - t0 < self.wait_timeout_s:
@@ -95,7 +101,11 @@ class ElasticTrackerROSEnv(BaseTrackingEnv):
     def reset(self, seed: Optional[int] = None) -> Tuple[ObservationHistory, StepInfo]:
         """Execute `reset`.
 
-        中文：重置 `ElasticTrackerROSEnv.` 内部状态/环境并返回初始观测。
+        中文说明：
+        - 作用：重置 `ElasticTrackerROSEnv.` 环境/规划器状态并初始化首帧观测。
+        - 输入：`seed` (Optional[int])。
+        - 输出：`Tuple[ObservationHistory, StepInfo]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         del seed
         self._step_idx = 0
@@ -104,7 +114,11 @@ class ElasticTrackerROSEnv(BaseTrackingEnv):
     def step(self, decision: StrategicDecision) -> Tuple[ObservationHistory, StepInfo]:
         """Execute `step`.
 
-        中文：推进 `ElasticTrackerROSEnv.` 单步交互/规划更新并返回最新状态与指标。
+        中文说明：
+        - 作用：推进 `ElasticTrackerROSEnv.` 单步闭环交互/规划计算并返回新状态。
+        - 输入：`decision` (StrategicDecision)。
+        - 输出：`Tuple[ObservationHistory, StepInfo]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         self._step_idx += 1
         goal = strategic_goal_to_dict(decision)

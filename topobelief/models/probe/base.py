@@ -22,7 +22,9 @@ from topobelief.core.types import (
 class BaseAnchorSelector(nn.Module, ABC):
     """Selects N monotonic curve anchors s_i in (0, 1) and 3D points q_i = gamma(s_i).
 
-    中文说明：`BaseAnchorSelector` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`BaseAnchorSelector` 核心模块类（继承自 `nn.Module, ABC`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`select`。
     """
 
     @abstractmethod
@@ -34,14 +36,20 @@ class BaseAnchorSelector(nn.Module, ABC):
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """Return (anchor_s [B, S, Q, N], anchor_pts [B, S, Q, N, 3]).
 
-        中文：实现 `BaseAnchorSelector.select` 核心逻辑。
+        中文说明：
+        - 作用：实现 `BaseAnchorSelector.select` 功能逻辑。
+        - 输入：`z_t` (Optional[LatentContext])、`scene_codes` (torch.Tensor)、`query` (CurveQuery)。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
 
 
 class BaseClearanceProbe(nn.Module, ABC):
     """Evaluates continuous signed minimum clearance m_hat_psi along queried 3D curves.
 
-    中文说明：`BaseClearanceProbe` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`BaseClearanceProbe` 核心模块类（继承自 `nn.Module, ABC`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
 
     @abstractmethod
@@ -54,5 +62,9 @@ class BaseClearanceProbe(nn.Module, ABC):
     ) -> ClearanceOutput:
         """Compute ClearanceOutput for scene_codes [B, S, N_g, d_g] and CurveQuery.
 
-        中文：执行 `BaseClearanceProbe.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `BaseClearanceProbe.forward` 神经网络前向推理。
+        - 输入：`scene_codes` (torch.Tensor)、`query` (CurveQuery)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`ClearanceOutput` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """

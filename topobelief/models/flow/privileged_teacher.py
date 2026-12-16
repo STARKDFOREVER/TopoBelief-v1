@@ -28,7 +28,11 @@ from topobelief.models.flow.base import BasePrivilegedTeacher
 def _fourier_encode_xyz(xyz: torch.Tensor, num_freqs: int) -> torch.Tensor:
     """Execute `_fourier_encode_xyz`.
 
-    中文：实现 `_fourier_encode_xyz` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_fourier_encode_xyz` 功能逻辑。
+    - 输入：`xyz` (torch.Tensor)、`num_freqs` (int)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     freqs = 2.0 ** torch.arange(num_freqs, device=xyz.device, dtype=xyz.dtype)
     angles = xyz.unsqueeze(-1) * freqs
@@ -39,11 +43,13 @@ def _fourier_encode_xyz(xyz: torch.Tensor, num_freqs: int) -> torch.Tensor:
 class PrivilegedSceneTeacher(BasePrivilegedTeacher):
     """Perceiver-style multimodal privileged scene encoder mapping (G, RGB-D) -> xi^G.
 
-        Backward-compatible with primitive-only calls (`encode_gt(obstacles)`) while natively
-        supporting RGB-D unprojected 3D point clouds (`encode_gt(obstacles, history=history_ctx)`
-        or `encode_gt(None, history=history_ctx)`) for arbitrary AirSim / Webots / real scenes.
+            Backward-compatible with primitive-only calls (`encode_gt(obstacles)`) while natively
+            supporting RGB-D unprojected 3D point clouds (`encode_gt(obstacles, history=history_ctx)`
+            or `encode_gt(None, history=history_ctx)`) for arbitrary AirSim / Webots / real scenes.
 
-    中文说明：`PrivilegedSceneTeacher` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`PrivilegedSceneTeacher` 核心模块类（继承自 `BasePrivilegedTeacher`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_encode_rgbd_history`、`encode_gt`。
     """
 
     def __init__(
@@ -162,7 +168,11 @@ class PrivilegedSceneTeacher(BasePrivilegedTeacher):
     ) -> tuple[torch.Tensor, torch.Tensor]:
         """Unproject privileged multi-frame RGB-D into world-frame 3D colored surface tokens.
 
-        中文：实现 `PrivilegedSceneTeacher._encode_rgbd_history` 核心逻辑。
+        中文说明：
+        - 作用：实现 `PrivilegedSceneTeacher._encode_rgbd_history` 功能逻辑。
+        - 输入：`history` (ObservationHistory)、`ref_origin` (Optional[torch.Tensor])。
+        - 输出：`tuple[torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B, T, _, H_img, W_img = history.rgb.shape
         G = self.rgbd_grid_size
@@ -214,7 +224,11 @@ class PrivilegedSceneTeacher(BasePrivilegedTeacher):
     ) -> torch.Tensor:
         """Encode privileged obstacle primitives and/or RGB-D point clouds into xi^G [B, N_g, d_g].
 
-        中文：实现 `PrivilegedSceneTeacher.encode_gt` 核心逻辑。
+        中文说明：
+        - 作用：实现 `PrivilegedSceneTeacher.encode_gt` 功能逻辑。
+        - 输入：`gt_obstacles` (Optional[ObstaclePrimitives])、`ref_origin` (Optional[torch.Tensor])、`history` (Optional[ObservationHistory])、`privileged_visual_tokens` (Optional[torch.Tensor])。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         token_parts: List[torch.Tensor] = []
         mask_parts: List[torch.Tensor] = []

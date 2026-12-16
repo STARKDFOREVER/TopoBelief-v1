@@ -44,7 +44,11 @@ from topobelief.utils.seed import seed_everything
 def compute_ece(probs: np.ndarray, labels: np.ndarray, n_bins: int = 10) -> float:
     """Execute `compute_ece`.
 
-    中文：计算或获取 `compute_ece` 对应的几何/张量/统计结果。
+    中文说明：
+    - 作用：实现 `compute_ece` 功能逻辑。
+    - 输入：`probs` (np.ndarray)、`labels` (np.ndarray)、`n_bins` (int)。
+    - 输出：`float` 类型结果。
+    - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
     """
     if len(probs) == 0:
         return 0.0
@@ -61,7 +65,11 @@ def compute_ece(probs: np.ndarray, labels: np.ndarray, n_bins: int = 10) -> floa
 def build_pipeline(cfg: DictConfig) -> TopoBeliefOnlinePipeline:
     """Execute `build_pipeline`.
 
-    中文：根据配置或参数构建 `build_pipeline` 对应的模块/场景/对象实例。
+    中文说明：
+    - 作用：实现 `build_pipeline` 功能逻辑。
+    - 输入：`cfg` (DictConfig)。
+    - 输出：`TopoBeliefOnlinePipeline` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；序列化或安全恢复模型权重字典（state_dict）与训练元信息。
     """
     world_model = TopoBeliefWorldModel.from_config(
         cfg, include_teacher=False, include_evidence=True
@@ -90,7 +98,11 @@ def build_pipeline(cfg: DictConfig) -> TopoBeliefOnlinePipeline:
 def build_env(cfg: DictConfig, device: torch.device) -> BaseTrackingEnv:
     """Execute `build_env`.
 
-    中文：根据配置或参数构建 `build_env` 对应的模块/场景/对象实例。
+    中文说明：
+    - 作用：实现 `build_env` 功能逻辑。
+    - 输入：`cfg` (DictConfig)、`device` (torch.device)。
+    - 输出：`BaseTrackingEnv` 类型结果。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     env_type = str(cfg.eval.get("env_type", "synthetic")).lower()
     scenarios = tuple(cfg.eval.get("scenario_types", list(SCENARIO_TYPES)))
@@ -171,7 +183,11 @@ def build_env(cfg: DictConfig, device: torch.device) -> BaseTrackingEnv:
 def evaluate_config(cfg: DictConfig) -> Dict[str, object]:
     """Programmatic entry point shared by eval_closed_loop.py and run_benchmark_suite.py.
 
-    中文：实现 `evaluate_config` 核心逻辑。
+    中文说明：
+    - 作用：实现 `evaluate_config` 功能逻辑。
+    - 输入：`cfg` (DictConfig)。
+    - 输出：`Dict[str, object]` 类型结果。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     seed_everything(int(cfg.seed))
     pipeline = build_pipeline(cfg)
@@ -365,7 +381,11 @@ def evaluate_config(cfg: DictConfig) -> Dict[str, object]:
 def main(cfg: DictConfig) -> None:
     """Execute `main`.
 
-    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    中文说明：
+    - 作用：命令行入口函数，解析配置并调度主流程执行。
+    - 输入：`cfg` (DictConfig)。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：将内存中的数组/指标结构化序列化并写入磁盘文件（.npz/.mat/.json/.csv）。
     """
     results = evaluate_config(cfg)
     print(f"[Eval: {cfg.eval.benchmark_name}] {json.dumps(results, indent=2)}")

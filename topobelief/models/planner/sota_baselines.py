@@ -35,7 +35,11 @@ from topobelief.models.planner.base import BaseStrategicEvaluator, ProbeFn
 def _yaw_toward_target(obs_traj: torch.Tensor, tgt_traj: torch.Tensor) -> torch.Tensor:
     """Compute observer yaw [B, H] facing the predicted target trajectory.
 
-    中文：实现 `_yaw_toward_target` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_yaw_toward_target` 功能逻辑。
+    - 输入：`obs_traj` (torch.Tensor)、`tgt_traj` (torch.Tensor)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     rel = tgt_traj - obs_traj
     return torch.atan2(rel[..., 1], rel[..., 0])
@@ -49,7 +53,11 @@ def _extract_proprio_features(
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Extract compact state vector [B, 20], current obs_pos [B, 3], and last tgt_pos [B, 3].
 
-    中文：实现 `_extract_proprio_features` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_extract_proprio_features` 功能逻辑。
+    - 输入：`history` (Optional[ObservationHistory])、`scenarios` (CoupledScenarios)、`z_t` (Optional[LatentContext])、`device` (torch.device)。
+    - 输出：`Tuple[torch.Tensor, torch.Tensor, torch.Tensor]` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     B = scenarios.target_trajs.shape[0]
     if history is not None:
@@ -97,13 +105,15 @@ def _extract_proprio_features(
 class ElasticTrackerCorridorBaseline(BaseStrategicEvaluator):
     """Faithful Elastic-Tracker (Ji et al., ICRA'22) baseline.
 
-        Stage A: Constant-velocity target forecast (no coupled scene-target bifurcation).
-        Stage B: Visibility-sector search around predicted target positions using current-frame
-                 occupancy/LOS clearance (`z_t` single-scene proxy, replicating local ESDF raycast).
-        Stage C: Smooth elastic trajectory optimization balancing visibility-sector tracking,
-                 local obstacle clearance repulsion, and minimum-jerk smoothness.
+            Stage A: Constant-velocity target forecast (no coupled scene-target bifurcation).
+            Stage B: Visibility-sector search around predicted target positions using current-frame
+                     occupancy/LOS clearance (`z_t` single-scene proxy, replicating local ESDF raycast).
+            Stage C: Smooth elastic trajectory optimization balancing visibility-sector tracking,
+                     local obstacle clearance repulsion, and minimum-jerk smoothness.
 
-    中文说明：`ElasticTrackerCorridorBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`ElasticTrackerCorridorBaseline` 核心模块类（继承自 `BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_predict_target_cv`、`evaluate`。
     """
 
     def __init__(
@@ -136,7 +146,11 @@ class ElasticTrackerCorridorBaseline(BaseStrategicEvaluator):
     ) -> torch.Tensor:
         """Constant-velocity target motion forecast [B, H, 3].
 
-        中文：实现 `ElasticTrackerCorridorBaseline._predict_target_cv` 核心逻辑。
+        中文说明：
+        - 作用：实现 `ElasticTrackerCorridorBaseline._predict_target_cv` 功能逻辑。
+        - 输入：`history` (Optional[ObservationHistory])、`scenarios` (CoupledScenarios)、`H` (int)、`device` (torch.device)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         if history is not None and history.target_hist.shape[1] >= 2:
             p0 = history.target_hist[:, -1, :3].to(device)
@@ -160,7 +174,11 @@ class ElasticTrackerCorridorBaseline(BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `ElasticTrackerCorridorBaseline.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `ElasticTrackerCorridorBaseline.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         trajs = candidates.trajectories  # [B, K, H, 3]
         B, K, H, _ = trajs.shape
@@ -269,7 +287,9 @@ class ElasticTrackerCorridorBaseline(BaseStrategicEvaluator):
 class SimNorm(nn.Module):
     """TD-MPC2 Simplicial Normalization (projects latent into V-dim probability simplices).
 
-    中文说明：`SimNorm` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`SimNorm` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
 
     def __init__(self, simnorm_dim: int = 8) -> None:
@@ -279,7 +299,11 @@ class SimNorm(nn.Module):
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Execute `forward`.
 
-        中文：执行 `SimNorm.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `SimNorm.forward` 神经网络前向推理。
+        - 输入：`x` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         shape = x.shape
         x = x.view(*shape[:-1], -1, self.dim)
@@ -291,14 +315,16 @@ class SimNorm(nn.Module):
 class TDMPC2WorldModelBaseline(nn.Module, BaseStrategicEvaluator):
     """TD-MPC2 (Hansen et al., ICLR'24) style latent world model + MPPI planner.
 
-        Learns:
-          - Encoder h(o_t) -> z_t (SimNorm latent)
-          - Latent dynamics d(z_t, a_t) -> z_{t+1}
-          - Scalar reward head R(z_t, a_t) -> r_t (no explicit 1-Lipschitz topological probe)
-          - Twin Q-heads Q_1, Q_2(z_t, a_t) + Policy prior pi(z_t)
-        Plans online via Model Predictive Path Integral (MPPI) in latent space.
+            Learns:
+              - Encoder h(o_t) -> z_t (SimNorm latent)
+              - Latent dynamics d(z_t, a_t) -> z_{t+1}
+              - Scalar reward head R(z_t, a_t) -> r_t (no explicit 1-Lipschitz topological probe)
+              - Twin Q-heads Q_1, Q_2(z_t, a_t) + Policy prior pi(z_t)
+            Plans online via Model Predictive Path Integral (MPPI) in latent space.
 
-    中文说明：`TDMPC2WorldModelBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`TDMPC2WorldModelBaseline` 核心模块类（继承自 `nn.Module, BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`load_baseline_checkpoint`、`encode`、`next_latent`、`predict_reward`、`predict_q`、`rollout_value` 等。
     """
 
     def __init__(
@@ -375,7 +401,11 @@ class TDMPC2WorldModelBaseline(nn.Module, BaseStrategicEvaluator):
     def load_baseline_checkpoint(self, path: str | Path) -> None:
         """Execute `load_baseline_checkpoint`.
 
-        中文：执行 `load_baseline_checkpoint` 对应的数据/权重/报表读写与导出操作。
+        中文说明：
+        - 作用：实现 `TDMPC2WorldModelBaseline.load_baseline_checkpoint` 功能逻辑。
+        - 输入：`path` (str | Path)。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；序列化或安全恢复模型权重字典（state_dict）与训练元信息。
         """
         ckpt = torch.load(path, map_location="cpu", weights_only=False)
         state = ckpt.get("model", ckpt)
@@ -384,28 +414,44 @@ class TDMPC2WorldModelBaseline(nn.Module, BaseStrategicEvaluator):
     def encode(self, obs_feat: torch.Tensor) -> torch.Tensor:
         """Execute `encode`.
 
-        中文：实现 `TDMPC2WorldModelBaseline.encode` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TDMPC2WorldModelBaseline.encode` 功能逻辑。
+        - 输入：`obs_feat` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
         """
         return self.encoder(obs_feat)
 
     def next_latent(self, z: torch.Tensor, act: torch.Tensor) -> torch.Tensor:
         """Execute `next_latent`.
 
-        中文：实现 `TDMPC2WorldModelBaseline.next_latent` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TDMPC2WorldModelBaseline.next_latent` 功能逻辑。
+        - 输入：`z` (torch.Tensor)、`act` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
         """
         return self.dynamics(torch.cat([z, act], dim=-1))
 
     def predict_reward(self, z: torch.Tensor, act: torch.Tensor) -> torch.Tensor:
         """Execute `predict_reward`.
 
-        中文：实现 `TDMPC2WorldModelBaseline.predict_reward` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TDMPC2WorldModelBaseline.predict_reward` 功能逻辑。
+        - 输入：`z` (torch.Tensor)、`act` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
         """
         return self.reward_head(torch.cat([z, act], dim=-1)).squeeze(-1)
 
     def predict_q(self, z: torch.Tensor, act: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
         """Execute `predict_q`.
 
-        中文：实现 `TDMPC2WorldModelBaseline.predict_q` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TDMPC2WorldModelBaseline.predict_q` 功能逻辑。
+        - 输入：`z` (torch.Tensor)、`act` (torch.Tensor)。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
         """
         za = torch.cat([z, act], dim=-1)
         return self.q1(za).squeeze(-1), self.q2(za).squeeze(-1)
@@ -413,7 +459,11 @@ class TDMPC2WorldModelBaseline(nn.Module, BaseStrategicEvaluator):
     def rollout_value(self, z0: torch.Tensor, actions: torch.Tensor) -> torch.Tensor:
         """Roll out latent dynamics for [B, N, H, 3] actions and compute discounted return.
 
-        中文：实现 `TDMPC2WorldModelBaseline.rollout_value` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TDMPC2WorldModelBaseline.rollout_value` 功能逻辑。
+        - 输入：`z0` (torch.Tensor)、`actions` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
         """
         B, N, H, _ = actions.shape
         z = z0[:, None, :].expand(B, N, self.latent_dim).reshape(B * N, self.latent_dim)
@@ -441,7 +491,11 @@ class TDMPC2WorldModelBaseline(nn.Module, BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `TDMPC2WorldModelBaseline.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `TDMPC2WorldModelBaseline.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
         """
         del probe_fn  # TD-MPC2 plans purely in its learned scalar-reward latent space
         B, K, H, _ = candidates.trajectories.shape
@@ -500,11 +554,13 @@ class TDMPC2WorldModelBaseline(nn.Module, BaseStrategicEvaluator):
 class OcclusionAwareRLBaseline(nn.Module, BaseStrategicEvaluator):
     """OA-VAT / UAST (CVPR'26) style recurrent visual-proprioceptive RL policy.
 
-        Uses a GRU recurrent belief encoder over history frames + Gaussian actor head +
-        critic head + auxiliary occlusion-probability predictor, trained via PPO directly
-        in the closed-loop active tracking environment.
+            Uses a GRU recurrent belief encoder over history frames + Gaussian actor head +
+            critic head + auxiliary occlusion-probability predictor, trained via PPO directly
+            in the closed-loop active tracking environment.
 
-    中文说明：`OcclusionAwareRLBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`OcclusionAwareRLBaseline` 核心模块类（继承自 `nn.Module, BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`load_baseline_checkpoint`、`forward_actor_critic`、`_build_history_seq`、`evaluate`。
     """
 
     def __init__(
@@ -550,7 +606,11 @@ class OcclusionAwareRLBaseline(nn.Module, BaseStrategicEvaluator):
     def load_baseline_checkpoint(self, path: str | Path) -> None:
         """Execute `load_baseline_checkpoint`.
 
-        中文：执行 `load_baseline_checkpoint` 对应的数据/权重/报表读写与导出操作。
+        中文说明：
+        - 作用：实现 `OcclusionAwareRLBaseline.load_baseline_checkpoint` 功能逻辑。
+        - 输入：`path` (str | Path)。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；序列化或安全恢复模型权重字典（state_dict）与训练元信息。
         """
         ckpt = torch.load(path, map_location="cpu", weights_only=False)
         state = ckpt.get("model", ckpt)
@@ -561,7 +621,11 @@ class OcclusionAwareRLBaseline(nn.Module, BaseStrategicEvaluator):
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """Forward pass on [B, T, obs_dim] -> (act_mean, act_std, value, occ_logit).
 
-        中文：实现 `OcclusionAwareRLBaseline.forward_actor_critic` 核心逻辑。
+        中文说明：
+        - 作用：实现 `OcclusionAwareRLBaseline.forward_actor_critic` 功能逻辑。
+        - 输入：`obs_seq` (torch.Tensor)。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         h_in = self.feat_net(obs_seq)
         out, _ = self.gru(h_in)
@@ -581,7 +645,11 @@ class OcclusionAwareRLBaseline(nn.Module, BaseStrategicEvaluator):
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """Execute `_build_history_seq`.
 
-        中文：实现 `OcclusionAwareRLBaseline._build_history_seq` 核心逻辑。
+        中文说明：
+        - 作用：实现 `OcclusionAwareRLBaseline._build_history_seq` 功能逻辑。
+        - 输入：`history` (Optional[ObservationHistory])、`scenarios` (CoupledScenarios)、`z_t` (Optional[LatentContext])、`device` (torch.device)。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
         """
         feat, obs_pos, tgt_last = _extract_proprio_features(history, scenarios, z_t, device)
         if history is None or history.target_hist.shape[1] <= 1:
@@ -608,7 +676,11 @@ class OcclusionAwareRLBaseline(nn.Module, BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `OcclusionAwareRLBaseline.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `OcclusionAwareRLBaseline.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；在动力学速度/加速度/角速度约束下优化或滚动生成平滑参考跟踪轨迹。
         """
         del probe_fn  # Model-free recurrent RL policy
         B, K, H, _ = candidates.trajectories.shape

@@ -29,7 +29,11 @@ def _expand_context_for_scenarios(
 ) -> Optional[LatentContext]:
     """Execute `_expand_context_for_scenarios`.
 
-    中文：实现 `_expand_context_for_scenarios` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_expand_context_for_scenarios` 功能逻辑。
+    - 输入：`z_t` (Optional[LatentContext])、`S` (int)。
+    - 输出：`Optional[LatentContext]` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     if z_t is None:
         return None
@@ -51,7 +55,11 @@ def _expand_history_for_scenarios(
 ) -> Optional[ObservationHistory]:
     """Execute `_expand_history_for_scenarios`.
 
-    中文：实现 `_expand_history_for_scenarios` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_expand_history_for_scenarios` 功能逻辑。
+    - 输入：`history` (Optional[ObservationHistory])、`S` (int)。
+    - 输出：`Optional[ObservationHistory]` 类型结果。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
     """
     if history is None:
         return None
@@ -88,12 +96,16 @@ def _compute_stage_utilities(
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Fully vectorized single-pass batch evaluation of LOS & multi-homotopy corridors under locked xi^{G,(j)}.
 
-        Returns:
-            los_clear: [B, S, K, H] signed LOS clearance m_hat_j(tau)
-            stage1_util: [B, K, S] immediate visibility utility over [0, split_step)
-            stage2_util: [B, K, S] recourse/continuation utility over [split_step, H)
+            Returns:
+                los_clear: [B, S, K, H] signed LOS clearance m_hat_j(tau)
+                stage1_util: [B, K, S] immediate visibility utility over [0, split_step)
+                stage2_util: [B, K, S] recourse/continuation utility over [split_step, H)
 
-    中文：实现 `_compute_stage_utilities` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_compute_stage_utilities` 功能逻辑。
+    - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])、`split_step` (int) 等共 11 个参数。
+    - 输出：`Tuple[torch.Tensor, torch.Tensor, torch.Tensor]` 类型结果。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     B, K, H, _ = candidates.trajectories.shape
     S = scenarios.scene_codes.shape[1]
@@ -160,7 +172,11 @@ def _compute_stage_utilities(
 def _kmeans_1d_or_nd(points: torch.Tensor, num_clusters: int, iters: int = 5) -> torch.Tensor:
     """Deterministic batched Lloyd k-means over [B, S, D] returning cluster centers [B, C, D].
 
-    中文：实现 `_kmeans_1d_or_nd` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_kmeans_1d_or_nd` 功能逻辑。
+    - 输入：`points` (torch.Tensor)、`num_clusters` (int)、`iters` (int)。
+    - 输出：`torch.Tensor` 类型结果。
+    - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
     """
     B, S, D = points.shape
     C = min(num_clusters, max(S, 1))
@@ -189,7 +205,9 @@ def _kmeans_1d_or_nd(points: torch.Tensor, num_clusters: int, iters: int = 5) ->
 class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
     """Non-anticipative observation-branch strategic evaluator (Eqs. 20-21).
 
-    中文说明：`NonAnticipativeBranchEvaluator` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`NonAnticipativeBranchEvaluator` 核心模块类（继承自 `BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`apply_calibration`、`compute_branch_values_from_utilities`、`_build_candidate_optical_poses`、`_predict_viewpoint_reliability`、`_build_observation_likelihoods`、`evaluate`。
     """
 
     supports_jepa_predictor: bool = True
@@ -225,7 +243,11 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
     def apply_calibration(self, T_temp: float, rho_det: float) -> None:
         """Load Stage 3 post-hoc calibrated temperature T_temp and detection reliability rho_det.
 
-        中文：实现 `NonAnticipativeBranchEvaluator.apply_calibration` 核心逻辑。
+        中文说明：
+        - 作用：实现 `NonAnticipativeBranchEvaluator.apply_calibration` 功能逻辑。
+        - 输入：`T_temp` (float)、`rho_det` (float)。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         self.obs_temp = float(T_temp)
         self.rho_det = float(rho_det)
@@ -240,14 +262,18 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """Exact Eq. (20)-(21) non-anticipative evaluation (unit-tested for Proposition 4).
 
-                Args:
-                    stage1_util: [B, K, S] immediate utility of first-stage maneuver A
-                    stage2_util: [B, K, S] continuation utility of recourse maneuver A'
-                    obs_likelihoods: [B, K, S, B_obs] P(o | A, omega^{(j)})
-                    prior_weights: optional [B, S] scenario weights w_j
-                    transition_cost: optional [B, K, K] kinematic switching cost C(A -> A')
+                        Args:
+                            stage1_util: [B, K, S] immediate utility of first-stage maneuver A
+                            stage2_util: [B, K, S] continuation utility of recourse maneuver A'
+                            obs_likelihoods: [B, K, S, B_obs] P(o | A, omega^{(j)})
+                            prior_weights: optional [B, S] scenario weights w_j
+                            transition_cost: optional [B, K, K] kinematic switching cost C(A -> A')
 
-        中文：计算或获取 `compute_branch_values_from_utilities` 对应的几何/张量/统计结果。
+        中文说明：
+        - 作用：实现 `NonAnticipativeBranchEvaluator.compute_branch_values_from_utilities` 功能逻辑。
+        - 输入：`stage1_util` (torch.Tensor)、`stage2_util` (torch.Tensor)、`obs_likelihoods` (torch.Tensor)、`prior_weights` (Optional[torch.Tensor])、`transition_cost` (Optional[torch.Tensor])。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         B, K, S = stage1_util.shape
         if prior_weights is None:
@@ -282,12 +308,16 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
     ) -> torch.Tensor:
         """Construct OpenCV optical-frame camera poses T_WC [B, M, 4, 4] from ENU positions and yaws.
 
-                Matches the simulator camera convention (+X right, +Y down, +Z forward in ENU world):
-                    fwd = [cos(yaw), sin(yaw), 0]
-                    right = [sin(yaw), -cos(yaw), 0]
-                    down = [0, 0, -1]
+                        Matches the simulator camera convention (+X right, +Y down, +Z forward in ENU world):
+                            fwd = [cos(yaw), sin(yaw), 0]
+                            right = [sin(yaw), -cos(yaw), 0]
+                            down = [0, 0, -1]
 
-        中文：实现 `NonAnticipativeBranchEvaluator._build_candidate_optical_poses` 核心逻辑。
+        中文说明：
+        - 作用：实现 `NonAnticipativeBranchEvaluator._build_candidate_optical_poses` 功能逻辑。
+        - 输入：`positions` (torch.Tensor)、`yaws` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         B, M, _ = positions.shape
         device, dtype = positions.device, positions.dtype
@@ -317,10 +347,14 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
     ) -> Optional[torch.Tensor]:
         """Evaluate trained view-conditioned JEPA predictor ONLY on Top-M pre-screened candidates [B, K, 1].
 
-                Computes exact camera-frame SE(3) relative pose T_{C_t}^{-1} @ T_{C_cand} (including yaw
-                rotation) and frame-step delta_t to match Stage 2 JEPA training distribution.
+                        Computes exact camera-frame SE(3) relative pose T_{C_t}^{-1} @ T_{C_cand} (including yaw
+                        rotation) and frame-step delta_t to match Stage 2 JEPA training distribution.
 
-        中文：实现 `NonAnticipativeBranchEvaluator._predict_viewpoint_reliability` 核心逻辑。
+        中文说明：
+        - 作用：实现 `NonAnticipativeBranchEvaluator._predict_viewpoint_reliability` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])、`jepa_predictor`、`prescreen_scores` (Optional[torch.Tensor])。
+        - 输出：`Optional[torch.Tensor]` 类型结果。
+        - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         if jepa_predictor is None or z_t is None or history is None:
             return None
@@ -369,7 +403,11 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
     ) -> torch.Tensor:
         """Partition observations at split_step via k-means into B_obs-1 detection branches + o_empty.
 
-        中文：实现 `NonAnticipativeBranchEvaluator._build_observation_likelihoods` 核心逻辑。
+        中文说明：
+        - 作用：实现 `NonAnticipativeBranchEvaluator._build_observation_likelihoods` 功能逻辑。
+        - 输入：`los_clear` (torch.Tensor)、`target_trajs` (torch.Tensor)、`rho_view` (Optional[torch.Tensor])。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         B, S, K, H = los_clear.shape
         n_det = self.num_obs_branches - 1
@@ -400,7 +438,11 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `NonAnticipativeBranchEvaluator.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `NonAnticipativeBranchEvaluator.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])、`jepa_predictor`。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         los_clear, u_s1, u_s2 = _compute_stage_utilities(
             candidates=candidates,

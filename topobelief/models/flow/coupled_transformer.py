@@ -19,7 +19,9 @@ from topobelief.models.flow.base import BaseCoupledVelocityField
 class SinusoidalTimeEmbedding(nn.Module):
     """SinusoidalTimeEmbedding implementation.
 
-    中文说明：`SinusoidalTimeEmbedding` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`SinusoidalTimeEmbedding` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
     def __init__(self, dim: int) -> None:
         super().__init__()
@@ -29,7 +31,11 @@ class SinusoidalTimeEmbedding(nn.Module):
     def forward(self, s: torch.Tensor) -> torch.Tensor:
         """Execute `forward`.
 
-        中文：执行 `SinusoidalTimeEmbedding.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `SinusoidalTimeEmbedding.forward` 神经网络前向推理。
+        - 输入：`s` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         half = self.dim // 2
         freqs = torch.exp(
@@ -45,10 +51,12 @@ class SinusoidalTimeEmbedding(nn.Module):
 class TargetHistoryEncoder(nn.Module):
     """Encodes translation-invariant target kinematic history [B, T, 7] with missing-detection tokens.
 
-        Subtracts the last valid observed target 3D position p^T_{last_valid} before linear projection
-        so the kinematic encoder generalizes identically across arbitrary global map coordinates.
+            Subtracts the last valid observed target 3D position p^T_{last_valid} before linear projection
+            so the kinematic encoder generalizes identically across arbitrary global map coordinates.
 
-    中文说明：`TargetHistoryEncoder` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`TargetHistoryEncoder` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_last_valid_anchor`、`forward`。
     """
 
     def __init__(self, hidden_dim: int) -> None:
@@ -65,7 +73,11 @@ class TargetHistoryEncoder(nn.Module):
     ) -> torch.Tensor:
         """Execute `_last_valid_anchor`.
 
-        中文：实现 `TargetHistoryEncoder._last_valid_anchor` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TargetHistoryEncoder._last_valid_anchor` 功能逻辑。
+        - 输入：`target_hist` (torch.Tensor)、`target_valid` (Optional[torch.Tensor])。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B, T, _ = target_hist.shape
         if target_valid is None:
@@ -89,7 +101,11 @@ class TargetHistoryEncoder(nn.Module):
     ) -> torch.Tensor:
         """Execute `forward`.
 
-        中文：执行 `TargetHistoryEncoder.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `TargetHistoryEncoder.forward` 神经网络前向推理。
+        - 输入：`target_hist` (Optional[torch.Tensor])、`target_valid` (Optional[torch.Tensor])、`batch_size` (int)、`device` (torch.device)、`dtype` (torch.dtype)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         if target_hist is None:
             return torch.zeros(batch_size, self.missing_token.shape[-1], device=device, dtype=dtype)
@@ -107,7 +123,9 @@ class TargetHistoryEncoder(nn.Module):
 class AdaLNZeroBlock(nn.Module):
     """AdaLNZeroBlock implementation.
 
-    中文说明：`AdaLNZeroBlock` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`AdaLNZeroBlock` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
     def __init__(self, dim: int, num_heads: int) -> None:
         super().__init__()
@@ -124,7 +142,11 @@ class AdaLNZeroBlock(nn.Module):
     def forward(self, x: torch.Tensor, ctx_kv: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
         """Execute `forward`.
 
-        中文：执行 `AdaLNZeroBlock.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `AdaLNZeroBlock.forward` 神经网络前向推理。
+        - 输入：`x` (torch.Tensor)、`ctx_kv` (torch.Tensor)、`cond` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         s1, sc1, g1, s2, sc2, g2, s3, sc3, g3 = self.ada_mlp(cond).chunk(9, dim=-1)
         h1 = self.norm1(x) * (1.0 + sc1.unsqueeze(1)) + s1.unsqueeze(1)
@@ -138,7 +160,9 @@ class AdaLNZeroBlock(nn.Module):
 class BidirectionalCouplingLayer(nn.Module):
     """BidirectionalCouplingLayer implementation.
 
-    中文说明：`BidirectionalCouplingLayer` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`BidirectionalCouplingLayer` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
     def __init__(self, dim: int, num_heads: int) -> None:
         super().__init__()
@@ -161,7 +185,11 @@ class BidirectionalCouplingLayer(nn.Module):
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """Execute `forward`.
 
-        中文：执行 `BidirectionalCouplingLayer.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `BidirectionalCouplingLayer.forward` 神经网络前向推理。
+        - 输入：`h_scene` (torch.Tensor)、`h_traj` (torch.Tensor)、`ctx_kv` (torch.Tensor)、`cond` (torch.Tensor)。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         h_scene = self.scene_block(h_scene, ctx_kv, cond)
         h_traj = self.traj_block(h_traj, ctx_kv, cond)
@@ -179,7 +207,9 @@ class BidirectionalCouplingLayer(nn.Module):
 class CoupledFlowTransformer(BaseCoupledVelocityField):
     """Section 4.2 joint scene-trajectory conditional velocity field v_phi.
 
-    中文说明：`CoupledFlowTransformer` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`CoupledFlowTransformer` 核心模块类（继承自 `BaseCoupledVelocityField`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
 
     def __init__(
@@ -221,7 +251,11 @@ class CoupledFlowTransformer(BaseCoupledVelocityField):
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """Execute `forward`.
 
-        中文：执行 `CoupledFlowTransformer.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `CoupledFlowTransformer.forward` 神经网络前向推理。
+        - 输入：`scene_s` (torch.Tensor)、`traj_s` (torch.Tensor)、`s` (torch.Tensor)、`z_t` (LatentContext)、`target_hist` (Optional[torch.Tensor])、`target_valid` (Optional[torch.Tensor])。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B, H, _ = traj_s.shape
         h_scene = self.scene_in(scene_s)

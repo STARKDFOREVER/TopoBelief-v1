@@ -25,7 +25,9 @@ import torch
 class ObservationHistory:
     """Online observation history h_t.
 
-    中文说明：`ObservationHistory` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`ObservationHistory` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`to`。
     """
 
     rgb: torch.Tensor              # [B, T, 3, H_img, W_img]
@@ -40,7 +42,11 @@ class ObservationHistory:
     def to(self, device: torch.device | str) -> "ObservationHistory":
         """Execute `to`.
 
-        中文：实现 `ObservationHistory.to` 核心逻辑。
+        中文说明：
+        - 作用：实现 `ObservationHistory.to` 功能逻辑。
+        - 输入：`device` (torch.device | str)。
+        - 输出：`'ObservationHistory'` 类型结果。
+        - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
         """
         return ObservationHistory(
             rgb=self.rgb.to(device),
@@ -58,7 +64,9 @@ class ObservationHistory:
 class LatentContext:
     """Section 4.1 observed static scene latent context Z_t.
 
-    中文说明：`LatentContext` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`LatentContext` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：数据容器/配置结构。
     """
 
     tokens: torch.Tensor                        # [B, N_tok, d]
@@ -71,7 +79,9 @@ class LatentContext:
 class CoupledScenarios:
     """Section 4.2 STC-Flow jointly sampled S physical scenarios omega^{(j)}.
 
-    中文说明：`CoupledScenarios` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`CoupledScenarios` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：数据容器/配置结构。
     """
 
     scene_codes: torch.Tensor      # [B, S, N_g, d_g] hidden scene codes xi^{G,(j)}
@@ -82,7 +92,9 @@ class CoupledScenarios:
 class CurveQuery:
     """Section 4.3 unified curve query (line-of-sight L or recovery corridor gamma).
 
-    中文说明：`CurveQuery` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`CurveQuery` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：数据容器/配置结构。
     """
 
     ctrl_points: torch.Tensor      # [B, Q, P, 3] (LOS: P=2, corridor: P>=3)
@@ -93,7 +105,9 @@ class CurveQuery:
 class ClearanceOutput:
     """Section 4.3 topological probe output.
 
-    中文说明：`ClearanceOutput` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`ClearanceOutput` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：数据容器/配置结构。
     """
 
     min_clearance: torch.Tensor    # [B, S, Q] minimum signed clearance m_hat_psi
@@ -108,10 +122,12 @@ class ClearanceOutput:
 class ObstaclePrimitives:
     """Closed collision body primitives for analytical SDF & privileged teacher T_eta.
 
-        Boxes are parameterized as [cx, cy, cz, hx, hy, hz, yaw].
-        Cylinders are parameterized as [cx, cy, cz, radius, half_height].
+            Boxes are parameterized as [cx, cy, cz, hx, hy, hz, yaw].
+            Cylinders are parameterized as [cx, cy, cz, radius, half_height].
 
-    中文说明：`ObstaclePrimitives` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`ObstaclePrimitives` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`to`。
     """
 
     boxes: torch.Tensor            # [B, M_box, 7]
@@ -122,7 +138,11 @@ class ObstaclePrimitives:
     def to(self, device: torch.device | str) -> "ObstaclePrimitives":
         """Execute `to`.
 
-        中文：实现 `ObstaclePrimitives.to` 核心逻辑。
+        中文说明：
+        - 作用：实现 `ObstaclePrimitives.to` 功能逻辑。
+        - 输入：`device` (torch.device | str)。
+        - 输出：`'ObstaclePrimitives'` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         return ObstaclePrimitives(
             boxes=self.boxes.to(device),
@@ -136,7 +156,9 @@ class ObstaclePrimitives:
 class CandidateManeuverSet:
     """Section 4.4 candidate observer maneuvers A_t^{cand} and multi-homotopy recovery corridors.
 
-    中文说明：`CandidateManeuverSet` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`CandidateManeuverSet` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：数据容器/配置结构。
     """
 
     trajectories: torch.Tensor                    # [B, K, H, 3] observer 3D positions
@@ -151,7 +173,9 @@ class CandidateManeuverSet:
 class StrategicDecision:
     """Output of the strategic branch evaluator for online execution.
 
-    中文说明：`StrategicDecision` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`StrategicDecision` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：数据容器/配置结构。
     """
 
     best_idx: torch.Tensor         # [B] index of optimal maneuver A_t^{O*}

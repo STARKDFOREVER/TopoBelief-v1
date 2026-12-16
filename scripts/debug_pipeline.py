@@ -29,7 +29,11 @@ from topobelief.utils.seed import seed_everything
 def main(cfg: DictConfig) -> None:
     """Execute `main`.
 
-    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    中文说明：
+    - 作用：命令行入口函数，解析配置并调度主流程执行。
+    - 输入：`cfg` (DictConfig)。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
     """
     seed_everything(int(cfg.seed))
     device = torch.device(str(cfg.device) if torch.cuda.is_available() else "cpu")

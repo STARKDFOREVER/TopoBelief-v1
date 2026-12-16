@@ -21,7 +21,9 @@ from topobelief.utils.logging import ExperimentLogger
 class BaseStageTrainer(ABC):
     """Common engineering infrastructure shared by Stage 1, Stage 2, and Stage 3 trainers.
 
-    中文说明：`BaseStageTrainer` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`BaseStageTrainer` 核心模块类（继承自 `ABC`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_step_optimizer`、`train_step`、`val_step`、`build_checkpoint_payload`、`_average_metrics`、`run_epoch` 等。
     """
 
     stage_name: str = "stage"
@@ -45,7 +47,11 @@ class BaseStageTrainer(ABC):
     ) -> float:
         """Execute `_step_optimizer`.
 
-        中文：实现 `BaseStageTrainer._step_optimizer` 核心逻辑。
+        中文说明：
+        - 作用：实现 `BaseStageTrainer._step_optimizer` 功能逻辑。
+        - 输入：`loss` (torch.Tensor)、`optimizer` (torch.optim.Optimizer)、`params` (Iterable[torch.nn.Parameter])。
+        - 输出：`float` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         assert_finite(loss, f"{self.stage_name}/loss")
         optimizer.zero_grad(set_to_none=True)
@@ -61,14 +67,22 @@ class BaseStageTrainer(ABC):
     def train_step(self, batch: Dict) -> Dict[str, float]:
         """Run one optimization step and return scalar metrics.
 
-        中文：实现 `BaseStageTrainer.train_step` 核心逻辑。
+        中文说明：
+        - 作用：实现 `BaseStageTrainer.train_step` 功能逻辑。
+        - 输入：`batch` (Dict)。
+        - 输出：`Dict[str, float]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
 
     @torch.no_grad()
     def val_step(self, batch: Dict) -> Dict[str, float]:
         """Optional validation step; subclasses override for true held-out evaluation.
 
-        中文：实现 `BaseStageTrainer.val_step` 核心逻辑。
+        中文说明：
+        - 作用：实现 `BaseStageTrainer.val_step` 功能逻辑。
+        - 输入：`batch` (Dict)。
+        - 输出：`Dict[str, float]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         return {}
 
@@ -76,14 +90,22 @@ class BaseStageTrainer(ABC):
     def build_checkpoint_payload(self) -> Dict:
         """Return state_dict bundle for saving checkpoints.
 
-        中文：根据配置或参数构建 `build_checkpoint_payload` 对应的模块/场景/对象实例。
+        中文说明：
+        - 作用：实现 `BaseStageTrainer.build_checkpoint_payload` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Dict` 类型结果。
+        - 计算方法：序列化或安全恢复模型权重字典（state_dict）与训练元信息。
         """
 
     @staticmethod
     def _average_metrics(records: list[Dict[str, float]]) -> Dict[str, float]:
         """Execute `_average_metrics`.
 
-        中文：实现 `BaseStageTrainer._average_metrics` 核心逻辑。
+        中文说明：
+        - 作用：实现 `BaseStageTrainer._average_metrics` 功能逻辑。
+        - 输入：`records` (list[Dict[str, float]])。
+        - 输出：`Dict[str, float]` 类型结果。
+        - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
         """
         if not records:
             return {}
@@ -102,7 +124,11 @@ class BaseStageTrainer(ABC):
     ) -> Dict[str, float]:
         """Execute `run_epoch`.
 
-        中文：实现 `BaseStageTrainer.run_epoch` 核心逻辑。
+        中文说明：
+        - 作用：实现 `BaseStageTrainer.run_epoch` 功能逻辑。
+        - 输入：`dataloader` (DataLoader)、`is_train` (bool)。
+        - 输出：`Dict[str, float]` 类型结果。
+        - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
         """
         records = []
         for batch in dataloader:
@@ -123,7 +149,11 @@ class BaseStageTrainer(ABC):
     ) -> Dict[str, float]:
         """Execute `fit_loop`.
 
-        中文：实现 `BaseStageTrainer.fit_loop` 核心逻辑。
+        中文说明：
+        - 作用：实现 `BaseStageTrainer.fit_loop` 功能逻辑。
+        - 输入：`train_loader` (DataLoader)、`epochs` (int)、`save_path` (str | Path)、`optimizer` (torch.optim.Optimizer)、`val_loader` (Optional[DataLoader])、`monitor_key` (Optional[str]) 等共 7 个参数。
+        - 输出：`Dict[str, float]` 类型结果。
+        - 计算方法：序列化或安全恢复模型权重字典（state_dict）与训练元信息。
         """
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer, T_max=max(epochs, 1)

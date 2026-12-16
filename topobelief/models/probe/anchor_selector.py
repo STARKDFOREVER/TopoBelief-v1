@@ -21,11 +21,13 @@ from topobelief.models.probe.base import BaseAnchorSelector
 class LearnedAnchorSelector(BaseAnchorSelector):
     """Query-conditioned anchor selector S_omega.
 
-        Samples M coarse guide points along curve gamma, cross-attends them to scene tokens xi^G
-        (and optional JEPA context Z_t) to locate potential grazing/tangency zones, and predicts
-        N+1 positive softplus intervals whose normalized cumsum yields monotonic s_i in (0, 1).
+            Samples M coarse guide points along curve gamma, cross-attends them to scene tokens xi^G
+            (and optional JEPA context Z_t) to locate potential grazing/tangency zones, and predicts
+            N+1 positive softplus intervals whose normalized cumsum yields monotonic s_i in (0, 1).
 
-    中文说明：`LearnedAnchorSelector` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`LearnedAnchorSelector` 核心模块类（继承自 `BaseAnchorSelector`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`select`。
     """
 
     def __init__(
@@ -67,7 +69,11 @@ class LearnedAnchorSelector(BaseAnchorSelector):
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """Predict anchor_s [B, S, Q, N] and anchor_pts [B, S, Q, N, 3].
 
-        中文：实现 `LearnedAnchorSelector.select` 核心逻辑。
+        中文说明：
+        - 作用：实现 `LearnedAnchorSelector.select` 功能逻辑。
+        - 输入：`z_t` (Optional[LatentContext])、`scene_codes` (torch.Tensor)、`query` (CurveQuery)。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         B, S, N_g, _ = scene_codes.shape
         Q = query.ctrl_points.shape[1]
@@ -118,7 +124,9 @@ class LearnedAnchorSelector(BaseAnchorSelector):
 class UniformAnchorSelector(BaseAnchorSelector):
     """Table 3 ablation `w/o Learned Anchors`: fixed uniform interior sampling on (0, 1).
 
-    中文说明：`UniformAnchorSelector` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`UniformAnchorSelector` 核心模块类（继承自 `BaseAnchorSelector`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`select`。
     """
 
     def __init__(self, num_anchors: int = 8, **kwargs) -> None:
@@ -133,7 +141,11 @@ class UniformAnchorSelector(BaseAnchorSelector):
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """Execute `select`.
 
-        中文：实现 `UniformAnchorSelector.select` 核心逻辑。
+        中文说明：
+        - 作用：实现 `UniformAnchorSelector.select` 功能逻辑。
+        - 输入：`z_t` (Optional[LatentContext])、`scene_codes` (torch.Tensor)、`query` (CurveQuery)。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B, S, _, _ = scene_codes.shape
         Q = query.ctrl_points.shape[1]

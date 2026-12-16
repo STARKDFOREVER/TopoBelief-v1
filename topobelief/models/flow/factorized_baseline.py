@@ -24,7 +24,9 @@ from topobelief.models.flow.coupled_transformer import (
 class FactorizedFlowBaseline(BaseCoupledVelocityField):
     """Ablation variant `w/o Coupled Flow`: predicts v_scene and v_traj without cross-attention.
 
-    中文说明：`FactorizedFlowBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`FactorizedFlowBaseline` 核心模块类（继承自 `BaseCoupledVelocityField`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
 
     def __init__(
@@ -65,7 +67,11 @@ class FactorizedFlowBaseline(BaseCoupledVelocityField):
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """Execute `forward`.
 
-        中文：执行 `FactorizedFlowBaseline.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `FactorizedFlowBaseline.forward` 神经网络前向推理。
+        - 输入：`scene_s` (torch.Tensor)、`traj_s` (torch.Tensor)、`s` (torch.Tensor)、`z_t` (LatentContext)、`target_hist` (Optional[torch.Tensor])、`target_valid` (Optional[torch.Tensor])。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B, H, _ = traj_s.shape
         h_scene = self.scene_in(scene_s)

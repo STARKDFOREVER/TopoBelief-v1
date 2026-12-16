@@ -56,7 +56,11 @@ BENCHMARK_MATRIX: List[Tuple[str, List[str]]] = [
 def format_markdown_table(rows: List[Dict[str, object]]) -> str:
     """Execute `format_markdown_table`.
 
-    中文：实现 `format_markdown_table` 核心逻辑。
+    中文说明：
+    - 作用：实现 `format_markdown_table` 功能逻辑。
+    - 输入：`rows` (List[Dict[str, object]])。
+    - 输出：`str` 类型结果。
+    - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
     """
     headers = ["Variant", "TSR ↑", "VR ↑", "ART (s) ↓", "CR ↓", "Latency (ms) ↓", "MAE (m) ↓", "ECE ↓"]
     lines = [
@@ -74,7 +78,11 @@ def format_markdown_table(rows: List[Dict[str, object]]) -> str:
 def main() -> None:
     """Execute `main`.
 
-    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    中文说明：
+    - 作用：命令行入口函数，解析配置并调度主流程执行。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     parser = argparse.ArgumentParser(description="Run TopoBelief + Topo-UNIQUE Benchmark Suite")
     parser.add_argument(

@@ -28,7 +28,11 @@ def _select_best(
 ) -> StrategicDecision:
     """Execute `_select_best`.
 
-    中文：实现 `_select_best` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_select_best` 功能逻辑。
+    - 输入：`candidates` (CandidateManeuverSet)、`scores` (torch.Tensor)。
+    - 输出：`StrategicDecision` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     B, _, H, _ = candidates.trajectories.shape
     best_idx = scores.argmax(dim=-1)
@@ -48,10 +52,12 @@ def _select_best(
 class MyopicPursuitBaseline(BaseStrategicEvaluator):
     """Table 2 baseline: Reactive Elastic-Tracker-style myopic standoff pursuit.
 
-        Ignores future occlusion branching and selects the candidate maneuver whose endpoint
-        best tracks the desired standoff distance behind the last known target position.
+            Ignores future occlusion branching and selects the candidate maneuver whose endpoint
+            best tracks the desired standoff distance behind the last known target position.
 
-    中文说明：`MyopicPursuitBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`MyopicPursuitBaseline` 核心模块类（继承自 `BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`evaluate`。
     """
 
     def __init__(self, desired_standoff: float = 3.2, altitude_weight: float = 0.5) -> None:
@@ -69,7 +75,11 @@ class MyopicPursuitBaseline(BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `MyopicPursuitBaseline.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `MyopicPursuitBaseline.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (BaseClearanceProbe)、`z_t` (LatentContext)、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         del probe_fn, z_t
         trajs = candidates.trajectories  # [B, K, H, 3]
@@ -91,7 +101,9 @@ class MyopicPursuitBaseline(BaseStrategicEvaluator):
 class VisibilityGreedyBaseline(BaseStrategicEvaluator):
     """Table 2 baseline: Single-step greedy visibility maximizer (no multi-step or branching).
 
-    中文说明：`VisibilityGreedyBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`VisibilityGreedyBaseline` 核心模块类（继承自 `BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`evaluate`。
     """
 
     def __init__(
@@ -115,7 +127,11 @@ class VisibilityGreedyBaseline(BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `VisibilityGreedyBaseline.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `VisibilityGreedyBaseline.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (BaseClearanceProbe)、`z_t` (LatentContext)、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         trajs = candidates.trajectories  # [B, K, H, 3]
         B, K, _, _ = trajs.shape

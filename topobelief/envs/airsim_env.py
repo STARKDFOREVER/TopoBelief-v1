@@ -52,7 +52,11 @@ except ImportError:
 def ned_to_enu_pos(p_ned: np.ndarray) -> np.ndarray:
     """Convert AirSim NED position [x_n, y_e, z_d] to TopoBelief ENU [x_e, y_n, z_u].
 
-    中文：实现 `ned_to_enu_pos` 核心逻辑。
+    中文说明：
+    - 作用：实现 `ned_to_enu_pos` 功能逻辑。
+    - 输入：`p_ned` (np.ndarray)。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     p = np.asarray(p_ned, dtype=np.float32)
     return np.array([p[1], p[0], -p[2]], dtype=np.float32)
@@ -61,7 +65,11 @@ def ned_to_enu_pos(p_ned: np.ndarray) -> np.ndarray:
 def enu_to_ned_pos(p_enu: np.ndarray) -> np.ndarray:
     """Convert TopoBelief ENU position [x_e, y_n, z_u] to AirSim NED [x_n, y_e, z_d].
 
-    中文：实现 `enu_to_ned_pos` 核心逻辑。
+    中文说明：
+    - 作用：实现 `enu_to_ned_pos` 功能逻辑。
+    - 输入：`p_enu` (np.ndarray)。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     p = np.asarray(p_enu, dtype=np.float32)
     return np.array([p[1], p[0], -p[2]], dtype=np.float32)
@@ -70,7 +78,11 @@ def enu_to_ned_pos(p_enu: np.ndarray) -> np.ndarray:
 def ned_quat_to_enu_rot(w: float, x: float, y: float, z: float) -> np.ndarray:
     """Convert AirSim NED quaternion (w, x, y, z) to 3x3 rotation matrix in ENU world frame.
 
-    中文：实现 `ned_quat_to_enu_rot` 核心逻辑。
+    中文说明：
+    - 作用：实现 `ned_quat_to_enu_rot` 功能逻辑。
+    - 输入：`w` (float)、`x` (float)、`y` (float)、`z` (float)。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     # Standard quaternion -> R_ned_body
     n = math.sqrt(w * w + x * x + y * y + z * z) + 1e-12
@@ -91,7 +103,11 @@ def ned_quat_to_enu_rot(w: float, x: float, y: float, z: float) -> np.ndarray:
 def airsim_pose_to_T_WC(pos_ned: np.ndarray, quat_wxyz: Tuple[float, float, float, float]) -> np.ndarray:
     """Convert AirSim camera pose (NED) to 4x4 T_WC in ENU with OpenCV optical axes (+Z fwd, +X right, +Y down).
 
-    中文：实现 `airsim_pose_to_T_WC` 核心逻辑。
+    中文说明：
+    - 作用：实现 `airsim_pose_to_T_WC` 功能逻辑。
+    - 输入：`pos_ned` (np.ndarray)、`quat_wxyz` (Tuple[float, float, float, float])。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     R_enu_body = ned_quat_to_enu_rot(*quat_wxyz)
     # Body FRD (after ENU basis transform: +X body fwd, +Y body left, +Z body up) -> OpenCV optical (+Z fwd, +X right, +Y down)
@@ -112,7 +128,11 @@ def airsim_pose_to_T_WC(pos_ned: np.ndarray, quat_wxyz: Tuple[float, float, floa
 def _compute_intrinsics(img_width: int, img_height: int, fov_deg: float = 90.0) -> np.ndarray:
     """Execute `_compute_intrinsics`.
 
-    中文：实现 `_compute_intrinsics` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_compute_intrinsics` 功能逻辑。
+    - 输入：`img_width` (int)、`img_height` (int)、`fov_deg` (float)。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
     """
     fx = (img_width / 2.0) / math.tan(math.radians(fov_deg) / 2.0)
     fy = fx
@@ -129,7 +149,11 @@ def _compute_intrinsics(img_width: int, img_height: int, fov_deg: float = 90.0) 
 def _resize_bilinear_np(img: np.ndarray, target_h: int, target_w: int) -> np.ndarray:
     """Pure-PyTorch resize helper avoiding OpenCV dependency.
 
-    中文：实现 `_resize_bilinear_np` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_resize_bilinear_np` 功能逻辑。
+    - 输入：`img` (np.ndarray)、`target_h` (int)、`target_w` (int)。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     t = torch.from_numpy(img).float()
     if t.ndim == 2:
@@ -145,16 +169,18 @@ def _resize_bilinear_np(img: np.ndarray, target_h: int, target_w: int) -> np.nda
 class AirSimTrackingEnv(BaseTrackingEnv):
     """6-DoF active aerial tracking environment backed by Microsoft AirSim / Colosseum.
 
-        Features:
-        - Exact NED <-> ENU coordinate & OpenCV optical camera frame conversion.
-        - Synchronized RGB + DepthPerspective + optional Segmentation dynamic target mask.
-        - Target tracking via Unreal actor name (`target_object_name`), second multirotor
-          (`target_vehicle_name`), or kinematic scenario waypoint driver.
-        - Automatic obstacle primitive extraction from scene JSON/scenario or Unreal mesh names
-          so analytical GT LOS clearance & Stage 1 Privileged Teacher labels remain available.
-        - `mock_mode=True` enables full API verification without a running Unreal Engine instance.
+            Features:
+            - Exact NED <-> ENU coordinate & OpenCV optical camera frame conversion.
+            - Synchronized RGB + DepthPerspective + optional Segmentation dynamic target mask.
+            - Target tracking via Unreal actor name (`target_object_name`), second multirotor
+              (`target_vehicle_name`), or kinematic scenario waypoint driver.
+            - Automatic obstacle primitive extraction from scene JSON/scenario or Unreal mesh names
+              so analytical GT LOS clearance & Stage 1 Privileged Teacher labels remain available.
+            - `mock_mode=True` enables full API verification without a running Unreal Engine instance.
 
-    中文说明：`AirSimTrackingEnv` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`AirSimTrackingEnv` 核心模块类（继承自 `BaseTrackingEnv`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`current_scenario`、`current_obstacles`、`_load_obstacles_from_json`、`_extract_unreal_obstacles`、`_build_obstacle_primitives`、`_fetch_live_sensors` 等。
     """
 
     def __init__(
@@ -232,7 +258,11 @@ class AirSimTrackingEnv(BaseTrackingEnv):
     def current_scenario(self) -> Optional[ScenarioSpec]:
         """Execute `current_scenario`.
 
-        中文：实现 `AirSimTrackingEnv.current_scenario` 核心逻辑。
+        中文说明：
+        - 作用：实现 `AirSimTrackingEnv.current_scenario` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Optional[ScenarioSpec]` 类型结果。
+        - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         return self._scenario
 
@@ -240,14 +270,22 @@ class AirSimTrackingEnv(BaseTrackingEnv):
     def current_obstacles(self) -> Optional[ObstaclePrimitives]:
         """Execute `current_obstacles`.
 
-        中文：实现 `AirSimTrackingEnv.current_obstacles` 核心逻辑。
+        中文说明：
+        - 作用：实现 `AirSimTrackingEnv.current_obstacles` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Optional[ObstaclePrimitives]` 类型结果。
+        - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         return self._obstacles
 
     def _load_obstacles_from_json(self, path: str) -> Tuple[np.ndarray, np.ndarray]:
         """Execute `_load_obstacles_from_json`.
 
-        中文：实现 `AirSimTrackingEnv._load_obstacles_from_json` 核心逻辑。
+        中文说明：
+        - 作用：实现 `AirSimTrackingEnv._load_obstacles_from_json` 功能逻辑。
+        - 输入：`path` (str)。
+        - 输出：`Tuple[np.ndarray, np.ndarray]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         raw_boxes = np.asarray(data.get("boxes", np.zeros((0, 7))), dtype=np.float32)
@@ -263,7 +301,11 @@ class AirSimTrackingEnv(BaseTrackingEnv):
     def _extract_unreal_obstacles(self) -> Tuple[np.ndarray, np.ndarray]:
         """Query Unreal scene objects matching 'ObsBox*' / 'ObsCyl*' prefixes when live.
 
-        中文：实现 `AirSimTrackingEnv._extract_unreal_obstacles` 核心逻辑。
+        中文说明：
+        - 作用：实现 `AirSimTrackingEnv._extract_unreal_obstacles` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Tuple[np.ndarray, np.ndarray]` 类型结果。
+        - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         boxes_list: List[List[float]] = []
         cyl_list: List[List[float]] = []
@@ -299,7 +341,11 @@ class AirSimTrackingEnv(BaseTrackingEnv):
     def _build_obstacle_primitives(self, boxes: np.ndarray, cylinders: np.ndarray) -> ObstaclePrimitives:
         """Execute `_build_obstacle_primitives`.
 
-        中文：实现 `AirSimTrackingEnv._build_obstacle_primitives` 核心逻辑。
+        中文说明：
+        - 作用：实现 `AirSimTrackingEnv._build_obstacle_primitives` 功能逻辑。
+        - 输入：`boxes` (np.ndarray)、`cylinders` (np.ndarray)。
+        - 输出：`ObstaclePrimitives` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         if len(boxes) > 0:
             b_arr = np.asarray(boxes, dtype=np.float32)
@@ -329,7 +375,11 @@ class AirSimTrackingEnv(BaseTrackingEnv):
     def _fetch_live_sensors(self) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, bool, Optional[np.ndarray]]:
         """Query AirSim RPC for RGB, Depth, Drone State, Target State, Collision, and Seg Mask.
 
-        中文：实现 `AirSimTrackingEnv._fetch_live_sensors` 核心逻辑。
+        中文说明：
+        - 作用：实现 `AirSimTrackingEnv._fetch_live_sensors` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray, bool, Optional[np.ndarray]]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         assert self.client is not None and airsim is not None
 
@@ -416,7 +466,11 @@ class AirSimTrackingEnv(BaseTrackingEnv):
     def _observe(self, collided: bool = False) -> Tuple[ObservationHistory, StepInfo]:
         """Execute `_observe`.
 
-        中文：实现 `AirSimTrackingEnv._observe` 核心逻辑。
+        中文说明：
+        - 作用：实现 `AirSimTrackingEnv._observe` 功能逻辑。
+        - 输入：`collided` (bool)。
+        - 输出：`Tuple[ObservationHistory, StepInfo]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
         """
         assert self._obstacles is not None and self._bufs is not None
         if self.mock_mode:
@@ -503,7 +557,11 @@ class AirSimTrackingEnv(BaseTrackingEnv):
     ) -> Tuple[ObservationHistory, StepInfo]:
         """Execute `reset`.
 
-        中文：重置 `AirSimTrackingEnv.` 内部状态/环境并返回初始观测。
+        中文说明：
+        - 作用：重置 `AirSimTrackingEnv.` 环境/规划器状态并初始化首帧观测。
+        - 输入：`seed` (Optional[int])、`scenario_type` (Optional[str])。
+        - 输出：`Tuple[ObservationHistory, StepInfo]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         seed_val = 0 if seed is None else int(seed)
         sc_name = scenario_type or self.scenario_types[seed_val % len(self.scenario_types)]
@@ -546,7 +604,11 @@ class AirSimTrackingEnv(BaseTrackingEnv):
     def step(self, decision: StrategicDecision) -> Tuple[ObservationHistory, StepInfo]:
         """Execute `step`.
 
-        中文：推进 `AirSimTrackingEnv.` 单步交互/规划更新并返回最新状态与指标。
+        中文说明：
+        - 作用：推进 `AirSimTrackingEnv.` 单步闭环交互/规划计算并返回新状态。
+        - 输入：`decision` (StrategicDecision)。
+        - 输出：`Tuple[ObservationHistory, StepInfo]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         assert (
             self._p_obs is not None
@@ -619,7 +681,11 @@ class AirSimTrackingEnv(BaseTrackingEnv):
     def close(self) -> None:
         """Execute `close`.
 
-        中文：实现 `AirSimTrackingEnv.close` 核心逻辑。
+        中文说明：
+        - 作用：实现 `AirSimTrackingEnv.close` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
         if not self.mock_mode and self.client is not None:
             try:

@@ -23,7 +23,11 @@ from topobelief.envs.airsim_env import AirSimTrackingEnv
 def parse_args() -> argparse.Namespace:
     """Parse CLI arguments for AirSim pre-flight check.
 
-    中文：解析 AirSim 连通性自检脚本命令行参数。
+    中文说明：
+    - 作用：实现 `parse_args` 功能逻辑。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：`argparse.Namespace` 类型结果。
+    - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令；通过 argparse 定义并解析命令行参数配置。
     """
     p = argparse.ArgumentParser(description="TopoBelief AirSim connectivity & contract check")
     p.add_argument("--host", type=str, default="127.0.0.1", help="AirSim RPC host IP.")
@@ -45,7 +49,11 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     """Run AirSim reset/step check and verify observation shapes and finiteness.
 
-    中文：执行 AirSim 环境 reset/step 闭环自检，校验 RGB/深度/位姿张量维度与数值有限性。
+    中文说明：
+    - 作用：命令行入口函数，解析配置并调度主流程执行。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     args = parse_args()
     obs_map = args.obstacle_map if Path(args.obstacle_map).exists() else None

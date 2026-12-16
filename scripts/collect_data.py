@@ -39,7 +39,11 @@ def _expert_exploration_decision(
 ) -> StrategicDecision:
     """Safe vantage-seeking exploration policy generating diverse occluded & clear viewpoints.
 
-    中文：实现 `_expert_exploration_decision` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_expert_exploration_decision` 功能逻辑。
+    - 输入：`obs_pos` (torch.Tensor)、`tgt_pos` (torch.Tensor)、`step` (int)、`branch_sign` (float)、`dt` (float)、`horizon` (int) 等共 7 个参数。
+    - 输出：`StrategicDecision` 类型结果。
+    - 计算方法：注入或合并低秩适配矩阵（LoRA A/B）并按配置控制主干参数冻结状态。
     """
     rel = tgt_pos - obs_pos
     dist = float(torch.linalg.norm(rel[:2]).item())
@@ -69,7 +73,11 @@ def _expert_exploration_decision(
 def _build_collection_env(cfg: DictConfig, dt: float, ep_steps: int):
     """Execute `_build_collection_env`.
 
-    中文：实现 `_build_collection_env` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_build_collection_env` 功能逻辑。
+    - 输入：`cfg` (DictConfig)、`dt` (float)、`ep_steps` (int)。
+    - 输出：返回计算结果张量/字典/对象。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     collect_env = str(cfg.get("collect_env", "synthetic")).lower()
     if collect_env == "airsim":
@@ -126,7 +134,11 @@ def _build_collection_env(cfg: DictConfig, dt: float, ep_steps: int):
 def main(cfg: DictConfig) -> None:
     """Execute `main`.
 
-    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    中文说明：
+    - 作用：命令行入口函数，解析配置并调度主流程执行。
+    - 输入：`cfg` (DictConfig)。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
     """
     seed_everything(int(cfg.seed))
     collector = TrajectoryCollector(cfg.data.dir)

@@ -49,12 +49,14 @@ from topobelief.models.planner.sota_baselines import (
 class EvaTrackerBaseline(BaseStrategicEvaluator):
     """Eva-Tracker (ICRA'26) style proactive view-angle anticipation & occlusion-field MPC.
 
-        Extends reactive visibility tracking by:
-          - Estimating target angular velocity around the observer;
-          - Anticipating occlusion-edge entry via finite-difference LOS clearance gradient;
-          - Optimizing a smooth trajectory that pre-rotates around occluder edges.
+            Extends reactive visibility tracking by:
+              - Estimating target angular velocity around the observer;
+              - Anticipating occlusion-edge entry via finite-difference LOS clearance gradient;
+              - Optimizing a smooth trajectory that pre-rotates around occluder edges.
 
-    中文说明：`EvaTrackerBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`EvaTrackerBaseline` 核心模块类（继承自 `BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`evaluate`。
     """
 
     def __init__(
@@ -90,7 +92,11 @@ class EvaTrackerBaseline(BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `EvaTrackerBaseline.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `EvaTrackerBaseline.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
         """
         trajs = candidates.trajectories  # [B, K, H, 3]
         B, K, H, _ = trajs.shape
@@ -184,11 +190,13 @@ class EvaTrackerBaseline(BaseStrategicEvaluator):
 class BELTABeliefMPCBaseline(BaseStrategicEvaluator):
     """BELTA (IEEE TII'26) style belief-space target-aware tracking planner.
 
-        Models target future uncertainty via multi-hypothesis Gaussian modes (without coupled
-        scene-target flow or non-anticipative observation branching) and evaluates chance-
-        constrained open-loop belief visibility + obstacle clearance.
+            Models target future uncertainty via multi-hypothesis Gaussian modes (without coupled
+            scene-target flow or non-anticipative observation branching) and evaluates chance-
+            constrained open-loop belief visibility + obstacle clearance.
 
-    中文说明：`BELTABeliefMPCBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`BELTABeliefMPCBaseline` 核心模块类（继承自 `BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`evaluate`。
     """
 
     def __init__(
@@ -214,7 +222,11 @@ class BELTABeliefMPCBaseline(BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `BELTABeliefMPCBaseline.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `BELTABeliefMPCBaseline.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         trajs = candidates.trajectories  # [B, K, H, 3]
         B, K, H, _ = trajs.shape
@@ -272,10 +284,12 @@ class BELTABeliefMPCBaseline(BaseStrategicEvaluator):
 class GCVATPolicyBaseline(nn.Module, BaseStrategicEvaluator):
     """GC-VAT (NeurIPS'25) style Goal-Conditioned Visual Active Tracking Transformer policy.
 
-        Encodes history tokens with self-attention conditioned on target goal embedding,
-        predicting continuous velocity actions and value estimates.
+            Encodes history tokens with self-attention conditioned on target goal embedding,
+            predicting continuous velocity actions and value estimates.
 
-    中文说明：`GCVATPolicyBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`GCVATPolicyBaseline` 核心模块类（继承自 `nn.Module, BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward_actor_critic`、`evaluate`。
     """
 
     def __init__(
@@ -314,7 +328,11 @@ class GCVATPolicyBaseline(nn.Module, BaseStrategicEvaluator):
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """obs_seq: [B, T, obs_dim] -> (act_mean, act_std, value).
 
-        中文：实现 `GCVATPolicyBaseline.forward_actor_critic` 核心逻辑。
+        中文说明：
+        - 作用：实现 `GCVATPolicyBaseline.forward_actor_critic` 功能逻辑。
+        - 输入：`obs_seq` (torch.Tensor)。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor, torch.Tensor]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         goal_in = torch.cat([obs_seq[:, -1, 7:10], obs_seq[:, -1, 14:15]], dim=-1)  # [B, 4]
         goal_tok = self.goal_proj(goal_in).unsqueeze(1)  # [B, 1, D]
@@ -336,7 +354,11 @@ class GCVATPolicyBaseline(nn.Module, BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `GCVATPolicyBaseline.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `GCVATPolicyBaseline.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
         """
         del probe_fn
         B, K, H, _ = candidates.trajectories.shape
@@ -376,10 +398,12 @@ class GCVATPolicyBaseline(nn.Module, BaseStrategicEvaluator):
 class TrackVLAPPBaseline(nn.Module, BaseStrategicEvaluator):
     """TrackVLA++ (arXiv'25) style autoregressive visual-proprioceptive action-chunking policy.
 
-        Predicts a full H-step future displacement chunk directly from history tokens without
-        explicit 3D geometric probing or safety-cascaded MPC.
+            Predicts a full H-step future displacement chunk directly from history tokens without
+            explicit 3D geometric probing or safety-cascaded MPC.
 
-    中文说明：`TrackVLAPPBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`TrackVLAPPBaseline` 核心模块类（继承自 `nn.Module, BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward_chunk`、`evaluate`。
     """
 
     def __init__(
@@ -421,7 +445,11 @@ class TrackVLAPPBaseline(nn.Module, BaseStrategicEvaluator):
     def forward_chunk(self, obs_seq: torch.Tensor) -> torch.Tensor:
         """Predict H-step normalized velocity chunk [B, H, 3].
 
-        中文：实现 `TrackVLAPPBaseline.forward_chunk` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TrackVLAPPBaseline.forward_chunk` 功能逻辑。
+        - 输入：`obs_seq` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         mem = self.ctx_encoder(obs_seq)  # [B, T, D]
         q = self.action_queries.expand(obs_seq.shape[0], -1, -1)
@@ -439,7 +467,11 @@ class TrackVLAPPBaseline(nn.Module, BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `TrackVLAPPBaseline.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `TrackVLAPPBaseline.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
         """
         del probe_fn
         B, K, H, _ = candidates.trajectories.shape
@@ -477,11 +509,13 @@ class TrackVLAPPBaseline(nn.Module, BaseStrategicEvaluator):
 class PeekabooWorldModelBaseline(BaseStrategicEvaluator):
     """Peekaboo (arXiv'26) style active occlusion-peeking world model baseline.
 
-        Scores candidate maneuvers by expected visibility gain + peeking lateral offset
-        around the current occlusion ray, without topological recovery-corridor duality
-        or non-anticipative observation-branching trees.
+            Scores candidate maneuvers by expected visibility gain + peeking lateral offset
+            around the current occlusion ray, without topological recovery-corridor duality
+            or non-anticipative observation-branching trees.
 
-    中文说明：`PeekabooWorldModelBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`PeekabooWorldModelBaseline` 核心模块类（继承自 `BaseStrategicEvaluator`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`evaluate`。
     """
 
     def __init__(
@@ -507,7 +541,11 @@ class PeekabooWorldModelBaseline(BaseStrategicEvaluator):
     ) -> StrategicDecision:
         """Execute `evaluate`.
 
-        中文：执行 `PeekabooWorldModelBaseline.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `PeekabooWorldModelBaseline.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         trajs = candidates.trajectories  # [B, K, H, 3]
         B, K, H, _ = trajs.shape

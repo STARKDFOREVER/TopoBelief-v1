@@ -29,7 +29,9 @@ ProbeFn = Callable[
 class BaseStrategicEvaluator(ABC):
     """Evaluates candidate observer maneuvers A_t^{cand} under coupled scenarios omega^{(j)}.
 
-    中文说明：`BaseStrategicEvaluator` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`BaseStrategicEvaluator` 核心模块类（继承自 `ABC`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`evaluate`。
     """
 
     @abstractmethod
@@ -43,5 +45,9 @@ class BaseStrategicEvaluator(ABC):
     ) -> StrategicDecision:
         """Select optimal strategic maneuver A_t^{O*} and return StrategicDecision.
 
-        中文：执行 `BaseStrategicEvaluator.evaluate` 验证/评测流程并汇总指标。
+        中文说明：
+        - 作用：实现 `BaseStrategicEvaluator.evaluate` 功能逻辑。
+        - 输入：`candidates` (CandidateManeuverSet)、`scenarios` (CoupledScenarios)、`probe_fn` (ProbeFn)、`z_t` (Optional[LatentContext])、`history` (Optional[ObservationHistory])。
+        - 输出：`StrategicDecision` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """

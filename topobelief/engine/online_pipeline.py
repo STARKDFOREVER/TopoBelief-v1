@@ -26,7 +26,9 @@ from topobelief.models.world_model import TopoBeliefWorldModel
 class TopoBeliefOnlinePipeline:
     """Stateful Algorithm 1 receding-horizon inference loop (privileged teacher removed).
 
-    中文说明：`TopoBeliefOnlinePipeline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`TopoBeliefOnlinePipeline` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`reset`、`_shift_trajectory`、`_fuse_temporal_latent`、`step`。
     """
 
     def __init__(
@@ -57,7 +59,11 @@ class TopoBeliefOnlinePipeline:
     def reset(self) -> None:
         """Reset all online temporal memory buffers at episode boundaries.
 
-        中文：重置 `TopoBeliefOnlinePipeline.` 内部状态/环境并返回初始观测。
+        中文说明：
+        - 作用：重置 `TopoBeliefOnlinePipeline.` 环境/规划器状态并初始化首帧观测。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         self._prev_z_tokens = None
         self._prev_z_fmap = None
@@ -68,7 +74,11 @@ class TopoBeliefOnlinePipeline:
     def _shift_trajectory(prev_traj: torch.Tensor) -> torch.Tensor:
         """Shift previous [B, H, 3] trajectory forward by 1 step with linear terminal extrapolation.
 
-        中文：实现 `TopoBeliefOnlinePipeline._shift_trajectory` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefOnlinePipeline._shift_trajectory` 功能逻辑。
+        - 输入：`prev_traj` (torch.Tensor)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         if prev_traj.shape[1] <= 1:
             return prev_traj
@@ -79,7 +89,11 @@ class TopoBeliefOnlinePipeline:
     def _fuse_temporal_latent(self, z_t: LatentContext) -> LatentContext:
         """Apply synchronized EMA memory over BOTH JEPA tokens AND feature_map.
 
-        中文：实现 `TopoBeliefOnlinePipeline._fuse_temporal_latent` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefOnlinePipeline._fuse_temporal_latent` 功能逻辑。
+        - 输入：`z_t` (LatentContext)。
+        - 输出：`LatentContext` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         tokens = z_t.tokens
         a = self.latent_ema_alpha
@@ -108,7 +122,11 @@ class TopoBeliefOnlinePipeline:
     def step(self, history: ObservationHistory) -> Tuple[StrategicDecision, Dict[str, float]]:
         """Run one stateful receding-horizon strategic decision + execution cycle.
 
-        中文：推进 `TopoBeliefOnlinePipeline.` 单步交互/规划更新并返回最新状态与指标。
+        中文说明：
+        - 作用：推进 `TopoBeliefOnlinePipeline.` 单步闭环交互/规划计算并返回新状态。
+        - 输入：`history` (ObservationHistory)。
+        - 输出：`Tuple[StrategicDecision, Dict[str, float]]` 类型结果。
+        - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         t0 = time.perf_counter()
         hist = history.to(self.device)

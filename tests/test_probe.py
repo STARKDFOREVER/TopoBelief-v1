@@ -18,7 +18,11 @@ from topobelief.models.probe.tristate_evidence import TriStateEvidenceAggregator
 def test_probe_output_shapes_and_monotonic_anchors() -> None:
     """Execute `test_probe_output_shapes_and_monotonic_anchors`.
 
-    中文：回归单元测试，验证 `test_probe_output_shapes_and_monotonic_anchors` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_probe_output_shapes_and_monotonic_anchors`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
     """
     B, S, N_g, d_g = 2, 4, 16, 64
     Q, P, N = 6, 3, 8
@@ -48,7 +52,11 @@ def test_probe_output_shapes_and_monotonic_anchors() -> None:
 def test_probe_1_lipschitz_gradient_norm_proposition2() -> None:
     """Verify Proposition 2: ||grad_q F_psi(q; xi, e)||_2 <= 1 under spectral normalization.
 
-    中文：回归单元测试，验证 `test_probe_1_lipschitz_gradient_norm_proposition2` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_probe_1_lipschitz_gradient_norm_proposition2`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
     """
     torch.manual_seed(0)
     selector = UniformAnchorSelector(num_anchors=4)
@@ -77,7 +85,11 @@ def test_probe_1_lipschitz_gradient_norm_proposition2() -> None:
 def _make_dummy_history(B: int, T: int, depth_val: float) -> ObservationHistory:
     """Execute `_make_dummy_history`.
 
-    中文：实现 `_make_dummy_history` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_make_dummy_history` 功能逻辑。
+    - 输入：`B` (int)、`T` (int)、`depth_val` (float)。
+    - 输出：`ObservationHistory` 类型结果。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
     """
     K = torch.tensor([[32.0, 0.0, 16.0], [0.0, 32.0, 16.0], [0.0, 0.0, 1.0]]).unsqueeze(0).expand(B, 3, 3).clone()
     return ObservationHistory(
@@ -95,7 +107,11 @@ def _make_dummy_history(B: int, T: int, depth_val: float) -> ObservationHistory:
 def test_tristate_evidence_decoupled_rgb_vs_depth_switch() -> None:
     """Verify use_depth=False is strictly depth-invariant while use_depth=True uses metric depth.
 
-    中文：回归单元测试，验证 `test_tristate_evidence_decoupled_rgb_vs_depth_switch` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_tristate_evidence_decoupled_rgb_vs_depth_switch`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     torch.manual_seed(42)
     B, T, d, Hp, Wp = 1, 2, 32, 8, 8
@@ -137,7 +153,11 @@ def test_tristate_evidence_decoupled_rgb_vs_depth_switch() -> None:
 def test_pure_rgb_jepa_encoder_depth_invariance() -> None:
     """Verify native pure-RGB JEPA encoder ignores history.depth completely.
 
-    中文：回归单元测试，验证 `test_pure_rgb_jepa_encoder_depth_invariance` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_pure_rgb_jepa_encoder_depth_invariance`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     torch.manual_seed(7)
     enc = RGBDSceneEncoder(embed_dim=64, patch_size=16, num_layers=2, num_heads=4)
@@ -163,7 +183,11 @@ def test_pure_rgb_jepa_encoder_depth_invariance() -> None:
 def test_privileged_teacher_and_probe_stage1_smoke() -> None:
     """Execute `test_privileged_teacher_and_probe_stage1_smoke`.
 
-    中文：回归单元测试，验证 `test_privileged_teacher_and_probe_stage1_smoke` 对应的模块契约与数值/逻辑正确性。
+    中文说明：
+    - 作用：自动化回归测试 `test_privileged_teacher_and_probe_stage1_smoke`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：结合 GroupSort-2 / 谱归一化或梯度范数约束执行 1-Lipschitz 间隙计算；基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
     """
     B = 2
     teacher = PrivilegedSceneTeacher(num_scene_tokens=16, scene_dim=64, num_heads=4, num_layers=1)

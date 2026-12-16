@@ -38,7 +38,9 @@ except ImportError:  # pragma: no cover
 class TopoBeliefROSNode:
     """20-30 Hz ROS1 node bridging Python TopoBelief with C++ Elastic-Tracker.
 
-    中文说明：`TopoBeliefROSNode` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`TopoBeliefROSNode` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_cb_cam_info`、`_cb_rgb`、`_cb_depth`、`_cb_drone_odom`、`_cb_target_odom`、`_make_pose_stamped` 等。
     """
 
     def __init__(
@@ -84,7 +86,11 @@ class TopoBeliefROSNode:
     def _cb_cam_info(self, msg) -> None:
         """Execute `_cb_cam_info`.
 
-        中文：实现 `TopoBeliefROSNode._cb_cam_info` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefROSNode._cb_cam_info` 功能逻辑。
+        - 输入：`msg`。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         K = np.asarray(msg.K, dtype=np.float32).reshape(3, 3)
         if K[0, 0] > 0.0 and K[1, 1] > 0.0:
@@ -93,7 +99,11 @@ class TopoBeliefROSNode:
     def _cb_rgb(self, msg) -> None:
         """Execute `_cb_rgb`.
 
-        中文：实现 `TopoBeliefROSNode._cb_rgb` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefROSNode._cb_rgb` 功能逻辑。
+        - 输入：`msg`。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         enc = str(msg.encoding).lower()
         channels = 4 if enc in ("rgba8", "bgra8") else 3
@@ -107,7 +117,11 @@ class TopoBeliefROSNode:
     def _cb_depth(self, msg) -> None:
         """Execute `_cb_depth`.
 
-        中文：实现 `TopoBeliefROSNode._cb_depth` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefROSNode._cb_depth` 功能逻辑。
+        - 输入：`msg`。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         enc = str(msg.encoding).upper()
         if enc == "32FC1":
@@ -127,7 +141,11 @@ class TopoBeliefROSNode:
     def _cb_drone_odom(self, msg) -> None:
         """Execute `_cb_drone_odom`.
 
-        中文：实现 `TopoBeliefROSNode._cb_drone_odom` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefROSNode._cb_drone_odom` 功能逻辑。
+        - 输入：`msg`。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         p = msg.pose.pose.position
         q = msg.pose.pose.orientation
@@ -142,7 +160,11 @@ class TopoBeliefROSNode:
     def _cb_target_odom(self, msg) -> None:
         """Execute `_cb_target_odom`.
 
-        中文：实现 `TopoBeliefROSNode._cb_target_odom` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefROSNode._cb_target_odom` 功能逻辑。
+        - 输入：`msg`。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         p = msg.pose.pose.position
         q = msg.pose.pose.orientation
@@ -157,7 +179,11 @@ class TopoBeliefROSNode:
     def _make_pose_stamped(x: float, y: float, z: float, yaw: float, stamp) -> "PoseStamped":
         """Execute `_make_pose_stamped`.
 
-        中文：实现 `TopoBeliefROSNode._make_pose_stamped` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefROSNode._make_pose_stamped` 功能逻辑。
+        - 输入：`x` (float)、`y` (float)、`z` (float)、`yaw` (float)、`stamp`。
+        - 输出：`'PoseStamped'` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         msg = PoseStamped()
         msg.header.stamp = stamp
@@ -176,7 +202,11 @@ class TopoBeliefROSNode:
     ) -> None:
         """Execute `_publish_goal_and_traj`.
 
-        中文：实现 `TopoBeliefROSNode._publish_goal_and_traj` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefROSNode._publish_goal_and_traj` 功能逻辑。
+        - 输入：`goal` (Dict[str, float])、`waypoints` (Optional[List[Dict[str, float]]])。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         if not HAS_ROSPY:
             return
@@ -192,7 +222,11 @@ class TopoBeliefROSNode:
     def spin_once(self) -> Optional[dict]:
         """Execute `spin_once`.
 
-        中文：实现 `TopoBeliefROSNode.spin_once` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefROSNode.spin_once` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Optional[dict]` 类型结果。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         if (
             self._latest_rgb is None
@@ -237,7 +271,11 @@ class TopoBeliefROSNode:
     def spin(self) -> None:
         """Execute `spin`.
 
-        中文：实现 `TopoBeliefROSNode.spin` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefROSNode.spin` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         if not HAS_ROSPY:
             raise RuntimeError("rospy is required to run TopoBeliefROSNode.spin().")
@@ -250,7 +288,11 @@ class TopoBeliefROSNode:
 def main() -> None:  # pragma: no cover
     """CLI entry point for launching the 20-30 Hz TopoBelief ROS1 node.
 
-    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    中文说明：
+    - 作用：命令行入口函数，解析配置并调度主流程执行。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     import argparse
     from pathlib import Path

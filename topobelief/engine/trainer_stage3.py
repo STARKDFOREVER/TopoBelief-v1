@@ -27,7 +27,9 @@ from topobelief.utils.checkpoint import save_checkpoint
 class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
     """Fine-tunes S_omega & F_psi on STC-Flow scenarios with full L_topo and calibrates (T_temp, rho_det).
 
-    中文说明：`Stage3ProbeCalibrationTrainer` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`Stage3ProbeCalibrationTrainer` 核心模块类（继承自 `BaseStageTrainer`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_forward_batch`、`train_step`、`val_step`、`build_checkpoint_payload`、`calibrate_on_validation`、`fit`。
     """
 
     stage_name = "stage3_probe"
@@ -67,7 +69,11 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
     def _forward_batch(self, batch: Dict) -> tuple[torch.Tensor, Dict[str, float]]:
         """Execute `_forward_batch`.
 
-        中文：实现 `Stage3ProbeCalibrationTrainer._forward_batch` 核心逻辑。
+        中文说明：
+        - 作用：实现 `Stage3ProbeCalibrationTrainer._forward_batch` 功能逻辑。
+        - 输入：`batch` (Dict)。
+        - 输出：`tuple[torch.Tensor, Dict[str, float]]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         history_ctx = batch["history_ctx"].to(self.device)
         obstacles = batch["obstacles"].to(self.device)
@@ -177,7 +183,11 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
     def train_step(self, batch: Dict) -> Dict[str, float]:
         """Execute `train_step`.
 
-        中文：实现 `Stage3ProbeCalibrationTrainer.train_step` 核心逻辑。
+        中文说明：
+        - 作用：实现 `Stage3ProbeCalibrationTrainer.train_step` 功能逻辑。
+        - 输入：`batch` (Dict)。
+        - 输出：`Dict[str, float]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         self.probe.train()
         loss, metrics = self._forward_batch(batch)
@@ -188,7 +198,11 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
     def val_step(self, batch: Dict) -> Dict[str, float]:
         """Execute `val_step`.
 
-        中文：实现 `Stage3ProbeCalibrationTrainer.val_step` 核心逻辑。
+        中文说明：
+        - 作用：实现 `Stage3ProbeCalibrationTrainer.val_step` 功能逻辑。
+        - 输入：`batch` (Dict)。
+        - 输出：`Dict[str, float]` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         self.probe.eval()
         _, metrics = self._forward_batch(batch)
@@ -197,14 +211,22 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
     def build_checkpoint_payload(self) -> Dict:
         """Execute `build_checkpoint_payload`.
 
-        中文：根据配置或参数构建 `build_checkpoint_payload` 对应的模块/场景/对象实例。
+        中文说明：
+        - 作用：实现 `Stage3ProbeCalibrationTrainer.build_checkpoint_payload` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Dict` 类型结果。
+        - 计算方法：序列化或安全恢复模型权重字典（state_dict）与训练元信息。
         """
         return {"probe": self.probe.state_dict()}
 
     def calibrate_on_validation(self, val_loader: DataLoader, steps: int = 50) -> Dict[str, float]:
         """Execute `calibrate_on_validation`.
 
-        中文：实现 `Stage3ProbeCalibrationTrainer.calibrate_on_validation` 核心逻辑。
+        中文说明：
+        - 作用：实现 `Stage3ProbeCalibrationTrainer.calibrate_on_validation` 功能逻辑。
+        - 输入：`val_loader` (DataLoader)、`steps` (int)。
+        - 输出：`Dict[str, float]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         self.probe.eval()
         cal_opt = torch.optim.Adam([self.log_temp, self.logit_rho], lr=5e-2)
@@ -262,7 +284,11 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
     ) -> Dict[str, float]:
         """Execute `fit`.
 
-        中文：执行 `Stage3ProbeCalibrationTrainer.fit` 训练循环并返回本轮训练指标。
+        中文说明：
+        - 作用：实现 `Stage3ProbeCalibrationTrainer.fit` 功能逻辑。
+        - 输入：`train_loader` (DataLoader)、`val_loader` (Optional[DataLoader])、`epochs` (int)、`save_path` (str | Path)、`calibration_steps` (int)。
+        - 输出：`Dict[str, float]` 类型结果。
+        - 计算方法：序列化或安全恢复模型权重字典（state_dict）与训练元信息。
         """
         self.fit_loop(
             train_loader=train_loader,

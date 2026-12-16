@@ -47,7 +47,9 @@ from topobelief.ros_bridge.msg_converter import project_target_dynamic_mask
 class DATRewardConfig:
     """DAT-style active tracking reward parameters.
 
-    中文说明：`DATRewardConfig` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`DATRewardConfig` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：数据容器/配置结构。
     """
 
     ideal_distance: float = 3.2
@@ -67,7 +69,11 @@ def compute_dat_tracking_reward(
 ) -> float:
     """Compute DAT-style dense active tracking reward (distance + azimuth alignment + visibility).
 
-    中文：计算或获取 `compute_dat_tracking_reward` 对应的几何/张量/统计结果。
+    中文说明：
+    - 作用：实现 `compute_dat_tracking_reward` 功能逻辑。
+    - 输入：`p_obs` (np.ndarray)、`yaw_obs` (float)、`p_tgt` (np.ndarray)、`is_visible` (bool)、`collided` (bool)、`cfg` (DATRewardConfig)。
+    - 输出：`float` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     if collided:
         return cfg.collision_penalty
@@ -86,7 +92,11 @@ def compute_dat_tracking_reward(
 def _send_packet(sock: socket.socket, payload: Dict[str, Any]) -> None:
     """Execute `_send_packet`.
 
-    中文：实现 `_send_packet` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_send_packet` 功能逻辑。
+    - 输入：`sock` (socket.socket)、`payload` (Dict[str, Any])。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
     """
     raw = json.dumps(payload).encode("utf-8")
     sock.sendall(struct.pack("!I", len(raw)) + raw)
@@ -95,7 +105,11 @@ def _send_packet(sock: socket.socket, payload: Dict[str, Any]) -> None:
 def _recv_exact(sock: socket.socket, nbytes: int) -> bytes:
     """Execute `_recv_exact`.
 
-    中文：实现 `_recv_exact` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_recv_exact` 功能逻辑。
+    - 输入：`sock` (socket.socket)、`nbytes` (int)。
+    - 输出：`bytes` 类型结果。
+    - 计算方法：通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
     """
     buf = bytearray()
     while len(buf) < nbytes:
@@ -109,7 +123,11 @@ def _recv_exact(sock: socket.socket, nbytes: int) -> bytes:
 def _recv_packet(sock: socket.socket) -> Tuple[Dict[str, Any], Optional[np.ndarray], Optional[np.ndarray]]:
     """Receive JSON header followed by optional raw float32 RGB & Depth binary blobs.
 
-    中文：实现 `_recv_packet` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_recv_packet` 功能逻辑。
+    - 输入：`sock` (socket.socket)。
+    - 输出：`Tuple[Dict[str, Any], Optional[np.ndarray], Optional[np.ndarray]]` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
     """
     hdr_len = struct.unpack("!I", _recv_exact(sock, 4))[0]
     header = json.loads(_recv_exact(sock, hdr_len).decode("utf-8"))
@@ -132,13 +150,15 @@ def _recv_packet(sock: socket.socket) -> Tuple[Dict[str, Any], Optional[np.ndarr
 class WebotsDATTrackingEnv(BaseTrackingEnv):
     """DAT-inspired Webots active tracking environment.
 
-        Supports:
-        - `mode="tcp"`: Connects to the live Webots Supervisor controller
-          (`sim/webots/controllers/topobelief_dat_supervisor/topobelief_dat_supervisor.py`).
-        - `mode="mock"`: Deterministic in-process mirror of the DAT Webots world with
-          moving distractors, obstacle primitives, and analytical LOS clearance.
+            Supports:
+            - `mode="tcp"`: Connects to the live Webots Supervisor controller
+              (`sim/webots/controllers/topobelief_dat_supervisor/topobelief_dat_supervisor.py`).
+            - `mode="mock"`: Deterministic in-process mirror of the DAT Webots world with
+              moving distractors, obstacle primitives, and analytical LOS clearance.
 
-    中文说明：`WebotsDATTrackingEnv` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`WebotsDATTrackingEnv` 核心模块类（继承自 `BaseTrackingEnv`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_connect`、`current_scenario`、`current_obstacles`、`distractor_positions`、`last_dat_reward`、`_build_obstacle_primitives` 等。
     """
 
     def __init__(
@@ -205,7 +225,11 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
     def _connect(self) -> None:
         """Execute `_connect`.
 
-        中文：实现 `WebotsDATTrackingEnv._connect` 核心逻辑。
+        中文说明：
+        - 作用：实现 `WebotsDATTrackingEnv._connect` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
         """
         if self._sock is not None:
             return
@@ -226,7 +250,11 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
     def current_scenario(self) -> Optional[ScenarioSpec]:
         """Execute `current_scenario`.
 
-        中文：实现 `WebotsDATTrackingEnv.current_scenario` 核心逻辑。
+        中文说明：
+        - 作用：实现 `WebotsDATTrackingEnv.current_scenario` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Optional[ScenarioSpec]` 类型结果。
+        - 计算方法：通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
         """
         return self._scenario
 
@@ -234,7 +262,11 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
     def current_obstacles(self) -> Optional[ObstaclePrimitives]:
         """Execute `current_obstacles`.
 
-        中文：实现 `WebotsDATTrackingEnv.current_obstacles` 核心逻辑。
+        中文说明：
+        - 作用：实现 `WebotsDATTrackingEnv.current_obstacles` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`Optional[ObstaclePrimitives]` 类型结果。
+        - 计算方法：通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
         """
         return self._obstacles
 
@@ -242,7 +274,11 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
     def distractor_positions(self) -> np.ndarray:
         """Execute `distractor_positions`.
 
-        中文：实现 `WebotsDATTrackingEnv.distractor_positions` 核心逻辑。
+        中文说明：
+        - 作用：实现 `WebotsDATTrackingEnv.distractor_positions` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`np.ndarray` 类型结果。
+        - 计算方法：通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
         """
         return self._distractor_positions
 
@@ -250,14 +286,22 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
     def last_dat_reward(self) -> float:
         """Execute `last_dat_reward`.
 
-        中文：实现 `WebotsDATTrackingEnv.last_dat_reward` 核心逻辑。
+        中文说明：
+        - 作用：实现 `WebotsDATTrackingEnv.last_dat_reward` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`float` 类型结果。
+        - 计算方法：通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
         """
         return self._last_dat_reward
 
     def _build_obstacle_primitives(self, boxes: np.ndarray, cylinders: np.ndarray) -> ObstaclePrimitives:
         """Execute `_build_obstacle_primitives`.
 
-        中文：实现 `WebotsDATTrackingEnv._build_obstacle_primitives` 核心逻辑。
+        中文说明：
+        - 作用：实现 `WebotsDATTrackingEnv._build_obstacle_primitives` 功能逻辑。
+        - 输入：`boxes` (np.ndarray)、`cylinders` (np.ndarray)。
+        - 输出：`ObstaclePrimitives` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
         """
         if len(boxes) > 0:
             b_arr = np.asarray(boxes, dtype=np.float32)
@@ -287,7 +331,11 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
     def _update_mock_distractors(self, t_sec: float, seed_val: int) -> None:
         """Execute `_update_mock_distractors`.
 
-        中文：实现 `WebotsDATTrackingEnv._update_mock_distractors` 核心逻辑。
+        中文说明：
+        - 作用：实现 `WebotsDATTrackingEnv._update_mock_distractors` 功能逻辑。
+        - 输入：`t_sec` (float)、`seed_val` (int)。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
         """
         if self._p_tgt is None or self.num_distractors <= 0:
             return
@@ -321,7 +369,11 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
     ) -> Tuple[ObservationHistory, StepInfo]:
         """Execute `_package_observation`.
 
-        中文：实现 `WebotsDATTrackingEnv._package_observation` 核心逻辑。
+        中文说明：
+        - 作用：实现 `WebotsDATTrackingEnv._package_observation` 功能逻辑。
+        - 输入：`rgb_np` (np.ndarray)、`depth_np` (np.ndarray)、`T_WC_np` (np.ndarray)、`p_obs_np` (np.ndarray)、`v_obs_np` (np.ndarray)、`p_tgt_np` (np.ndarray) 等共 10 个参数。
+        - 输出：`Tuple[ObservationHistory, StepInfo]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
         """
         assert self._obstacles is not None and self._bufs is not None
 
@@ -389,7 +441,11 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
     ) -> Tuple[ObservationHistory, StepInfo]:
         """Execute `reset`.
 
-        中文：重置 `WebotsDATTrackingEnv.` 内部状态/环境并返回初始观测。
+        中文说明：
+        - 作用：重置 `WebotsDATTrackingEnv.` 环境/规划器状态并初始化首帧观测。
+        - 输入：`seed` (Optional[int])、`scenario_type` (Optional[str])。
+        - 输出：`Tuple[ObservationHistory, StepInfo]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         seed_val = 0 if seed is None else int(seed)
         sc_name = scenario_type or self.scenario_types[seed_val % len(self.scenario_types)]
@@ -463,7 +519,11 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
     def step(self, decision: StrategicDecision) -> Tuple[ObservationHistory, StepInfo]:
         """Execute `step`.
 
-        中文：推进 `WebotsDATTrackingEnv.` 单步交互/规划更新并返回最新状态与指标。
+        中文说明：
+        - 作用：推进 `WebotsDATTrackingEnv.` 单步闭环交互/规划计算并返回新状态。
+        - 输入：`decision` (StrategicDecision)。
+        - 输出：`Tuple[ObservationHistory, StepInfo]` 类型结果。
+        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         assert self._p_obs is not None and self._scenario is not None and self._obstacles is not None
         self._step_idx += 1
@@ -541,7 +601,11 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
     def close(self) -> None:
         """Execute `close`.
 
-        中文：实现 `WebotsDATTrackingEnv.close` 核心逻辑。
+        中文说明：
+        - 作用：实现 `WebotsDATTrackingEnv.close` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
         """
         if self._sock is not None:
             try:

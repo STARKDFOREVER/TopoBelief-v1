@@ -18,7 +18,11 @@ from topobelief.core.types import ObservationHistory, ObstaclePrimitives
 def _pad_primitives(arr: np.ndarray, max_count: int, feat_dim: int) -> Tuple[torch.Tensor, torch.Tensor]:
     """Execute `_pad_primitives`.
 
-    中文：实现 `_pad_primitives` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_pad_primitives` 功能逻辑。
+    - 输入：`arr` (np.ndarray)、`max_count` (int)、`feat_dim` (int)。
+    - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     padded = np.zeros((max_count, feat_dim), dtype=np.float32)
     valid = np.zeros((max_count,), dtype=np.bool_)
@@ -32,7 +36,9 @@ def _pad_primitives(arr: np.ndarray, max_count: int, feat_dim: int) -> Tuple[tor
 class TopoBeliefDataset(Dataset):
     """Sliding-window dataset returning context/future ObservationHistory, GT obstacles, and future target trajectories.
 
-    中文说明：`TopoBeliefDataset` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`TopoBeliefDataset` 核心模块类（继承自 `Dataset`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`_slice_history`。
     """
 
     def __init__(
@@ -81,7 +87,11 @@ class TopoBeliefDataset(Dataset):
     def _slice_history(self, ep: Dict[str, np.ndarray], end_t: int) -> ObservationHistory:
         """Execute `_slice_history`.
 
-        中文：实现 `TopoBeliefDataset._slice_history` 核心逻辑。
+        中文说明：
+        - 作用：实现 `TopoBeliefDataset._slice_history` 功能逻辑。
+        - 输入：`ep` (Dict[str, np.ndarray])、`end_t` (int)。
+        - 输出：`ObservationHistory` 类型结果。
+        - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
         """
         start_t = end_t - self.history_len + 1
         sl = slice(start_t, end_t + 1)
@@ -136,7 +146,11 @@ class TopoBeliefDataset(Dataset):
 def _stack_histories(items: List[ObservationHistory]) -> ObservationHistory:
     """Execute `_stack_histories`.
 
-    中文：实现 `_stack_histories` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_stack_histories` 功能逻辑。
+    - 输入：`items` (List[ObservationHistory])。
+    - 输出：`ObservationHistory` 类型结果。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
     """
     return ObservationHistory(
         rgb=torch.stack([x.rgb for x in items], dim=0),
@@ -153,7 +167,11 @@ def _stack_histories(items: List[ObservationHistory]) -> ObservationHistory:
 def _stack_obstacles(items: List[ObstaclePrimitives]) -> ObstaclePrimitives:
     """Execute `_stack_obstacles`.
 
-    中文：实现 `_stack_obstacles` 核心逻辑。
+    中文说明：
+    - 作用：实现 `_stack_obstacles` 功能逻辑。
+    - 输入：`items` (List[ObstaclePrimitives])。
+    - 输出：`ObstaclePrimitives` 类型结果。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
     """
     return ObstaclePrimitives(
         boxes=torch.stack([x.boxes for x in items], dim=0),
@@ -166,7 +184,11 @@ def _stack_obstacles(items: List[ObstaclePrimitives]) -> ObstaclePrimitives:
 def collate_topobelief_batch(batch: List[Dict[str, object]]) -> Dict[str, object]:
     """Collates a list of TopoBeliefDataset items into batched dataclass & tensor containers.
 
-    中文：实现 `collate_topobelief_batch` 核心逻辑。
+    中文说明：
+    - 作用：实现 `collate_topobelief_batch` 功能逻辑。
+    - 输入：`batch` (List[Dict[str, object]])。
+    - 输出：`Dict[str, object]` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     return {
         "history_ctx": _stack_histories([b["history_ctx"] for b in batch]),

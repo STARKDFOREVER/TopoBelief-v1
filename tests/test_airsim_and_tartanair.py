@@ -22,7 +22,11 @@ from topobelief.envs.airsim_env import AirSimTrackingEnv
 def test_airsim_settings_and_obstacle_map_example() -> None:
     """Verify sim/airsim/settings.json and obstacle_map_example.json load cleanly into AirSimTrackingEnv.
 
-    中文：验证 sim/airsim/settings.json 与示例障碍物地图 JSON 能被 AirSimTrackingEnv 正确加载。
+    中文说明：
+    - 作用：自动化回归测试 `test_airsim_settings_and_obstacle_map_example`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     settings = json.loads(Path("sim/airsim/settings.json").read_text(encoding="utf-8"))
     assert settings["SimMode"] == "Multirotor"
@@ -49,7 +53,11 @@ def test_airsim_settings_and_obstacle_map_example() -> None:
 def test_airsim_preflight_check_mock_cli() -> None:
     """Verify sim/airsim/check_airsim_connection.py --mock exits cleanly without PYTHONPATH.
 
-    中文：验证 sim/airsim/check_airsim_connection.py --mock 可在离线模式下零报错通过。
+    中文说明：
+    - 作用：自动化回归测试 `test_airsim_preflight_check_mock_cli`，验证对应模块的接口契约与数值正确性。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     res = subprocess.run(
         [sys.executable, "sim/airsim/check_airsim_connection.py", "--mock", "--steps", "3"],
@@ -64,7 +72,11 @@ def test_airsim_preflight_check_mock_cli() -> None:
 def test_convert_tartanair_to_offline_dataset(tmp_path: Path) -> None:
     """End-to-end test: synthetic TartanAir folder -> convert_tartanair -> TopoBeliefDataset.
 
-    中文：端到端测试 TartanAir 轨迹转换脚本输出 .npz 后可直接被 TopoBeliefDataset 加载并产出有限张量。
+    中文说明：
+    - 作用：自动化回归测试 `test_convert_tartanair_to_offline_dataset`，验证对应模块的接口契约与数值正确性。
+    - 输入：`tmp_path` (Path)。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     traj = tmp_path / "abandonedfactory" / "Easy" / "P000"
     img_dir = traj / "image_left"

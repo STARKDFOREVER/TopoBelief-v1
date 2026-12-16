@@ -17,7 +17,11 @@ from topobelief.core.types import ObservationHistory, StrategicDecision
 def quat_to_rot_matrix(qx: float, qy: float, qz: float, qw: float) -> np.ndarray:
     """Execute `quat_to_rot_matrix`.
 
-    中文：实现 `quat_to_rot_matrix` 核心逻辑。
+    中文说明：
+    - 作用：实现 `quat_to_rot_matrix` 功能逻辑。
+    - 输入：`qx` (float)、`qy` (float)、`qz` (float)、`qw` (float)。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     n = np.sqrt(qx * qx + qy * qy + qz * qz + qw * qw) + 1e-12
     x, y, z, w = qx / n, qy / n, qz / n, qw / n
@@ -34,7 +38,11 @@ def quat_to_rot_matrix(qx: float, qy: float, qz: float, qw: float) -> np.ndarray
 def quat_to_euler(qx: float, qy: float, qz: float, qw: float) -> np.ndarray:
     """Execute `quat_to_euler`.
 
-    中文：实现 `quat_to_euler` 核心逻辑。
+    中文说明：
+    - 作用：实现 `quat_to_euler` 功能逻辑。
+    - 输入：`qx` (float)、`qy` (float)、`qz` (float)、`qw` (float)。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     sinr_cosp = 2.0 * (qw * qx + qy * qz)
     cosr_cosp = 1.0 - 2.0 * (qx * qx + qy * qy)
@@ -52,7 +60,11 @@ def quat_to_euler(qx: float, qy: float, qz: float, qw: float) -> np.ndarray:
 def odom_to_se3(pos: np.ndarray, quat_xyzw: np.ndarray) -> np.ndarray:
     """Execute `odom_to_se3`.
 
-    中文：实现 `odom_to_se3` 核心逻辑。
+    中文说明：
+    - 作用：实现 `odom_to_se3` 功能逻辑。
+    - 输入：`pos` (np.ndarray)、`quat_xyzw` (np.ndarray)。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     T = np.eye(4, dtype=np.float32)
     T[:3, :3] = quat_to_rot_matrix(*quat_xyzw)
@@ -70,7 +82,11 @@ def project_target_dynamic_mask(
 ) -> np.ndarray:
     """Project 3D target bounding sphere into image plane to build binary dynamic mask M [1, H, W].
 
-    中文：实现 `project_target_dynamic_mask` 核心逻辑。
+    中文说明：
+    - 作用：实现 `project_target_dynamic_mask` 功能逻辑。
+    - 输入：`target_pos_world` (np.ndarray)、`cam_pose_wc` (np.ndarray)、`intrinsics` (np.ndarray)、`img_h` (int)、`img_w` (int)、`target_radius_m` (float)。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
     """
     mask = np.zeros((1, img_h, img_w), dtype=np.float32)
     R_wc = cam_pose_wc[:3, :3]
@@ -98,7 +114,9 @@ def project_target_dynamic_mask(
 class HistoryRingBuffer:
     """Fixed-length rolling buffer assembling ROS frames into a batched ObservationHistory (B=1).
 
-    中文说明：`HistoryRingBuffer` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`HistoryRingBuffer` 核心模块类，负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`push`、`ready`、`to_observation_history`。
     """
 
     def __init__(self, history_len: int, cam_intrinsics: np.ndarray) -> None:
@@ -124,7 +142,11 @@ class HistoryRingBuffer:
     ) -> None:
         """Execute `push`.
 
-        中文：实现 `HistoryRingBuffer.push` 核心逻辑。
+        中文说明：
+        - 作用：实现 `HistoryRingBuffer.push` 功能逻辑。
+        - 输入：`rgb` (np.ndarray)、`depth` (np.ndarray)、`cam_pose` (np.ndarray)、`observer_state` (np.ndarray)、`target_state` (np.ndarray)、`target_valid` (bool) 等共 7 个参数。
+        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+        - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
         """
         H_img, W_img = depth.shape[-2], depth.shape[-1]
         if dynamic_mask is None:
@@ -151,14 +173,22 @@ class HistoryRingBuffer:
     def ready(self) -> bool:
         """Execute `ready`.
 
-        中文：实现 `HistoryRingBuffer.ready` 核心逻辑。
+        中文说明：
+        - 作用：实现 `HistoryRingBuffer.ready` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`bool` 类型结果。
+        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         return len(self._rgb) == self.history_len and self._last_observer_state is not None
 
     def to_observation_history(self) -> ObservationHistory:
         """Execute `to_observation_history`.
 
-        中文：实现 `HistoryRingBuffer.to_observation_history` 核心逻辑。
+        中文说明：
+        - 作用：实现 `HistoryRingBuffer.to_observation_history` 功能逻辑。
+        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+        - 输出：`ObservationHistory` 类型结果。
+        - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
         """
         if not self.ready:
             raise RuntimeError(
@@ -179,7 +209,11 @@ class HistoryRingBuffer:
 def strategic_goal_to_dict(decision: StrategicDecision, lookahead_step: int = 2) -> Dict[str, float]:
     """Execute `strategic_goal_to_dict`.
 
-    中文：实现 `strategic_goal_to_dict` 核心逻辑。
+    中文说明：
+    - 作用：实现 `strategic_goal_to_dict` 功能逻辑。
+    - 输入：`decision` (StrategicDecision)、`lookahead_step` (int)。
+    - 输出：`Dict[str, float]` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     traj = decision.best_trajectory[0]
     yaws = decision.best_yaw[0]
@@ -196,7 +230,11 @@ def strategic_goal_to_dict(decision: StrategicDecision, lookahead_step: int = 2)
 def strategic_traj_to_waypoints(decision: StrategicDecision) -> List[Dict[str, float]]:
     """Export full horizon strategic trajectory A_t^{O*} for nav_msgs/Path publication.
 
-    中文：实现 `strategic_traj_to_waypoints` 核心逻辑。
+    中文说明：
+    - 作用：实现 `strategic_traj_to_waypoints` 功能逻辑。
+    - 输入：`decision` (StrategicDecision)。
+    - 输出：`List[Dict[str, float]]` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     traj = decision.best_trajectory[0].detach().cpu().numpy()
     yaws = decision.best_yaw[0].detach().cpu().numpy()

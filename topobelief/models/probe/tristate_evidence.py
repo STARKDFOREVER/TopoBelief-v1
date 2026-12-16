@@ -25,7 +25,9 @@ from topobelief.core.types import LatentContext, ObservationHistory
 class TriStateEvidenceAggregator(nn.Module):
     """Projects 3D anchor points q_i into historical frames: u_{i,l} = Pi_K(T_{C_l W} q_i).
 
-    中文说明：`TriStateEvidenceAggregator` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    中文说明：
+    - 作用：`TriStateEvidenceAggregator` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 核心方法：`forward`。
     """
 
     def __init__(
@@ -59,7 +61,11 @@ class TriStateEvidenceAggregator(nn.Module):
     ) -> torch.Tensor:
         """Compute per-anchor geometric + bilinearly sampled JEPA evidence [B, S, Q, N, evidence_dim].
 
-        中文：执行 `TriStateEvidenceAggregator.forward` 前向计算并返回对应特征或预测张量。
+        中文说明：
+        - 作用：执行 `TriStateEvidenceAggregator.forward` 神经网络前向推理。
+        - 输入：`anchor_pts` (torch.Tensor)、`history` (ObservationHistory | None)、`z_t` (LatentContext | None)。
+        - 输出：`torch.Tensor` 类型结果。
+        - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B, S, Q, N, _ = anchor_pts.shape
         device = anchor_pts.device

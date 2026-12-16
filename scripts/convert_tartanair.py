@@ -26,7 +26,11 @@ from topobelief.envs.airsim_env import airsim_pose_to_T_WC
 def build_pinhole_intrinsics(height: int, width: int, fov_deg: float = 90.0) -> np.ndarray:
     """Compute a 3x3 pinhole camera intrinsic matrix K for given resolution and horizontal FoV.
 
-    中文：根据目标分辨率与水平视场角（默认 TartanAir 90°）构建 3x3 针孔相机内参矩阵 K。
+    中文说明：
+    - 作用：实现 `build_pinhole_intrinsics` 功能逻辑。
+    - 输入：`height` (int)、`width` (int)、`fov_deg` (float)。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
     """
     fx = 0.5 * width / math.tan(math.radians(fov_deg) * 0.5)
     fy = fx
@@ -38,7 +42,11 @@ def build_pinhole_intrinsics(height: int, width: int, fov_deg: float = 90.0) -> 
 def load_tartanair_poses_ned(pose_file: Path) -> Tuple[np.ndarray, np.ndarray]:
     """Load TartanAir pose_left.txt lines (`tx ty tz qx qy qz qw` in NED frame).
 
-    中文：读取 TartanAir 的 pose_left.txt（每行 7 维 NED 位姿 `tx ty tz qx qy qz qw`）。
+    中文说明：
+    - 作用：实现 `load_tartanair_poses_ned` 功能逻辑。
+    - 输入：`pose_file` (Path)。
+    - 输出：`Tuple[np.ndarray, np.ndarray]` 类型结果。
+    - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
     raw = np.loadtxt(str(pose_file), dtype=np.float64)
     if raw.ndim == 1:
@@ -54,7 +62,11 @@ def load_tartanair_poses_ned(pose_file: Path) -> Tuple[np.ndarray, np.ndarray]:
 def discover_tartanair_trajectories(root: Path) -> List[Path]:
     """Recursively find TartanAir trajectory folders containing `image_left` and `pose_left.txt`.
 
-    中文：递归扫描 TartanAir 根目录，发现所有包含 `image_left/` 与 `pose_left.txt` 的轨迹文件夹。
+    中文说明：
+    - 作用：实现 `discover_tartanair_trajectories` 功能逻辑。
+    - 输入：`root` (Path)。
+    - 输出：`List[Path]` 类型结果。
+    - 计算方法：遍历输入序列/场景批次并逐步累积计算结果。
     """
     found: List[Path] = []
     for pose_file in sorted(root.rglob("pose_left.txt")):
@@ -67,7 +79,11 @@ def discover_tartanair_trajectories(root: Path) -> List[Path]:
 def load_rgb_frame(path: Path, height: int, width: int) -> np.ndarray:
     """Load an RGB image, resize to (H, W), and normalize to float32 [3, H, W] in [0, 1].
 
-    中文：读取 RGB 图像、缩放至 (H, W) 并归一化为 [3, H, W] float32 张量（范围 [0, 1]）。
+    中文说明：
+    - 作用：实现 `load_rgb_frame` 功能逻辑。
+    - 输入：`path` (Path)、`height` (int)、`width` (int)。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
     """
     im = Image.open(path).convert("RGB")
     if im.size != (width, height):
@@ -85,7 +101,11 @@ def load_depth_frame(
 ) -> np.ndarray:
     """Load matching TartanAir depth `.npy` (if present), sanitize NaNs, and resize to [1, H, W].
 
-    中文：读取对应的 TartanAir 深度 `.npy` 文件（缺失时回退为安全默认值），清洗 NaN 并缩放至 [1, H, W]。
+    中文说明：
+    - 作用：实现 `load_depth_frame` 功能逻辑。
+    - 输入：`depth_dir` (Path)、`frame_stem` (str)、`height` (int)、`width` (int)、`max_depth` (float)。
+    - 输出：`np.ndarray` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     cand_names = [
         f"{frame_stem.replace('_left', '_left_depth')}.npy",
@@ -126,13 +146,16 @@ def convert_tartanair_dataset(
 ) -> List[Path]:
     """Convert TartanAir trajectories into TopoBelief compressed `.npz` episodes.
 
-    Because TartanAir provides photorealistic AirSim RGB-D + exact 6-DoF SE(3) poses without an
-    active moving target, a smooth virtual target trajectory is synthesized along the camera's
-    forward look-ahead ray in free space so Stage 2 (Pure-RGB Plücker JEPA + STC-Flow) and
-    OfflineEpisodeDataset work directly out of the box.
+        Because TartanAir provides photorealistic AirSim RGB-D + exact 6-DoF SE(3) poses without an
+        active moving target, a smooth virtual target trajectory is synthesized along the camera's
+        forward look-ahead ray in free space so Stage 2 (Pure-RGB Plücker JEPA + STC-Flow) and
+        OfflineEpisodeDataset work directly out of the box.
 
-    中文：将 TartanAir 轨迹批量转换为 TopoBelief 离线 `.npz` 轨迹包。针对 TartanAir 缺少主动移动目标
-    的特点，沿相机前向自由空间合成平滑虚拟目标轨迹，使 Stage 2 JEPA + STC-Flow 可零改动直接开训。
+    中文说明：
+    - 作用：实现 `convert_tartanair_dataset` 功能逻辑。
+    - 输入：`tartanair_dir` (str | Path)、`output_dir` (str | Path)、`img_height` (int)、`img_width` (int)、`episode_steps` (int)、`stride` (int) 等共 11 个参数。
+    - 输出：`List[Path]` 类型结果。
+    - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
     """
     root = Path(tartanair_dir)
     traj_dirs = discover_tartanair_trajectories(root)
@@ -207,7 +230,11 @@ def convert_tartanair_dataset(
 def parse_args() -> argparse.Namespace:
     """Parse CLI arguments for TartanAir conversion.
 
-    中文：解析 TartanAir 数据集转换脚本的命令行参数。
+    中文说明：
+    - 作用：实现 `parse_args` 功能逻辑。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：`argparse.Namespace` 类型结果。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；通过 argparse 定义并解析命令行参数配置。
     """
     p = argparse.ArgumentParser(description="Convert TartanAir trajectories to TopoBelief .npz episodes")
     p.add_argument("--tartanair-dir", type=str, required=True, help="Root folder containing TartanAir trajectories.")
@@ -226,7 +253,11 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     """CLI entrypoint for converting TartanAir trajectories to TopoBelief .npz format.
 
-    中文：TartanAir 转 TopoBelief `.npz` 命令行主入口。
+    中文说明：
+    - 作用：命令行入口函数，解析配置并调度主流程执行。
+    - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
+    - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
+    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
     args = parse_args()
     paths = convert_tartanair_dataset(
