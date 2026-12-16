@@ -1,0 +1,759 @@
+% ============================================================================
+% TopoBelief — CVPR 2027 Official Author-Kit Template (Chinese Manuscript)
+% ============================================================================
+% 【编译指南（Overleaf / 本地 TeX Live）】
+% 1. 本文件即官方模板（cvpr-org/author-kit，CVPR 2027 版）的入口 main.tex，
+%    与同目录下的 cvpr.sty、ieeenat_fullname.bst、preamble.tex、main.bib 配套使用。
+% 2. 参考文献位于同目录 main.bib（73 条，ref1--ref73），由 \bibliography{main} 引入。
+% 3. 编译器设置：因正文为中文，请在 Overleaf 菜单（Menu -> Compiler）或本地选择
+%    **XeLaTeX** 或 **LuaLaTeX** 编译（执行顺序：xelatex -> bibtex -> xelatex -> xelatex）。
+% 4. 模式切换：
+%    - 匿名审稿版（默认，CVPR 2027 官方已移除 Paper ID）：\usepackage[review]{cvpr}
+%    - 最终录用版（Camera-Ready）：\usepackage{cvpr}
+%    - arXiv 预印本（带页码）：\usepackage[pagenumbers]{cvpr}
+% ============================================================================
+
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+%%%%%%%%% CVPR 2027 OFFICIAL TEMPLATE OPTIONS %%%%%%%%%
+\usepackage[review]{cvpr}
+% \usepackage{cvpr}              % 最终录用版 (Camera-Ready)
+% \usepackage[pagenumbers]{cvpr} % arXiv 预印本
+
+%%%%%%%%% 官方模板附加设置（页眉/页脚所需会议名与年份）%%%%%%%%%
+\def\confName{CVPR}
+\def\confYear{2027}
+
+% 官方模板的版式微调（caption 间距、lineno 行号位置修复等），需在 hyperref 之前载入
+\input{preamble}
+
+%%%%%%%%% 中文支持（XeLaTeX / LuaLaTeX 兼容，不破坏 cvpr.sty 排版）%%%%%%%%%
+\usepackage[UTF8, scheme=plain]{ctex}
+
+%%%%%%%%% 数学、表格与矢量绘图宏包 %%%%%%%%%
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,calc,fit,backgrounds}
+
+%%%%%%%%% CVPR 2027 官方超链接与学术配色 %%%%%%%%%
+\definecolor{cvprblue}{rgb}{0.21,0.49,0.74}
+\definecolor{navy}{RGB}{30,58,95}
+\definecolor{tealaccent}{RGB}{22,121,118}
+\definecolor{coralred}{RGB}{198,66,56}
+\definecolor{amberwarm}{RGB}{204,132,24}
+\definecolor{softbg}{RGB}{244,247,251}
+\definecolor{softred}{RGB}{253,242,242}
+\definecolor{softgreen}{RGB}{240,250,247}
+
+\usepackage[pagebackref,breaklinks,colorlinks,allcolors=cvprblue]{hyperref}
+
+%%%%%%%%% 定理与证明环境 %%%%%%%%%
+\newtheoremstyle{cvprprop}%
+  {4pt}{4pt}{\normalfont}{}{\bfseries}{：}{0.3em}{}
+\theoremstyle{cvprprop}
+\newtheorem{proposition}{命题}
+\renewcommand{\qedsymbol}{$\square$}
+
+%%%%%%%%% 常用数学记号 %%%%%%%%%
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Ind}{\mathbb{I}}
+\newcommand{\cW}{\mathcal{W}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cD}{\mathcal{D}}
+\newcommand{\cV}{\mathcal{V}}
+\newcommand{\cB}{\mathcal{B}}
+\newcommand{\cL}{\mathcal{L}}
+\newcommand{\cO}{\mathcal{O}}
+\newcommand{\cN}{\mathcal{N}}
+\newcommand{\sg}{\operatorname{sg}}
+\newcommand{\softplus}{\operatorname{softplus}}
+\newcommand{\Clear}{\operatorname{Clear}}
+\newcommand{\Conn}{\operatorname{Conn}}
+\newcommand{\enc}{\operatorname{enc}}
+\newcommand{\SO}{\mathrm{SO}(3)}
+\newcommand{\SE}{\mathrm{SE}(3)}
+\newcommand{\cmark}{\textcolor{tealaccent}{\textbf{$\checkmark$}}}
+\newcommand{\xmark}{\textcolor{coralred!80}{$\times$}}
+\newcommand{\pmark}{\textcolor{amberwarm}{\textbf{$\triangle$}}}
+
+\renewcommand{\figurename}{图}
+\renewcommand{\tablename}{表}
+
+%%%%%%%%% 标题与作者（CVPR 2027 匿名投稿规范）%%%%%%%%%
+\title{TopoBelief：面向未知三维环境战略主动空中跟踪的预测式拓扑世界模型\\[2pt]
+{\normalsize\itshape TopoBelief: Predictive Topological World Models for Strategic Active Aerial Tracking in Unknown 3D Environments}}
+
+\author{Anonymous CVPR 2027 Submission}
+
+\begin{document}
+\maketitle
+
+% ============================================================================
+% 摘要
+% ============================================================================
+\begin{abstract}
+在未知三维障碍环境中执行持续主动空对空跟踪，核心矛盾并非“当前帧能否看清目标”，而是\textbf{在目标未来轨迹与遮挡物背后空间几何均未知的条件下，如何于目标仍可见时前瞻性地占据有利观测位置}。现有优化与信念规划方法大多沿开环轨迹累计短视可见性代价，或依赖在线局部距离场更新；而近期具身学习与世界模型跟踪器虽提升了外观辨识与失跟后恢复能力，却普遍解耦建模场景几何与目标运动，且缺乏对未来观测分化（检测 vs.\ 未检测）的序贯决策推理。为此，本文提出 \textbf{TopoBelief}，一种面向战略主动空中跟踪的预测式拓扑世界模型。其核心架构由四项协同设计构成：（1）\textbf{双时间尺度潜在世界表征}：以带抗坍缩正则的视角条件化 RGB-D 稠密 JEPA 编码已观测静态场景上下文，避免逐像素重构与全局占据建图；（2）\textbf{场景--轨迹耦合流匹配（STC-Flow）}：通过跨注意力条件速度场与小批量最优传输流匹配，从同一联合后验同步采样物理相容的隐藏场景潜变量与多模态三维目标轨迹；（3）\textbf{查询条件化连续相对拓扑探针}：揭示视线畅通性与粗略飞行通道可通行性在同一连续有符号最小间隙泛函下的数学同构性，利用完全学习式三维锚点与 $1$-Lipschitz 正则化探针统一推断遮挡临界事件与恢复通道裕度；（4）\textbf{非预知观测分支战略价值评估}：在共享情景样本上执行严格满足非预知约束的后验权重更新，量化当前机动为未来多分支观测与未检测恢复保留的延续价值，并将局部动力学与避障安全严格解耦交由确定性执行器把关。理论上，本文建立了相对零维 Betti 数可见性判据、间隙扰动稳定性、有限锚点覆盖误差界以及非预知与先知价值的上界分离定理，为未知三维环境下的长期战略主动跟踪提供了可计算、可校准的完整理论与算法框架。
+\end{abstract}
+
+% ============================================================================
+% 1. 引言
+% ============================================================================
+\section{引言}
+\label{sec:intro}
+
+具身空中视觉跟踪不仅是在连续图像中定位目标，更是在三维空间中通过自主机动主动塑造未来感知条件的闭环决策问题。与在给定航拍视频流中提升遮挡鲁棒性的被动跟踪（如 ORTrack~\cite{ref31}、OCTrack~\cite{ref32}）不同，主动空中跟踪必须实时回答一个根本性的空间博弈问题：\textbf{当目标即将绕行未知建筑、其未来运动分支与建筑背面空间结构均不可见时，追踪无人机此刻应当占据何处，才能在未来持续保住观测主动权？}
+
+在障碍密集的未知三维环境中，“追求当前最优成像质量”与“保留未来战略观测机会”之间存在尖锐张力。如图~\ref{fig:dilemma} 所示，当目标无人机逼近一栋未知建筑时，短视跟随策略倾向于紧贴目标飞行以获取更大的像素尺度与居中的视场对齐；然而这种位置极易落入单侧遮挡陷阱——一旦目标向建筑另一侧机动（分支 B），追踪者不仅会瞬间丧失视线，还会因紧贴障碍壁面而丧失快速绕障的飞行通道。相反，若追踪者在目标仍清晰可见时主动执行适度后撤或侧向爬升（图~\ref{fig:dilemma}(b)），虽轻微牺牲即时成像尺度，却能同步覆盖建筑两侧的潜在运动分支；即便下一阶段发生目标急转或检测器漏检（未检测事件），该位置仍为后续条件恢复保留了高可信度的绕障通道。
+
+% --- 图 1：战略占位困境对比（双栏通栏 TikZ 矢量图）---
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  >=Stealth,
+  obs/.style={fill=navy!18, draw=navy!80, thick, rounded corners=2pt},
+  droneO/.style={circle, fill=cvprblue, draw=white, thick, minimum size=8pt, inner sep=0pt},
+  droneT/.style={diamond, fill=coralred, draw=white, thick, minimum size=9pt, inner sep=0pt},
+  branch/.style={->, thick, dashed, coralred!85},
+  sightOK/.style={->, thick, tealaccent},
+  sightBad/.style={->, thick, dotted, coralred},
+  corridor/.style={->, very thick, tealaccent!85, rounded corners=6pt}
+]
+  % === 左面板 (a): 短视紧贴跟随 ===
+  \begin{scope}[shift={(0,0)}]
+    \fill[softred!70, rounded corners=4pt] (-0.3,-0.3) rectangle (7.4,4.15);
+    \draw[coralred!40, thick, rounded corners=4pt] (-0.3,-0.3) rectangle (7.4,4.15);
+    \node[anchor=north west, font=\sffamily\bfseries\footnotesize, text=coralred!90!black]
+      at (-0.1,4.0) {(a) 短视紧贴跟随：陷入单侧遮挡陷阱};
+
+    \draw[obs] (3.1,1.25) rectangle (5.1,2.9);
+    \node[align=center, text=navy, font=\sffamily\scriptsize\bfseries] at (4.1,2.1) {未知建筑\\障碍 $G$};
+
+    \node[droneT] (T1) at (2.4,2.1) {};
+    \node[below left=1pt and -2pt of T1, text=coralred, font=\sffamily\scriptsize\bfseries] {目标 $p_t^T$};
+    \draw[branch] (T1) .. controls (2.8,3.3) and (4.2,3.4) .. (5.8,3.3)
+      node[right, text=coralred!85, font=\sffamily\scriptsize] {分支 A};
+    \draw[branch] (T1) .. controls (2.8,0.8) and (4.3,0.65) .. (5.8,0.8)
+      node[right, text=coralred!85, font=\sffamily\scriptsize] {分支 B};
+
+    \node[droneO] (O1) at (1.35,2.7) {};
+    \node[below left=1pt and -8pt of O1, text=navy, font=\sffamily\scriptsize\bfseries] {短视追踪者};
+
+    \draw[sightOK] (O1) -- (5.6,3.27);
+    \draw[sightBad] (O1) -- (5.6,0.85);
+    \node[fill=white, fill opacity=0.88, text opacity=1, inner sep=1.5pt,
+      text=coralred, font=\sffamily\scriptsize\bfseries] at (3.65,1.5) {视线截断 $m_G \le 0$};
+
+    \node[anchor=south west, text=navy!90, font=\sffamily\scriptsize] at (-0.05,-0.18)
+      {即时成像尺度大，但分支 B 瞬间失跟且绕障恢复受限};
+  \end{scope}
+
+  % === 右面板 (b): TopoBelief 战略前瞻占位 ===
+  \begin{scope}[shift={(8.1,0)}]
+    \fill[softgreen!80, rounded corners=4pt] (-0.3,-0.3) rectangle (7.4,4.15);
+    \draw[tealaccent!45, thick, rounded corners=4pt] (-0.3,-0.3) rectangle (7.4,4.15);
+    \node[anchor=north west, font=\sffamily\bfseries\footnotesize, text=tealaccent!90!black]
+      at (-0.1,4.0) {(b) TopoBelief 战略前瞻占位：双分支覆盖与可恢复性};
+
+    \draw[obs] (3.1,1.25) rectangle (5.1,2.9);
+    \node[align=center, text=navy, font=\sffamily\scriptsize\bfseries] at (4.1,2.1) {未知建筑\\障碍 $G$};
+
+    \node[droneT] (T2) at (2.4,2.1) {};
+    \node[below=4pt of T2, text=coralred, font=\sffamily\scriptsize\bfseries] {目标 $p_t^T$};
+    \draw[branch] (T2) .. controls (2.8,3.3) and (4.2,3.4) .. (5.8,3.3)
+      node[right, text=coralred!85, font=\sffamily\scriptsize] {分支 A};
+    \draw[branch] (T2) .. controls (2.8,0.8) and (4.3,0.65) .. (5.8,0.8)
+      node[right, text=coralred!85, font=\sffamily\scriptsize] {分支 B};
+
+    \node[droneO, fill=tealaccent] (O2) at (0.85,2.1) {};
+    \node[above=3pt of O2, text=tealaccent!90!black, font=\sffamily\scriptsize\bfseries, align=center] {战略占位\\$p_t^{O*}$};
+
+    \draw[sightOK] (O2) -- (5.65,3.28);
+    \draw[sightOK] (O2) -- (5.65,0.82);
+    \node[fill=white, fill opacity=0.88, text opacity=1, inner sep=1.2pt,
+      text=tealaccent!90!black, font=\sffamily\scriptsize\bfseries] at (2.15,3.2) {$m_G(L_A) > 0$};
+
+    \draw[corridor, dashed] (O2) .. controls (1.2,0.5) and (3.2,0.32) .. (4.9,0.5);
+    \node[fill=white, fill opacity=0.88, text opacity=1, inner sep=1.2pt,
+      text=amberwarm!95!black, font=\sffamily\scriptsize\bfseries] at (3.05,0.38) {可达恢复通道 $m_G(\gamma)>r$};
+
+    \node[anchor=south west, text=navy!90, font=\sffamily\scriptsize] at (-0.05,-0.18)
+      {主动前瞻占位，同时保留双分支覆盖与未检测条件恢复价值};
+  \end{scope}
+\end{tikzpicture}
+\vspace{-4pt}
+\caption{未知建筑遮挡场景下的短视跟随与 TopoBelief 战略前瞻占位对比。(a) 短视策略优化即时成像尺度，但在目标转向分支 B 时陷入视线截断与恢复受限；(b) TopoBelief 耦合推演隐藏障碍与多模态目标未来，在目标仍可见阶段即前瞻占据兼顾双分支覆盖与条件恢复通道的战略位置。}
+\label{fig:dilemma}
+\vspace{-4pt}
+\end{figure*}
+
+近两年来，空中主动跟踪沿\textbf{可见性优化规划}与\textbf{具身世界模型／策略学习}两条脉络迅速演进。在规划路线中，Elastic-Tracker~\cite{ref40}、SVPTO~\cite{ref21}、REACTER~\cite{ref41} 与无需在线 ESDF 更新的 Eva-Tracker~\cite{ref70} 大幅降低了遮挡感知轨迹优化的计算延迟，而 BELTA~\cite{ref25} 与控制屏障函数方法~\cite{ref24} 进一步将概率信念引入未知环境跟踪；在学习路线中，GC-VAT~\cite{ref5}、UAST~\cite{ref6}、OA-VAT~\cite{ref7}、TrackVLA++~\cite{ref69} 以及面向具身跟踪的世界模型框架（DeTrack/AaDWorlds~\cite{ref43}、Motion-Conditioned WM~\cite{ref72}、Peekaboo~\cite{ref73}）显著提升了开放世界泛化与遮挡后重捕获能力。然而，如表~\ref{tab:paradigm} 所示，面对未知三维环境中的\textbf{前瞻性战略占位}，现有范式仍受制于三个相互交织的深层瓶颈：
+
+% --- 表 1：与 2025-2026 前沿范式的系统性对比 ---
+\begin{table*}[t]
+\centering
+\caption{TopoBelief 与代表性前沿主动跟踪范式的核心能力对比（\cmark：显式支持；\pmark：部分／间接支持；\xmark：未支持）。}
+\label{tab:paradigm}
+\vspace{-4pt}
+\small
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lccccc@{}}
+\toprule
+\textbf{方法范式} & \textbf{无全局建图} & \textbf{场景--轨迹耦合} & \textbf{视线--通道同构} & \textbf{非预知分支} & \textbf{安全解耦} \\
+\midrule
+Elastic / Eva-Tracker~\cite{ref40,ref70} & \pmark & \xmark & \xmark & \xmark & \cmark \\
+BELTA~\cite{ref25} & \pmark & \xmark & \xmark & \pmark & \cmark \\
+UAST / OA-VAT~\cite{ref6,ref7} & \cmark & \xmark & \xmark & \xmark & \pmark \\
+TrackVLA++~\cite{ref69} & \cmark & \xmark & \xmark & \xmark & \xmark \\
+Peekaboo / MC-WM~\cite{ref72,ref73} & \cmark & \pmark & \xmark & \xmark & \xmark \\
+\midrule
+\textbf{TopoBelief（本文）} & \cmark & \cmark & \cmark & \cmark & \cmark \\
+\bottomrule
+\end{tabular*}
+\vspace{-6pt}
+\end{table*}
+
+\begin{enumerate}
+  \item \textbf{空间表征与任务查询错位。}基于全局 ESDF、神经隐式场~\cite{ref48,ref30} 或视场局部距离场（FoV-ESDF~\cite{ref70}）的建图范式，要么在无关背景区域耗费算力，要么仅能表达当前已观测表面而无法推演遮挡物背后的未知几何；反之，纯潜在世界模型（如 V-JEPA~2~\cite{ref10}、DINO-WM~\cite{ref11}、LeWorldModel~\cite{ref71}）虽规避了像素重建开销，其抽象特征却缺乏可检验的三维射线间隙度量、遮挡临界边界与通道可通行性语义。
+  \item \textbf{未知几何与多模态目标未来的因子化谬误。}目标在复杂建筑群中的多模态绕障路径与遮挡物背后的空间通道高度耦合。若沿用独立轨迹预测器与遮挡评估器的因子化分解，采样得到的目标分支极易与隐含障碍假设发生物理矛盾（例如高概率轨迹穿越另一模块判定为占据的空间），导致遮挡时序与恢复路径评估失真。
+  \item \textbf{开环／先知评估与非预知序贯决策的鸿沟。}现有信念规划器~\cite{ref22,ref25} 大多沿开环轨迹累计期望可见性，而学习式主动跟踪器~\cite{ref6,ref7,ref73} 侧重于失跟后的条件恢复。然而，战略占位本质上是部分可观测马尔可夫决策过程（POMDP）~\cite{ref13}：不同隐藏情景可能产生相同的未来未检测事件（$o=\emptyset$），后续动作必须严格受限于届时可获得的观测摘要（即\textbf{非预知性}）。我们将在第~\ref{sec:method_probe} 节证明，忽略非预知约束的“先知式”情景平均会系统性高估易陷入遮挡陷阱的短视位置。
+\end{enumerate}
+
+针对上述瓶颈，本文提出 \textbf{TopoBelief}。核心思想在于\textbf{以双时间尺度潜在世界模型耦合未知几何与多模态运动，以单一连续相对拓扑泛函统一视线遮挡与恢复通道查询，并以非预知观测分支价值指导前瞻占位}。本文的主要贡献可归纳为四点：
+\begin{itemize}
+  \item \textbf{双时间尺度预测式世界模型与场景--轨迹耦合流匹配（STC-Flow）：}以带抗坍缩正则的视角条件化 RGB-D 稠密 JEPA 编码已观测静态场景，再通过跨注意力耦合速度场与小批量最优传输流匹配同步采样物理相容的隐藏场景潜变量与多模态三维目标轨迹，兼顾无重建高效性与跨查询几何一致性。
+  \item \textbf{查询条件化连续相对拓扑探针与学习式三维锚点：}揭示直线视线可见性与绕障通道可通行性在同一连续有符号最小间隙泛函下的数学同构性，构造融合多帧 RGB-D 三态可观测性证据与 $1$-Lipschitz 正则化的共享拓扑探针，并严格建立相对零维 Betti 数判据、扰动稳定性与有限锚点覆盖界。
+  \item \textbf{非预知观测分支价值备份与安全解耦架构：}证明先知式评估与非预知最优延续价值之间的严格上界分离，设计基于可观测分支条件权重更新的有界深度价值评估器，使追踪者在目标仍可见时即前瞻平衡即时收益与多分支／恢复价值；同时将战略筛选与基于真实深度的确定性安全执行器解耦，确保实时飞行安全。
+  \item \textbf{完整可校准的端到端训练协议与评测方案：}提出离线特权教师蒸馏、内蕴几何一致性正则与平滑离散危险率右删失似然监督的三阶段训练框架，并构建覆盖闭环跟踪、消融验证、概率校准与机载延迟的系统评测基准方案。
+\end{itemize}
+
+% ============================================================================
+% 2. 相关工作
+% ============================================================================
+\section{相关工作}
+\label{sec:related}
+
+\subsection{空中主动视觉跟踪与可见性感知规划}
+\label{sec:related_active}
+
+与在既定航拍视频中提升外观遮挡鲁棒性的被动无人机跟踪~\cite{ref31,ref32}不同，主动空中跟踪将视觉感知与三维运动控制紧耦合为闭环决策问题，形成了规划驱动与学习驱动两大路线。
+
+\textbf{模型驱动的可见性规划}从早期视场几何伺服~\cite{ref17,ref18} 与切平面分离 MPC~\cite{ref35,ref36,ref44} 出发，逐步转向高效无碰撞可见性轨迹优化。Jeon 等人~\cite{ref37}、Fast-Tracker~\cite{ref38} 与 Wang 等人~\cite{ref39} 依托 ESDF 梯度优化视角与避障；为消除 ESDF 更新瓶颈，Elastic-Tracker~\cite{ref40}、SVPTO~\cite{ref21}、REACTER~\cite{ref41} 与最新的 Eva-Tracker~\cite{ref70} 分别引入弹性走廊、临界相对角与预计算视场距离场（FoV-ESDF）。进一步地，Gao 等人~\cite{ref22}、Masnavi 等人~\cite{ref23}、可见性控制屏障函数~\cite{ref24} 及 BELTA~\cite{ref25} 将随机不确定性与信念空间可见性引入规划。然而，这类方法仍以当前已观测障碍几何为基础沿开环轨迹优化期望可见性，既无法从原始 RGB-D 历史联合生成遮挡物背后的隐藏几何与多模态目标分支，也未显式刻画未来检测／未检测分化后的非预知条件恢复价值。
+
+\textbf{学习驱动的具身主动跟踪}则着力摆脱显式建图与手工动力学假设。早期工作通过深度强化学习与非对称博弈训练端到端策略~\cite{ref42,ref19,ref45,ref20}；近期研究在开放世界基准（DAT~\cite{ref5}、EVT-Bench~\cite{ref26}、DeTrack~\cite{ref43}）推动下迅速分化出三条前沿路径：一是融合视觉--语言推理与长时记忆的 VLA 跟踪器（TrackVLA~\cite{ref26}、TrackVLA++~\cite{ref69} 通过 Polar-CoT 与门控记忆缓解遮挡失跟）；二是面向遮挡后重捕获的无地图主动搜索／扩散规划（UAST~\cite{ref6} 结合双分支感知与规则引导搜索，OA-VAT~\cite{ref7} 利用 DINOv3 原型与条件扩散恢复路径）；三是引入世界模型的具身跟踪（AaDWorlds~\cite{ref43} 平衡高空可见与低空安全，Motion-Conditioned WM~\cite{ref72} 将目标路径模式变换至下一机体系，Peekaboo~\cite{ref73} 通过可见性调制协同世界特征与动作）。\textbf{与上述工作的本质区别在于：}上述方法或是面向失跟后的被动恢复，或是在潜在空间隐式预测单步视觉特征，缺乏对未观测三维障碍与目标多模态未来的\textbf{显式物理耦合采样}，也未能在目标仍可见阶段通过可检验的连续间隙拓扑量化前瞻战略占位价值。
+
+\subsection{三维空间表征、相对拓扑与预测式世界模型}
+\label{sec:related_world}
+
+\textbf{面向主动感知的三维表征与视觉拓扑。}面向探索与高保真重建的三维表征——如增量前沿体素 FUEL~\cite{ref46}、神经有符号距离场 DeepSDF/iSDF~\cite{ref47,ref48}、多分辨率哈希不确定性建图 NARUTO~\cite{ref30}、Neural Visibility Field~\cite{ref4} 及辐射场可见性先验~\cite{ref27,ref15}——旨在恢复全局稠密表面几何；安全导航方法~\cite{ref33} 与 $1$-Lipschitz 神经距离场~\cite{ref16} 则关注单机避障与距离场度量正则。但持续主动跟踪无需重建无关背景表面，而需高频、一致地回答“视线是否被截断”与“恢复通道是否可通行”两类查询。经典可见性追逃与单元分解理论~\cite{ref1,ref2,ref34} 指出，视角空间被光线切触障碍的临界事件曲面划分为拓扑等价区；视觉拓扑研究~\cite{ref3,ref28} 亦证实任务导向拓扑可摆脱全局度量地图。受此启发，本文进一步将静态区域拓扑推进至双机动态视线与飞行通道的\textbf{统一连续有符号最小间隙泛函}。
+
+\textbf{无解码器预测式世界模型。}像素／视频生成式世界模型（如 World Models~\cite{ref49}、DreamerV3~\cite{ref50}、UniSim~\cite{ref51}、Cosmos~\cite{ref52}）在视觉合成上表现优异，但逐像素预测会将容量耗费于光照纹理等无关高频细节且难以满足机载毫秒级推演需求。以 TD-MPC2~\cite{ref53} 与 JEPA 范式~\cite{ref54,ref8,ref9,ref10,ref11} 为代表的无解码器潜在世界模型规避了像素重构；最新的 LeWorldModel~\cite{ref71} 进一步揭示，通过显式高斯潜在分布正则化可根治端到端 JEPA 的表征坍缩并实现数量级规划加速。\textbf{本文的桥接创新在于：}借鉴抗坍缩 JEPA 编码已观测静态场景，但不再寄希望于抽象潜在向量隐式涌现三维射线几何，而是叠加查询条件化的 $1$-Lipschitz 连续拓扑探针，将预测特征定向映射为具备严格物理度量的视线与通道间隙。
+
+\subsection{多模态流匹配与部分可观测信念决策}
+\label{sec:related_flow}
+
+在多模态运动预测与机器人控制中，条件生成模型已从高斯混合与 Transformer 查询（Trajectron++~\cite{ref55}、MTR~\cite{ref56}、QCNet~\cite{ref57}）和扩散策略（Diffuser~\cite{ref58}、MotionDiffuser~\cite{ref29}、Diffusion Policy~\cite{ref59}）演进至更高效的\textbf{流匹配（Flow Matching）}范式：Lipman 等人~\cite{ref12} 建立条件流匹配框架，Rectified Flow~\cite{ref60} 与小批量最优传输流匹配（OT-CFM~\cite{ref61}）通过拉直传输路径实现极少 ODE 步数的高质量采样，并在 $\pi_0$~\cite{ref62} 等具身控制模型中展现出卓越实时性。另一方面，经典 POMDP 求解器（SARSOP~\cite{ref63}、POMCP~\cite{ref64}、DESPOT~\cite{ref65}、POMCPOW~\cite{ref66}）与连续信念空间规划~\cite{ref14,ref67,ref68} 奠定了序贯信息收集的理论框架，却难以直接处理高维 RGB-D 输入与未知三维几何后验。\textbf{本文的核心突破在于：}并非将流匹配用作端到端黑盒动作头，而是构造\textbf{场景--轨迹耦合流匹配}近似高维 POMDP 的联合后验信念，再结合可观测分支条件化的贝叶斯重要性权重更新，将高速 ODE 采样无缝转化为严格满足非预知约束与安全解耦的信念空间战略决策。
+
+% ============================================================================
+% 3. 问题定义
+% ============================================================================
+\section{问题定义}
+\label{sec:problem}
+
+本节在部分可观测马尔可夫决策过程（POMDP）框架下形式化建模未知三维环境中的持续主动空对空跟踪，依次确立系统信念状态、统一相对拓扑泛函与非预知战略优化目标。
+
+\subsection{部分可观测主动空对空跟踪系统}
+\label{sec:problem_system}
+
+\textbf{环境与双机运动学。}考虑三维欧氏工作空间 $\cW \subset \R^3$ 及包含有限个道路连通分支的闭不透明障碍集合 $G \subset \cW$，$G$ 的完整几何事先未知。在离散控制时刻 $t \in \N$，追踪无人机（Observer）与目标无人机（Target）在世界坐标系 $\{W\}$ 中的状态定义为：
+\begin{equation}
+\begin{aligned}
+  x_t^O &= (p_t^O, v_t^O, R_t^O) \in \R^3 \times \R^3 \times \SO, \\
+  x_t^T &= (p_t^T, v_t^T, \psi_t^T) \in \R^3 \times \R^3 \times [-\pi, \pi),
+\end{aligned}
+  \label{eq:state}
+\end{equation}
+记未来 $H$ 步的目标状态序列与三维位置轨迹分别为 $X_{t+1:t+H}^T$ 与 $P_{t+1:t+H}^T$。追踪者执行控制 $a_t^O \in \cA$ 遵循已知动力学 $x_{t+1}^O = f_O(x_t^O, a_t^O)$；机载 RGB-D 相机位姿 $c_t = (p_t^C, R_t^C) \in \SE$ 由刚体变换链 $T_{WC}(x_t^O, \theta_t^g) = T_{WB}(x_t^O) T_{BG}(\theta_t^g) T_{GC}$ 唯一确定，其中 $\theta_t^g$ 为云台关节角，$T_{GC}$ 为标定外参。
+
+\textbf{研究边界假设。}（1）\textbf{短时准静态环境}：单次规划窗口 $[t, t+H]$ 内障碍集合 $G$ 静态不变；（2）\textbf{非对抗性自由目标}：目标在 $\cW \setminus G$ 内自由机动，给定历史与场景 $G$ 时，目标未来分布 $p(X_{t+1:t+H}^T \mid G, h_t)$ 条件独立于追踪者未来动作 $A_t^O$，但与隐藏障碍 $G$ 强统计耦合；（3）\textbf{机载局部感知}：追踪者获取对齐 RGB-D 观测与自身状态估计 $o_t^O = (I_t, D_t, \hat{x}_t^O)$。上游检测跟踪器 $\cD$ 输出目标视觉测量 $y_t = \cD(I_t, D_t)$；若目标被遮挡、离场或置信度低于阈值 $\tau_{\mathrm{det}}$，则记为未检测 $y_t = \emptyset$。在线可用历史严格限定为 $h_t = (o_{0:t}^O, y_{0:t}, a_{0:t-1}^O)$，其诱导的\textbf{场景--轨迹联合后验信念}为：
+\begin{equation}
+  b_t(G, X_{t+1:t+H}^T) = p(G, X_{t+1:t+H}^T \mid h_t).
+  \label{eq:belief}
+\end{equation}
+
+\subsection{视线可见性与通道可通行性的相对拓扑同构}
+\label{sec:problem_topo}
+
+定义三维点 $q \in \R^3$ 到障碍边界的有符号距离函数 $d_G(q)$（自由空间为正，障碍表面为零，障碍内部为负）。对任意连续参数化三维曲线 $\gamma: [0, 1] \to \R^3$，定义其\textbf{连续最小有符号间隙泛函}为：
+\begin{equation}
+  m_G(\gamma) = \min_{s \in [0, 1]} d_G(\gamma(s)).
+  \label{eq:clearance}
+\end{equation}
+如图~\ref{fig:topology} 所示，主动跟踪中的两类核心空间判断在式~\eqref{eq:clearance} 下具有严格的数学同构性：
+
+% --- 图 2：相对拓扑可见性与统一曲线间隙几何示意（修复缩放重复问题）---
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  >=Stealth,
+  scale=0.88,
+  every node/.style={transform shape}
+]
+  \fill[softbg, rounded corners=4pt] (-0.2,-0.25) rectangle (8.3,4.6);
+  \draw[navy!25, rounded corners=4pt] (-0.2,-0.25) rectangle (8.3,4.6);
+
+  % 障碍物 G 与安全膨胀包络 r
+  \fill[amberwarm!12, rounded corners=12pt] (2.45,1.25) rectangle (5.45,3.25);
+  \draw[amberwarm!70, dashed, thick, rounded corners=12pt] (2.45,1.25) rectangle (5.45,3.25);
+  \fill[navy!22, draw=navy!85, thick, rounded corners=6pt] (2.95,1.65) rectangle (4.95,2.85);
+  \node[text=navy, font=\sffamily\footnotesize\bfseries] at (3.95,2.25) {障碍集合 $G$};
+  \node[text=amberwarm!90!black, font=\sffamily\scriptsize] at (3.95,1.43) {安全裕度包络 $d_G = r$};
+
+  % 相机中心与目标位置
+  \node[circle, fill=cvprblue, draw=white, thick, minimum size=8pt, inner sep=0pt] (C) at (0.7,2.45) {};
+  \node[below=2pt of C, text=navy, font=\sffamily\scriptsize\bfseries] {相机 $p^C$};
+
+  \node[diamond, fill=coralred, draw=white, thick, minimum size=9pt, inner sep=0pt] (T) at (7.15,3.75) {};
+  \node[above=2pt of T, text=coralred, font=\sffamily\scriptsize\bfseries] {目标 $p^T$};
+
+  % 畅通视线 L
+  \draw[->, very thick, tealaccent] (C) -- (T);
+  \node[above, sloped, text=tealaccent!90!black, font=\sffamily\scriptsize\bfseries] at (3.25,3.25)
+    {畅通视线 $L$: $m_G(L)>0,\ \Delta\beta_0=1$};
+  \draw[<->, thick, tealaccent!90!black] (4.05,2.85) -- (3.92,3.10);
+  \node[right, text=tealaccent!90!black, font=\sffamily\tiny\bfseries] at (4.05,2.98) {$m_G(L)$};
+
+  % 临界切触边界 Sigma_G
+  \draw[thick, dotted, coralred] (C) -- (7.2,2.95);
+  \node[below, text=coralred, font=\sffamily\scriptsize] at (6.55,2.82) {临界切触 $\Sigma_G\,(m_G=0)$};
+
+  % 候选绕障通道 gamma(s)
+  \node[circle, fill=tealaccent, draw=white, thick, minimum size=7pt, inner sep=0pt] (B) at (7.05,1.15) {};
+  \node[above=2pt of B, text=tealaccent!90!black, font=\sffamily\scriptsize\bfseries] {候选位 $b$};
+  \draw[->, very thick, cvprblue] (C) .. controls (1.3,0.45) and (5.3,0.35) .. (B);
+  \foreach \x/\y in {1.65/1.15, 2.75/0.68, 4.15/0.58, 5.65/0.72} {
+    \fill[amberwarm] (\x,\y) circle (2.2pt);
+  }
+  \node[text=cvprblue!95!black, font=\sffamily\scriptsize\bfseries] at (4.15,0.18)
+    {候选通道 $\gamma(s)$（学习式锚点 $q_i$）: $m_G(\gamma)>r$};
+\end{tikzpicture}
+\vspace{-4pt}
+\caption{相对拓扑可见性与统一曲线间隙几何示意。直线视线 $L$ 与绕障通道 $\gamma(s)$ 统一归结为同一最小有符号间隙泛函 $m_G(\cdot)$ 的阈值判别（视线取 $0$，通道取机体安全裕度 $r$）。}
+\label{fig:topology}
+\vspace{-6pt}
+\end{figure}
+
+\textbf{1）视线相对拓扑与临界跳变事件。}令 $\gamma$ 取为相机到目标的闭合线段 $L(p^C, p^T) = \{(1-s)p^C + s p^T : s \in [0,1]\}$，几何可见性定义为 $\chi_G(p^C, p^T) = \Ind[m_G(L(p^C, p^T)) > 0]$。记 $\beta_0(\cdot)$ 为零维 Betti 数（道路连通分支数），则相对零维 Betti 数 $\Delta\beta_0(G, L) = \beta_0(G \cup L) - \beta_0(G)$ 完整刻画视线与障碍的相对连通性（详见命题~\ref{prop:betti}）。在联合位姿空间 $\cW \times \cW$ 中，联合可见区域为 $\cV_G = \{(p^C, p^T) : m_G(L(p^C, p^T)) > 0\}$，其边界 $\Sigma_G = \partial \cV_G$ 即零间隙临界切触面。沿追踪者候选机动 $A^O$ 与目标轨迹 $X^T$ 构成的连续联合运动，记 $\chi(\tau) = \chi_G(p_A^C(\tau), p_X^T(\tau))$，规划窗口 $[0, L]$ 内的\textbf{首次可见性跳变时刻}按右删失惯例定义为：
+\begin{equation}
+  \tau_{\mathrm{evt}}(G, X^T, A^O) = \inf\{\tau \in (0, L] : \chi(\tau) \neq \chi(0)\},
+  \label{eq:first_event}
+\end{equation}
+若窗口内无跳变则记 $\tau_{\mathrm{evt}} = +\infty$。初始可见（$\chi(0)=1$）对应\textbf{首次遮挡事件} $T_{\mathrm{loss}}$，初始遮挡（$\chi(0)=0$）对应\textbf{首次重现事件} $T_{\mathrm{re}}$。在联合信念 $b_t$ 上求期望，即自然诱导出首次事件的条件累积分布 $\Prob(\tau_{\mathrm{evt}} \le u \mid h_t, A^O)$。
+
+\textbf{2）粗略飞行通道可通行性。}令 $\Gamma(a, b)$ 为连接三维位置 $a$ 与 $b$ 的连续曲线集合，$r > 0$ 为含机体包络的安全裕度，则通道安全裕度与几何可通行性统一表述为：
+\begin{equation}
+\begin{aligned}
+  \Clear_G(\gamma; r) &= \Ind[m_G(\gamma) > r], \\
+  \Conn_G(a, b; r) &= \Ind[\exists \gamma \in \Gamma(a, b) : \Clear_G(\gamma; r) = 1].
+\end{aligned}
+  \label{eq:corridor}
+\end{equation}
+对比可见性判别（$\gamma=L$，阈值 $0$）与通道判别（$\gamma \in \Gamma(a,b)$，阈值 $r$），二者完全共享同一底层间隙泛函 $m_G(\cdot)$。需要明确的是，$\Conn_G$ 仅服务于战略层的粗略几何筛选，动力学可行性与硬性近距避障由确定性安全执行器结合真实深度 $D_t$ 严格认证。
+
+\subsection{非预知信念空间战略决策优化}
+\label{sec:problem_decision}
+
+\textbf{层级耦合观测模型。}追踪者执行机动 $A^O$ 后，未来有效检测事件 $D_{t+k}^{\mathrm{valid}} = \Ind[y_{t+k} \neq \emptyset]$ 的条件概率分解为几何视线畅通、视场与成像尺度约束 $F_{t+k} \in \{0, 1\}$ 及视觉检测可靠性 $\rho_{\mathrm{det}} \in [0, 1]$ 三者之积：
+\begin{equation}
+\begin{aligned}
+  \Prob(D_{t+k}^{\mathrm{valid}} = 1 &\mid G, X^T, A^O, h_t)
+  = \Ind[m_G(L_{t+k}) > 0] \\
+  &\cdot F_{t+k}(c_{t+k}, p_{t+k}^T) \cdot \rho_{\mathrm{det}}(c_{t+k}, p_{t+k}^T, h_t).
+\end{aligned}
+  \label{eq:det_prob}
+\end{equation}
+未检测概率 $1 - \Prob(D_{t+k}^{\mathrm{valid}}=1 \mid \cdot)$ 自然统一了几何遮挡、目标离场与检测漏检三类情形。
+
+\textbf{非预知 POMDP 价值递归与在线约束优化。}接收新观测 $z' = (o'^O, y')$ 后，联合信念按贝叶斯算子 $b' = \cB(b, a, z') \propto p(z' \mid G, X^T, a) b(G, X^T)$ 更新。设有限前瞻深度 $h \in \{0, \dots, H_{\mathrm{dec}}\}$ 且终端条件 $V_0 = 0$，则 POMDP 贝尔曼最优性方程为：
+\begin{equation}
+\begin{aligned}
+  V_h(b, x^O) = \max_{a \in \cA_{\mathrm{feas}}(b, x^O)}
+  &\E_{z' \sim p(\cdot \mid b, a)} \Bigl[ r_{\mathrm{track}}(z') - \lambda c(a) \\
+  &+ \gamma V_{h-1}\bigl(\cB(b, a, z'), f_O(x^O, a)\bigr) \Bigr],
+\end{aligned}
+  \label{eq:bellman}
+\end{equation}
+其中单步观测收益 $r_{\mathrm{track}}(z') = \Ind[y' \neq \emptyset](w_{\mathrm{det}} + w_{\mathrm{scale}} s_{\mathrm{img}}(y') - w_{\mathrm{center}} e_{\mathrm{fov}}(y'))$ 综合有效检测、成像尺度与光轴对齐，$c(a)$ 为机动能耗平滑代价。式~\eqref{eq:bellman} 中\textbf{期望在外、最大化在内}（$\E_{z'}[\max_{a'} \cdots]$）的结构严格强制了\textbf{非预知性（Non-Anticipativity）}：产生相同观测结果的隐藏情景必须共享同一后续恢复动作。由此，每个滚动周期 $t$ 求解的在线战略优化问题表述为：
+\begin{equation}
+\begin{aligned}
+  A_t^{O*} &= \arg\max_{A^O \in \cA_t^{\mathrm{cand}}} J_t(A^O), \\
+  J_t(A^O) &= \E_{(G, X^T) \sim b_t}\bigl[R_1(A^O, G, X^T)\bigr] \\
+  &\quad + \gamma^L \hat{V}_{\mathrm{cont}}(A^O; b_t)
+  - \lambda_c C(A^O) - \lambda_r R_{\mathrm{risk}}(A^O),
+\end{aligned}
+  \label{eq:overall_opt}
+\end{equation}
+服从四类约束：（1）动力学方程与基于真实深度的局部碰撞检验；（2）战略终点恢复通道满足置信度筛选 $\Prob_{b_t}(m_G(\gamma) > r) \ge \delta_{\mathrm{safe}}$；（3）延续价值 $\hat{V}_{\mathrm{cont}}$ 严格满足非预知观测分支条件；（4）采样预算 $(S, K, N, B)$ 满足机载实时周期限制。
+
+% ============================================================================
+% 4. TopoBelief 方法框架与理论分析
+% ============================================================================
+\section{TopoBelief 方法框架与理论分析}
+\label{sec:method}
+
+为在机载算力预算内高效求解式~\eqref{eq:overall_opt}，TopoBelief 采用\textbf{双时间尺度潜在世界建模 $\to$ 耦合联合流采样 $\to$ 共享连续拓扑查询 $\to$ 非预知分支评估与安全解耦执行}的四级闭环架构（如图~\ref{fig:arch} 所示）。
+
+% --- 图 3：TopoBelief 统一架构与闭环决策框架（升级版）---
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\sffamily\scriptsize,
+  >=Stealth,
+  box/.style={draw=navy!75, thick, rounded corners=4pt, fill=white, align=center, inner sep=4pt, minimum height=1.0cm},
+  modbox/.style={draw=cvprblue, very thick, rounded corners=5pt, fill=softbg, align=center, inner sep=4.5pt},
+  tealbox/.style={draw=tealaccent, very thick, rounded corners=5pt, fill=softgreen, align=center, inner sep=4.5pt},
+  amberbox/.style={draw=amberwarm, thick, rounded corners=4pt, fill=amberwarm!10, align=center, inner sep=4pt},
+  redbox/.style={draw=coralred!85, thick, rounded corners=4pt, fill=softred, align=center, inner sep=4pt},
+  arr/.style={->, thick, navy!85},
+  darr/.style={->, thick, dashed, amberwarm!90!black}
+]
+  \node[box, minimum width=2.2cm] (hist) at (0, 2.0)
+    {\textbf{在线历史 $h_t$}\\RGB-D 序列\\位姿与目标测量};
+
+  \node[modbox, minimum width=2.7cm, minimum height=1.45cm] (jepa) at (3.0, 2.0)
+    {\textbf{4.1 抗坍缩稠密 JEPA}\\已观测上下文 $Z_t = E_\theta(h_t)$\\视角预测 $P_\theta$ + 高斯正则};
+
+  \node[amberbox, dashed, minimum width=2.9cm] (teacher) at (6.95, 3.85)
+    {\textbf{离线特权场景教师 $T_\eta(G)$}\\真实几何 $\to$ 场景码 $\xi^G$（在线移除）};
+
+  \node[modbox, minimum width=3.4cm, minimum height=1.45cm] (fm) at (6.95, 2.0)
+    {\textbf{4.2 场景--轨迹耦合流 STC-Flow}\\跨注意力速度场 $v_\phi(u_s, s; Z_t)$\\2--4 步 OT-CFM 采样 $S$ 组情景\\$\omega^{(j)} = (\xi^{G,(j)}, X^{T,(j)})$};
+
+  \node[tealbox, minimum width=4.9cm, minimum height=1.4cm] (probe) at (6.95, -0.1)
+    {\textbf{4.3 共享 $1$-Lipschitz 连续相对拓扑探针 $(S_\omega, F_\psi)$}\\
+    学习式三维锚点 $q_i = \gamma(s_i)$ + 多帧 RGB-D 三态几何证据\\
+    统一间隙 $\hat{m}_\psi(\gamma \mid Z_t, \xi^{G,(j)})$：视线 $L$ 与恢复通道 $\gamma$ 同构};
+
+  \node[modbox, minimum width=3.25cm, minimum height=1.55cm] (branch) at (12.45, 1.55)
+    {\textbf{4.4 非预知观测分支评估}\\
+    检测 / 未检测权重更新 $w_j^o$\\
+    通道置信度筛选 $\ge \delta_{\mathrm{safe}}$\\
+    延续价值 $\hat{V}_{\mathrm{cont}}(A^O)$ 与 $J_t$};
+
+  \node[redbox, minimum width=3.25cm, minimum height=1.1cm] (exec) at (12.45, -0.25)
+    {\textbf{确定性安全执行器}\\
+    真实深度 $D_t$ + 动力学校验\\
+    输出安全控制 $a_t^{O*}$};
+
+  \node[box, minimum width=2.3cm, minimum height=0.85cm] (cand) at (2.15, -0.1)
+    {\textbf{候选机动集 $\cA_t^{\mathrm{cand}}$}\\视线 $L$ 与恢复通道 $\gamma$};
+
+  \draw[arr] (hist) -- (jepa);
+  \draw[arr] (jepa) -- node[above, font=\sffamily\tiny] {$Z_t$} (fm);
+  \draw[darr] (teacher) -- node[right, font=\sffamily\tiny, text=amberwarm!90!black] {离线蒸馏} (fm);
+  \draw[arr] (jepa.south) |- (3.95, 0.35) -- (probe.west |- 3.95, 0.35);
+  \draw[arr] (fm) -- node[right, font=\sffamily\tiny] {锁定 $\xi^{G,(j)}$} (probe);
+  \draw[arr] (cand) -- (probe);
+  \draw[arr] (fm.east) -- ++(0.35,0) |- (branch.west |- 0,2.0);
+  \draw[arr] (probe.east) -| (10.05, 1.15) -- (branch.west |- 0,1.15);
+  \draw[arr] (branch) -- node[right, font=\sffamily\tiny] {$A_t^{O*}$} (exec);
+
+  \draw[arr, rounded corners=6pt] (exec.south) -- ++(0,-0.42) -| node[pos=0.25, below, font=\sffamily\tiny, text=navy] {真实物理执行与新帧采集 $\to$ 更新在线历史 $h_{t+1}$} (hist.south);
+\end{tikzpicture}
+\vspace{-4pt}
+\caption{TopoBelief 统一推理与闭环决策框架。双时间尺度世界模型以抗坍缩稠密 JEPA 编码已观测上下文 $Z_t$，再经场景--轨迹耦合流（STC-Flow）同步采样物理相容的隐藏场景码 $\xi^{G,(j)}$ 与多模态目标轨迹 $X^{T,(j)}$；共享 $1$-Lipschitz 拓扑探针在同一场景假设下统一评估视线与通道间隙，最终由非预知观测分支决策与确定性安全执行器完成闭环控制。}
+\label{fig:arch}
+\vspace{-4pt}
+\end{figure*}
+
+\subsection{抗坍缩视角条件化 RGB-D 稠密 JEPA 表征}
+\label{sec:method_jepa}
+
+为了明确划分\textbf{已观测确定性上下文}与\textbf{未观测随机不确定性}，TopoBelief 首先通过视觉--几何编码器 $E_\theta$ 将滑动历史窗口内的 RGB-D 帧序列、相机位姿及目标历史状态编码为时空稠密潜在张量 $Z_t = E_\theta(h_t) \in \R^{N_{\mathrm{tok}} \times d}$。相机内外参与实测深度仅用于构造三维射线位置编码与跨帧几何注意力，彻底规避在线体素建图与全局距离场更新开销。
+
+引入视角条件化预测器 $P_\theta$，以相对位姿变换 $\Delta T^O \in \SE$ 与时间步长 $\Delta$ 为条件，在特征空间预测新视角潜在表征 $\hat{Z}_{t+\Delta}^{\Delta T^O} = P_\theta(Z_t, \Delta T^O, \Delta)$。针对传统 JEPA 仅依赖动量教师容易出现维度坍缩或训练脆弱的问题，受 LeWorldModel~\cite{ref71} 启发，本文在目标掩码 $L_1$ 潜在预测损失基础上叠加轻量级各向同性高斯正则项 $\cL_{\mathrm{reg}}$：
+\begin{equation}
+\begin{aligned}
+  \cL_{\mathrm{JEPA}} &= \E\Bigl[\bigl\| M \odot \bigl( P_\theta(Z_t, \Delta T^O, \Delta)
+  - \sg(E_{\bar{\theta}}(h_{t+\Delta})) \bigr) \bigr\|_1 \Bigr] \\
+  &\quad + \beta_{\mathrm{reg}}\, \cL_{\mathrm{gauss}}(Z_t),
+\end{aligned}
+  \label{eq:jepa_loss}
+\end{equation}
+其中 $\sg(\cdot)$ 为停止梯度，$E_{\bar{\theta}}$ 为指数移动平均教师，$\cL_{\mathrm{gauss}}(Z_t)$ 约束批次潜在分布的均值与协方差逼近标准高斯（惩罚维度方差塌缩与特征冗余相关性）；空间掩码 $M$ 显式剔除动态目标占据区域，防止确定性回归在特征空间中模糊平均多模态目标分支。由此，$Z_t$ 专注刻画已观测静态几何、遮挡线索与新视角背景成像条件，而遮挡物背后的未知几何残差与目标多模态未来交由下节联合流匹配专门建模。
+
+\subsection{场景--轨迹耦合条件流匹配（STC-Flow）}
+\label{sec:method_fm}
+
+在未知建筑环境中，目标可通行的绕障分支受制于遮挡物背后的隐藏空间结构，二者在给定历史 $Z_t$ 后仍存在强统计耦合。为消除因子化分解 $p(\xi^G \mid Z_t)p(X^T \mid Z_t)$ 引发的几何矛盾，本文设计两阶段\textbf{场景--轨迹耦合流匹配（Scene--Trajectory Coupled Flow, STC-Flow）}。
+
+\textbf{任务导向的特权场景教师蒸馏。}引入紧凑潜变量 $\xi^G \in \R^{N_g \times d_g}$ 专门编码与视线及通道查询相关的隐藏障碍结构。离线预训练时，特权教师 $T_\eta$ 以仿真器真实三维几何 $G$ 生成场景码 $\xi^G = T_\eta(G)$，但不重构体素占据网格，而是通过使共享拓扑探针 $\hat{m}_\psi$ 准确预测离线查询集 $Q_G$ 上的真实最小间隙来获得监督：
+\begin{equation}
+  \cL_{\mathrm{teacher}} = \E_{G, h_t, \gamma \sim Q_G}\bigl[
+  \rho\bigl(\hat{m}_\psi(\gamma \mid Z_t, T_\eta(G)) - m_G(\gamma)\bigr) \bigr],
+  \label{eq:teacher_loss}
+\end{equation}
+其中 $\rho(\cdot)$ 为 Huber 损失，$Q_G$ 系统覆盖当前视线、临界切触边界 $\Sigma_G$ 邻域微扰视线、同端点异拓扑绕障通道以及共交点曲线对，迫使 $\xi^G$ 编码全局相容的几何结构。预训练完成后冻结 $\eta$，在线推理阶段完全移除 $T_\eta$。
+
+\textbf{跨注意力耦合速度场与小批量最优传输流匹配。}相比将场景码与轨迹直接拼接送入通用 MLP 的弱耦合方式，STC-Flow 将归一化后的场景潜变量令牌 $\xi^G$ 与未来 $H$ 步目标状态令牌 $X^T \in \R^{H \times d_x}$ 映射至统一嵌入维度，构造联合状态 $u = \{\xi^G, X^T\}$。条件速度场网络 $v_\phi(u_s, s; Z_t)$ 采用多层\textbf{双向跨注意力流变换器（Coupled Flow Transformer）}：每层中，场景令牌与目标轨迹令牌先通过双向跨注意力交互（显式约束目标轨迹避开隐藏障碍并沿可通行通道展开），再通过自适应层归一化（adaLN-Zero）注入扩散时间 $s$ 与已观测 JEPA 上下文 $Z_t$。训练采用小批量最优传输条件流匹配（OT-CFM~\cite{ref61}）：对小批量配对样本按最优传输耦合基础高斯噪声 $\varepsilon \sim \cN(0, I)$ 与联合真值 $u$，沿直线插值 $u_s = (1 - s)\varepsilon + s u$ 最小化速度场回归损失：
+\begin{equation}
+  \cL_{\mathrm{FM}} = \E_{(u, \varepsilon) \sim \pi_{\mathrm{OT}},\, s \sim \mathcal{U}[0,1]}\bigl[ \| v_\phi(u_s, s; Z_t) - (u - \varepsilon) \|_2^2 \bigr].
+  \label{eq:fm_loss}
+\end{equation}
+得益于 OT-CFM 拉直的概率流路径，在线推理时仅需 $2\text{--}4$ 步确定性 ODE 积分即可一次性并行采样 $S$ 组物理耦合的未来情景 $\{\omega^{(j)} = (\xi^{G,(j)}, X^{T,(j)})\}_{j=1}^S$。每组情景在整个前瞻窗口内锁定同一场景码 $\xi^{G,(j)}$，确保跨时刻视线查询、恢复通道评估与目标未来轨迹处于完全一致的几何假设之下。
+
+\subsection{查询条件化连续相对拓扑探针与理论保证}
+\label{sec:method_probe}
+
+\textbf{学习式三维锚点与多帧 RGB-D 三态几何证据。}给定候选三维曲线 $\gamma: [0, 1] \to \R^3$（直线视线 $L$ 或候选恢复通道），锚点选择器 $S_\omega$ 以 $(Z_t, \xi^G, \enc(\gamma))$ 为输入输出 $N+1$ 个正间隔权重 $w_i = \softplus(a_i) > 0$，经归一化累积和确定单调递增的内部锚点参数与三维坐标：
+\begin{equation}
+  s_i = \frac{\sum_{j=1}^i w_j}{\sum_{j=1}^{N+1} w_j}, \quad
+  q_i = \gamma(s_i), \quad i = 1, \dots, N,
+  \label{eq:anchors}
+\end{equation}
+并纳入端点 $\gamma(0), \gamma(1)$。与均匀采样不同，学习式锚点自适应地向障碍临界表面加密分布。随后，将每个三维锚点 $q_i$ 投影至历史第 $l$ 帧相机坐标系 $\tilde{q}_{i,l} = T_{C_l W}[q_i; 1]^\top$ 与像平面 $u_{i,l} = \Pi_K(\tilde{q}_{i,l})$，对比锚点深度 $z_{i,l}$ 与剔除动态目标后的实测深度 $D_l(u_{i,l})$，构造显式物理三态可观测性标记：
+\begin{equation}
+  e_{i,l} =
+  \begin{cases}
+    \text{Free}, & z_{i,l} < D_l(u_{i,l}) - \varepsilon_d, \\
+    \text{Surface}, & |z_{i,l} - D_l(u_{i,l})| \le \varepsilon_d, \\
+    \text{Unknown}, & z_{i,l} > D_l(u_{i,l}) + \varepsilon_d \text{ 或视场外}.
+  \end{cases}
+  \label{eq:tristate}
+\end{equation}
+将该三态标记、相对相机坐标及像平面 $u_{i,l}$ 处双线性采样的 JEPA 特征跨帧注意力聚合为锚点特征 $f_i$。
+
+\textbf{$1$-Lipschitz 正则化连续曲线探针。}共享拓扑探针 $F_\psi$ 对曲线上任意参数 $s \in [0, 1]$ 进行傅里叶位置编码后，与锚点集合 $\{(s_i, q_i, f_i)\}_{i=1}^N$ 执行跨注意力交互并受 $\xi^G$ 调制，输出局部有符号间隙 $\hat{d}_{\psi,\gamma}(s \mid Z_t, \xi^G)$；在线性层施加谱归一化（Spectral Normalization）以约束局部梯度范数贴合真实距离场的 $1$-Lipschitz 几何度量特性~\cite{ref16}。整条曲线的最小有符号间隙由 $\hat{m}_\psi(\gamma \mid Z_t, \xi^G) = \min_{s \in [0, 1]} \hat{d}_{\psi,\gamma}(s \mid Z_t, \xi^G)$ 给出（训练期使用可微 soft-min 近似）。
+
+\textbf{相对拓扑、间隙稳定性与非预知决策的理论保证。}我们建立如下四项核心理论命题，分别支撑相对拓扑判据、连续回归稳定性、锚点覆盖正则与非预知分支决策的必要性：
+
+\begin{proposition}[视线的相对连通性判据]
+\label{prop:betti}
+若闭障碍集合 $G \subset \cW$ 包含有限个道路连通分支，且闭合视线线段 $L$ 与 $G$ 的恰好 $k$ 个道路连通分支相交，则相对零维 Betti 数满足 $\Delta\beta_0(G, L) = \beta_0(G \cup L) - \beta_0(G) = 1 - k$。特别地，$\Delta\beta_0(G, L) = 1$ 当且仅当 $L \cap G = \emptyset$（即 $m_G(L) > 0$）。
+\end{proposition}
+\begin{proof}[证明]
+当 $k = 0$ 时，$L$ 与 $G$ 严格分离，为 $G \cup L$ 新增一个独立道路连通分支，故 $\Delta\beta_0(G, L) = 1$；当 $k \ge 1$ 时，$L$ 将与其相交的 $k$ 个障碍分支合并为单一连通分支，总连通分支数减少 $k-1$，即 $\Delta\beta_0(G, L) = 1 - k \le 0$。
+\end{proof}
+
+\begin{proposition}[视线最小间隙的 $1$-Lipschitz 扰动稳定性]
+\label{prop:stability}
+设真实有符号距离场 $d_G$ 为 $1$-Lipschitz 连续，则对任意两组相机--目标端点对 $(p^C, p^T)$ 与 $(p'^C, p'^T)$，有：
+\begin{equation}
+\begin{aligned}
+  &\bigl| m_G(L(p^C, p^T)) - m_G(L(p'^C, p'^T)) \bigr| \\
+  &\quad\le \max\bigl(\|p^C - p'^C\|_2,\, \|p^T - p'^T\|_2\bigr).
+\end{aligned}
+  \label{eq:lipschitz}
+\end{equation}
+\end{proposition}
+\begin{proof}[证明]
+对任意 $s \in [0, 1]$，由凸组合不等式知 $\|(1-s)(p^C-p'^C) + s(p^T-p'^T)\|_2 \le \max(\|p^C-p'^C\|_2, \|p^T-p'^T\|_2)$。结合 $d_G$ 的 $1$-Lipschitz 性质及紧区间最小值算子的非扩张性，式~\eqref{eq:lipschitz} 立即成立。
+\end{proof}
+
+\begin{proposition}[有限学习式锚点的覆盖误差界]
+\label{prop:cover}
+在 $d_G$ 为 $1$-Lipschitz 连续的条件下，记锚点集 $\{q_i\}_{i=1}^N$ 对曲线 $\gamma$ 的最大三维覆盖半径为 $h_\gamma = \sup_{s \in [0,1]} \min_i \|\gamma(s) - q_i\|_2$，则：
+\begin{equation}
+  \min_i d_G(q_i) - h_\gamma \le m_G(\gamma) \le \min_i d_G(q_i).
+  \label{eq:cover_bound}
+\end{equation}
+\end{proposition}
+命题~\ref{prop:cover} 表明，仅监督最接近障碍的接触点可能遗漏曲线其他区段的狭窄障碍，因此必须在锚点学习中显式引入覆盖半径正则 $\E[h_\gamma]$ 以控制最坏漏检误差。
+
+\begin{proposition}[非预知与先知延续价值的上界分离]
+\label{prop:nonanticipative}
+对任意首段候选机动 $A^O$ 与未来可观测分支划分 $\cO_{\mathrm{branch}}$，记先知式（Hindsight）延续价值为 $\hat{V}_{\mathrm{clair}}(A^O) = \sum_{j=1}^S w_j \max_{A' \in \cA_2} U(A', \omega^{(j)})$，非预知分支延续价值为式~\eqref{eq:v_cont} 定义的 $\hat{V}_{\mathrm{cont}}(A^O)$，则恒有：
+\begin{equation}
+  \hat{V}_{\mathrm{cont}}(A^O) \le \hat{V}_{\mathrm{clair}}(A^O),
+  \label{eq:jensen_gap}
+\end{equation}
+且等号仅当每个正概率观测分支 $o$ 内所有相容情景 $\omega^{(j)}$ 共享同一最优后续动作 $A'^*$ 时成立。特别地，当短视位置使不同隐藏目标分支混叠至同一未检测分支 $o = \emptyset$ 且各分支需要互斥的绕障恢复方向时，严格不等号 $\hat{V}_{\mathrm{cont}}(A^O) < \hat{V}_{\mathrm{clair}}(A^O)$ 成立。
+\end{proposition}
+\begin{proof}[证明]
+由式~\eqref{eq:branch_weight} 展开后验权重并应用极大值算子的凸性（Jensen 不等式）：
+$\hat{V}_{\mathrm{cont}}(A^O) = \sum_{o} \max_{A'} \sum_{j} w_j l_j(o \mid A^O) U(A', \omega^{(j)}) \le \sum_{o} \sum_{j} w_j l_j(o \mid A^O) \max_{A'} U(A', \omega^{(j)}) = \sum_j w_j \max_{A'} U(A', \omega^{(j)}) = \hat{V}_{\mathrm{clair}}(A^O)$。当某观测分支 $o$ 包含需要互斥恢复动作的多个正权情景时，至少存在一个情景在共享最优动作 $A'^*$ 下严格次优，故不等号严格成立。
+\end{proof}
+命题~\ref{prop:nonanticipative} 从理论上解释了为何依赖先知平均或单模态期望的规划器容易误选遮挡陷阱，而 TopoBelief 的非预知分支评估能够自动惩罚“观测混叠导致后续无统一有效恢复策略”的短视机动。
+
+\textbf{三支柱统一拓扑监督目标。}为避免过多松散超参数，我们将拓扑探针与锚点选择器的训练损失归整为三个物理意义正交的支柱项：
+\begin{equation}
+  \cL_{\mathrm{topo}} = \cL_{\mathrm{clear}} + \alpha_{\mathrm{geo}} \cL_{\mathrm{geo}} + \alpha_{\mathrm{evt}} \cL_{\mathrm{event}}.
+  \label{eq:topo_loss}
+\end{equation}
+\begin{itemize}
+  \item \textbf{间隙与覆盖支柱 $\cL_{\mathrm{clear}}$}：$\E[\rho(\hat{m}_\psi - m_G)] + \lambda_a \E[\min_i |s_i - s^*|] + \lambda_h \E[h_\gamma]$，联合对齐真实最小间隙、引导锚点聚集至临界接触点 $s^*$ 并受命题~\ref{prop:cover} 指导控制覆盖半径 $h_\gamma$。
+  \item \textbf{内蕴几何一致性支柱 $\cL_{\mathrm{geo}}$}：针对同一场景码 $\xi^G$ 下的拼接曲线 $\gamma = \gamma_1 \oplus \gamma_2$、反向曲线 $\gamma^{-1}$ 及交点 $q \in \gamma_1 \cap \gamma_2$，合并施加等权一致约束：
+  \begin{equation}
+  \begin{aligned}
+    \cL_{\mathrm{geo}} &= \E\bigl[ |\hat{m}_\psi(\gamma) - \min(\hat{m}_\psi(\gamma_1), \hat{m}_\psi(\gamma_2))| \\
+    &+ |\hat{m}_\psi(\gamma) - \hat{m}_\psi(\gamma^{-1})| + |\hat{d}_{\psi,\gamma_1}(q) - \hat{d}_{\psi,\gamma_2}(q)| \bigr],
+  \end{aligned}
+  \label{eq:consistency}
+  \end{equation}
+  在不维护全局占据网格的条件下强制跨查询几何自洽。
+  \item \textbf{首事件右删失危险率支柱 $\cL_{\mathrm{event}}$}：不另设独立遮挡分类头，直接由连续间隙轨迹 $\hat{m}_k = \hat{m}_\psi(L(t_k))$ 在网格 $0=t_0<\dots<t_K$ 上导出平滑遮挡起始危险率 $h_k = \sigma(\hat{m}_{k-1}/T_{\mathrm{temp}}) \sigma(-\hat{m}_k/T_{\mathrm{temp}})$，由此计算首次遮挡与右删失生存概率：
+  \begin{equation}
+  \begin{aligned}
+    \tilde{\Prob}(T_{\mathrm{loss}} = t_k) &= h_k \prod_{j=1}^{k-1}(1-h_j), \\
+    \tilde{\Prob}(T_{\mathrm{loss}} > t_K) &= \prod_{j=1}^{K}(1-h_j),
+  \end{aligned}
+    \label{eq:hazard}
+  \end{equation}
+  对真实首次遮挡时刻及右删失类别施加负对数似然监督（初始遮挡序列交换间隙符号监督 $T_{\mathrm{re}}$）。
+\end{itemize}
+
+\subsection{非预知观测分支评估、复杂度分析与安全解耦}
+\label{sec:method_decision}
+
+\textbf{可观测分支划分与反事实权重更新。}为使连续观测空间下的 POMDP 备份在毫秒级内可计算，本文将未来首段窗口末端的观测摘要空间离散化为 $B$ 个可区分观测分支 $\cO_{\mathrm{branch}} = \{o_1, \dots, o_{B-1}, o_\emptyset\}$：其中 $o_\emptyset$ 表示未检测事件（$y = \emptyset$），其余 $B-1$ 个分支对应由情景样本目标投影位置聚类得到的代表性有效检测区域。结合式~\eqref{eq:det_prob} 与 JEPA 预测的新视角特征，计算情景 $\omega^{(j)}$ 在机动 $A^O$ 下产生分支 $o$ 的条件似然 $l_j(o \mid A^O)$，并从均匀权重 $w_j = 1/S$ 执行贝叶斯重要性更新：
+\begin{equation}
+  \hat{\Prob}(o \mid A^O) = \sum_{j=1}^S w_j l_j(o \mid A^O), \qquad
+  w_j^o = \frac{w_j l_j(o \mid A^O)}{\hat{\Prob}(o \mid A^O)}.
+  \label{eq:branch_weight}
+\end{equation}
+
+\textbf{共享情景通道筛选与条件延续价值。}对候选机动 $A^O$ 对应的粗略恢复通道 $\gamma$，复用共享拓扑探针评估置信度 $\sum_{j=1}^S w_j \Ind[\hat{m}_\psi(\gamma \mid Z_t, \xi^{G,(j)}) > r] \ge \delta_{\mathrm{safe}}$，在未知场景揭示前统一筛除高风险通道。记 $\cA_2(o)$ 为观测到分支 $o$ 后经通道筛选与动力学校验保留的后续可行动作集，则非预知条件延续价值计算为：
+\begin{equation}
+  \hat{V}_{\mathrm{cont}}(A^O)
+  = \sum_{o \in \cO_{\mathrm{branch}}} \hat{\Prob}(o \mid A^O)
+  \max_{A' \in \cA_2(o)} \sum_{j=1}^S w_j^o\, U(A', \omega^{(j)}),
+  \label{eq:v_cont}
+\end{equation}
+代入式~\eqref{eq:overall_opt} 选出最优战略机动 $A_t^{O*}$。
+
+\textbf{计算复杂度与机载实时性。}单周期推理耗时由三部分构成：（1）JEPA 增量编码单帧历史 $\cO(1)$；（2）STC-Flow 并行生成 $S$ 组情景的 $M_{\mathrm{ode}} \in [2,4]$ 步 ODE 积分 $\cO(M_{\mathrm{ode}} S)$；（3）$K$ 条候选机动与 $S$ 组情景的批量张量拓扑查询 $\cO(S \cdot K \cdot N)$。所有查询均在单次前向批次内并行完成，无需在线体素更新或图搜索。典型预算（如 $S=16, K=12, N=8, B=4$）下可在机载 GPU 上维持 $20\text{--}30\text{ Hz}$ 滚动规划频率。
+
+\textbf{确定性安全执行解耦与三阶段训练协议。}选定战略机动 $A_t^{O*}$ 交由底层确定性安全执行器实施：执行器依据当前帧真实深度 $D_t$、机体包络与速度／加速度界限做硬性碰撞认证，遇未预见近距障碍即触发安全制动或悬停；仅真实物理采集的新帧写入在线历史 $h_{t+1}$。离线训练采用严格解耦的三阶段协议：（1）以式~\eqref{eq:teacher_loss} 联合预训练特权教师 $T_\eta$ 与基础拓扑探针并冻结 $\eta$；（2）以式~\eqref{eq:jepa_loss} 训练抗坍缩 JEPA 骨干，并基于冻结场景码与真实轨迹以式~\eqref{eq:fm_loss} 训练 STC-Flow；（3）以式~\eqref{eq:topo_loss} 端到端微调学习式锚点与 $1$-Lipschitz 拓扑探针，并在未见验证场景上独立校准检测可靠性 $\rho_{\mathrm{det}}$ 与首事件危险率温度 $T_{\mathrm{temp}}$。离线几何真值优先基于闭合碰撞体计算，避免非闭合三角网格引入符号噪声。完整在线滚动决策流程见算法~1。
+
+% --- 算法 1（标准三线算法框）---
+\begin{figure}[t]
+\centering
+\footnotesize
+\begin{tabular}{@{}p{\columnwidth}@{}}
+\toprule
+\textbf{算法 1：TopoBelief 在线滚动战略主动跟踪} \\
+\midrule
+\textbf{输入：}在线历史 $h_t$、JEPA 编码器 $E_\theta$、STC-Flow 速度场 $v_\phi$、拓扑探针 $(S_\omega, F_\psi)$、确定性安全执行器。 \\
+\textbf{输出：}下一控制周期的安全执行控制 $a_t^{O*}$。 \\
+\midrule
+\textbf{1. 潜在编码与耦合采样：}计算已观测上下文 $Z_t \leftarrow E_\theta(h_t)$；执行 $2\text{--}4$ 步 OT-CFM 积分从 $p_\phi(\xi^G, X^T \mid Z_t)$ 并行采样 $S$ 组耦合情景 $\{\omega^{(j)} = (\xi^{G,(j)}, X^{T,(j)})\}_{j=1}^S$。 \\[2.5pt]
+\textbf{2. 候选机动生成与局部初筛：}生成 $K$ 条短时战略机动 $\cA_t^{\mathrm{cand}}$，由确定性执行器基于真实深度 $D_t$ 剔除近距碰撞或动力学不可行候选。 \\[2.5pt]
+\textbf{3. 共享情景拓扑查询与非预知分支评估：}对每条可行机动 $A^O \in \cA_t^{\mathrm{cand}}$ 并行执行： \\
+\quad (a) 在锁定场景码 $\xi^{G,(j)}$ 下调用共享探针 $(S_\omega, F_\psi)$ 同步计算未来视线间隙轨迹 $\hat{m}_j(\tau)$ 与恢复通道置信度（阈值 $\delta_{\mathrm{safe}}$）； \\
+\quad (b) 在观测分支集 $\cO_{\mathrm{branch}}$ 上按式~\eqref{eq:branch_weight} 更新后验情景权重 $w_j^o$； \\
+\quad (c) 按式~\eqref{eq:v_cont} 与式~\eqref{eq:overall_opt} 计算非预知延续价值 $\hat{V}_{\mathrm{cont}}(A^O)$ 与总战略目标 $J_t(A^O)$。 \\[2.5pt]
+\textbf{4. 战略执行与真实闭环更新：}选取 $A_t^{O*} \leftarrow \arg\max J_t(A^O)$，经安全执行器校验输出首段控制 $a_t^{O*}$；采集真实新帧更新 $h_{t+1}$。 \\
+\bottomrule
+\end{tabular}
+\vspace{-6pt}
+\end{figure}
+
+% ============================================================================
+% 5. 实验设计与评测方案
+% ============================================================================
+\section{实验设计与评测方案}
+\label{sec:exp}
+
+\noindent\textit{（说明：本节给出符合 CVPR 评审标准的完整闭环实验协议、基线对比矩阵与消融设计；表~\ref{tab:main_exp} 与表~\ref{tab:ablation} 中待填入实际运行结果。）}
+
+\subsection{评测基准、基线与核心指标}
+\label{sec:exp_setup}
+
+\textbf{闭环仿真与真机评测基准。}为全面检验未知三维遮挡环境下的前瞻战略占位能力，实验将在三类渐进难度基准上展开：（1）\textbf{DAT 开放世界城市基准}~\cite{ref5}（24 个高保真数字孪生城市场景，评估长时动态遮挡与跨视角机动）；（2）\textbf{UnrealCV / AirSim 密集建筑分叉基准}（参照 PeekTrack~\cite{ref73} 与 Planning-20k~\cite{ref7} 构造单侧遮挡、双侧建筑分叉、T 型走廊与多建筑连续绕行四类战略测试集，重点检验目标临近建筑分叉前的提前占位表现）；（3）\textbf{真实四旋翼无人机室内／室外部署验证}（机载 RGB-D 相机 + 边缘计算平台，验证确定性安全解耦与零样本跨环境泛化）。
+
+\textbf{对比基线。}覆盖两类前沿 SOTA：（1）\textbf{规划与信念优化基线}：Elastic-Tracker~\cite{ref40}、Eva-Tracker（ICRA 2026）~\cite{ref70}、BELTA（TII 2026）~\cite{ref25}；（2）\textbf{学习与世界模型基线}：GC-VAT（NeurIPS 2025）~\cite{ref5}、UAST（CVPR 2026）~\cite{ref6}、OA-VAT（CVPR 2026）~\cite{ref7}、TrackVLA++~\cite{ref69} 与 Peekaboo~\cite{ref73}。
+
+\textbf{定量评测指标。}闭环跟踪层面报告\textbf{跟踪成功率（TSR $\uparrow$）}、\textbf{目标可见时间占比（VR $\uparrow$）}、\textbf{平均遮挡恢复时间（ART $\downarrow$, s）}、\textbf{碰撞率（CR $\downarrow$, \%）}与\textbf{端到端规划延迟（Latency $\downarrow$, ms）}；表征与概率校准层面额外报告\textbf{曲线最小间隙平均绝对误差（Clearance MAE $\downarrow$, m）}与\textbf{首次遮挡事件期望校准误差（Event ECE $\downarrow$）}。
+
+% --- 表 2：主闭环对比实验模板（双栏通栏）---
+\begin{table*}[t]
+\centering
+\caption{未知三维密集障碍环境下的闭环主动空中跟踪主对比实验模板（数据待实验运行后填入）。}
+\label{tab:main_exp}
+\vspace{-4pt}
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l *{5}{>{\centering\arraybackslash}X}@{}}
+\toprule
+\textbf{对比方法} & \textbf{TSR (\%) $\uparrow$} & \textbf{VR (\%) $\uparrow$} & \textbf{ART (s) $\downarrow$} & \textbf{CR (\%) $\downarrow$} & \textbf{Latency (ms) $\downarrow$} \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{规划与信念优化基线}} \\
+Elastic-Tracker~\cite{ref40} (ICRA'22) & -- & -- & -- & -- & -- \\
+Eva-Tracker~\cite{ref70} (ICRA'26) & -- & -- & -- & -- & -- \\
+BELTA~\cite{ref25} (TII'26) & -- & -- & -- & -- & -- \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{学习与世界模型基线}} \\
+GC-VAT~\cite{ref5} (NeurIPS'25) & -- & -- & -- & -- & -- \\
+UAST~\cite{ref6} (CVPR'26) & -- & -- & -- & -- & -- \\
+OA-VAT~\cite{ref7} (CVPR'26) & -- & -- & -- & -- & -- \\
+TrackVLA++~\cite{ref69} (arXiv'25) & -- & -- & -- & -- & -- \\
+Peekaboo~\cite{ref73} (arXiv'26) & -- & -- & -- & -- & -- \\
+\midrule
+\textbf{TopoBelief (Ours)} & \textbf{--} & \textbf{--} & \textbf{--} & \textbf{--} & \textbf{--} \\
+\bottomrule
+\end{tabularx}
+\vspace{-4pt}
+\end{table*}
+
+\subsection{核心模块消融与敏感性分析设计}
+\label{sec:exp_ablation}
+
+为逐一验证第~\ref{sec:method} 节各项架构创新与理论命题的独立贡献，表~\ref{tab:ablation} 设计了五组对照消融：（1）\textbf{耦合流 vs.\ 因子化建模}（移除 STC-Flow 跨注意力耦合，独立采样 $\xi^G$ 与 $X^T$），验证场景--轨迹物理相容性对遮挡预测精度的贡献；（2）\textbf{学习式三维锚点 vs.\ 均匀采样}，结合覆盖半径正则 $\E[h_\gamma]$ 验证命题~\ref{prop:cover}；（3）\textbf{移除几何一致性 $\cL_{\mathrm{geo}}$ 与 $1$-Lipschitz 谱归一化}，验证跨查询自洽性与间隙 MAE 变化；（4）\textbf{非预知观测分支 vs.\ 开环期望／先知平均}，实证检验命题~\ref{prop:nonanticipative} 揭示的遮挡陷阱规避增益；（5）\textbf{移除 JEPA 高斯抗坍缩正则 $\cL_{\mathrm{gauss}}$}，检验端到端表征稳定性。此外，将对采样预算 $(S, K, N, B)$ 与 OT-CFM 积分步数 $M_{\mathrm{ode}} \in \{1, 2, 4, 8\}$ 开展精度--延迟帕累托前沿分析。
+
+% --- 表 3：核心模块消融实验模板 ---
+\begin{table}[t]
+\centering
+\caption{TopoBelief 核心模块消融实验矩阵（数据待填入）。}
+\label{tab:ablation}
+\vspace{-4pt}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\columnwidth}{@{}lcccc@{}}
+\toprule
+\textbf{消融变体} & \textbf{TSR $\uparrow$} & \textbf{ART $\downarrow$} & \textbf{MAE $\downarrow$} & \textbf{ECE $\downarrow$} \\
+\midrule
+w/o 耦合流（因子化采样） & -- & -- & -- & -- \\
+w/o 学习锚点（均匀采样） & -- & -- & -- & -- \\
+w/o $\cL_{\mathrm{geo}}$ 与 1-Lipschitz & -- & -- & -- & -- \\
+w/o 非预知分支（开环期望） & -- & -- & -- & -- \\
+w/o 非预知分支（先知平均） & -- & -- & -- & -- \\
+w/o JEPA 高斯正则 $\cL_{\mathrm{gauss}}$ & -- & -- & -- & -- \\
+\midrule
+\textbf{TopoBelief（完整版）} & \textbf{--} & \textbf{--} & \textbf{--} & \textbf{--} \\
+\bottomrule
+\end{tabularx}
+\vspace{-6pt}
+\end{table}
+
+% ============================================================================
+% 6. 局限性与讨论
+% ============================================================================
+\section{局限性与讨论}
+\label{sec:limitations}
+
+TopoBelief 仍存在三项值得持续探索的理论与工程边界。第一，\textbf{准静态环境与非对抗目标假设}：当前框架假设短时规划窗口内障碍静态且目标不实施反追踪博弈；面向高速动态障碍或对抗逃逸目标时，需将场景码 $\xi^G$ 扩展为时变演化状态，并在决策层引入极小极大博弈推演。第二，\textbf{有限锚点查询的几何完备性边界}：由命题~\ref{prop:cover} 可知，有限学习式锚点在覆盖半径 $h_\gamma$ 之外仍可能遗漏极细杆状或线缆类障碍，且有限曲线一致性约束无法保证全局三维几何唯一性；这正是本文坚持将拓扑探针定位于战略层筛选、将硬性避障交由基于真实深度 $D_t$ 的确定性执行器把关的根本原因。第三，\textbf{有界深度与离散观测摘要近似}：在线决策采用有界深度备份与 $B$ 聚类观测摘要，在开阔稀疏环境中联合建模与分支决策的相对收益会自然收窄，如何在不同障碍密度下自适应调节采样预算 $(S, K, B)$ 仍有待进一步研究。
+
+% ============================================================================
+% 7. 结论
+% ============================================================================
+\section{结论}
+\label{sec:conclusion}
+
+本文针对未知三维障碍环境下的持续主动空对空跟踪，将其形式化为场景几何与目标运动耦合不确定性下的非预知 POMDP 战略占位问题，并提出了预测式拓扑世界模型 \textbf{TopoBelief}。通过双时间尺度抗坍缩 JEPA 表征与场景--轨迹耦合流匹配（STC-Flow），TopoBelief 在无需在线全局建图的前提下实现了物理相容的联合未来推演；依托同一连续有符号最小间隙泛函与 $1$-Lipschitz 学习式锚点探针，统一了视线相对拓扑与粗略恢复通道查询；最终通过非预知观测分支价值备份与确定性安全解耦执行，使追踪无人机能够在目标仍可见阶段前瞻性地平衡即时观测质量与长期多分支可恢复性，为具身空中系统的自主长期感知决策提供了严谨的理论与算法框架。
+
+% ============================================================================
+% 参考文献（CVPR 2027 官方 ieeenat_fullname 风格）
+% ============================================================================
+{
+    \small
+    \bibliographystyle{ieeenat_fullname}
+    \bibliography{main}
+}
+
+\end{document}
