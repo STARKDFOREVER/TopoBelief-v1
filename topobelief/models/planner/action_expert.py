@@ -73,8 +73,8 @@ class FlowMatchingActionExpert(nn.Module):
             nn.SiLU(),
             nn.LayerNorm(hidden_dim),
         )
-        # Cross-attention conditioning over BOTH obstacle scene_codes AND 3D-ray-aligned JEPA tokens
-        self.scene_kv = nn.Linear(context_dim, hidden_dim)
+        # Cross-attention conditioning over BOTH obstacle scene_codes (mean+std) AND ego-canonical JEPA tokens
+        self.scene_kv = nn.Linear(context_dim * 2, hidden_dim)
         self.jepa_kv = nn.Linear(context_dim + 3, hidden_dim)
         self.context_attn = nn.MultiheadAttention(
             embed_dim=hidden_dim, num_heads=4, batch_first=True
@@ -127,20 +127,25 @@ class FlowMatchingActionExpert(nn.Module):
 
         kv_list = []
         if scenarios.scene_codes is not None:
-            # Pool across S scenarios while preserving spatial obstacle tokens [B, N_g, d_g]
-            sc_tok = scenarios.scene_codes.mean(dim=1)
-            if sc_tok.shape[-1] != self.context_dim:
-                sc_tok = F.adaptive_avg_pool1d(sc_tok, self.context_dim)
-            kv_list.append(self.scene_kv(sc_tok))
+            # Preserve both mean AND cross-scenario bifurcation spread across S imagined scenes
+            sc_mean = scenarios.scene_codes.mean(dim=1)
+            sc_std = scenarios.scene_codes.std(dim=1, unbiased=False)
+            if sc_mean.shape[-1] != self.context_dim:
+                sc_mean = F.adaptive_avg_pool1d(sc_mean, self.context_dim)
+                sc_std = F.adaptive_avg_pool1d(sc_std, self.context_dim)
+            kv_list.append(self.scene_kv(torch.cat([sc_mean, sc_std], dim=-1)))
         if z_t is not None and z_t.tokens is not None:
             z_tok = z_t.tokens
             if z_tok.shape[-1] != self.context_dim:
                 z_tok = F.adaptive_avg_pool1d(z_tok, self.context_dim)
-            z_coords = (
-                z_t.spatial_coords.to(device=z_tok.device, dtype=z_tok.dtype)
-                if getattr(z_t, "spatial_coords", None) is not None
-                else torch.zeros(*z_tok.shape[:-1], 3, device=z_tok.device, dtype=z_tok.dtype)
-            )
+            if getattr(z_t, "spatial_coords", None) is not None:
+                # Observer-relative canonicalization for strict global translation invariance
+                z_coords = (
+                    z_t.spatial_coords.to(device=z_tok.device, dtype=z_tok.dtype)
+                    - p0[:, None, :].to(device=z_tok.device, dtype=z_tok.dtype)
+                )
+            else:
+                z_coords = torch.zeros(*z_tok.shape[:-1], 3, device=z_tok.device, dtype=z_tok.dtype)
             kv_list.append(self.jepa_kv(torch.cat([z_tok, z_coords], dim=-1)))
         if kv_list:
             kv = torch.cat(kv_list, dim=1)  # [B, N_g + N_jepa, hidden_dim]
@@ -193,7 +198,7 @@ class FlowMatchingActionExpert(nn.Module):
         cond = self._encode_condition(observer_state, scenarios, z_t).unsqueeze(1)  # [B, 1, D]
         u1 = target_action_u.unsqueeze(1)  # [B, 1, 6]
         u0 = torch.randn_like(u1) * self.noise_scale
-        s = torch.rand(B, 1, 1, device=u1.device, dtype=u1.dtype)
+        s = torch.sigmoid(torch.randn(B, 1, 1, device=u1.device, dtype=u1.dtype)).clamp(1e-4, 1.0 - 1e-4)
         u_s = (1.0 - s) * u0 + s * u1
         v_pred = self.forward_velocity(u_s, s, cond)
         return F.mse_loss(v_pred, u1 - u0)

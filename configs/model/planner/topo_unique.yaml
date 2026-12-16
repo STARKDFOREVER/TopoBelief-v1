@@ -9,6 +9,10 @@ corridor_weight: 0.35
 effort_weight: 0.03
 switch_weight: 0.15
 discount_gamma: 0.95
+los_eval_stride: 2
+cvar_alpha: 0.25
+cvar_weight: 0.25
+info_gain_weight: 0.05
 
 action_expert:
   name: flow_action_expert

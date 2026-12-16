@@ -127,12 +127,25 @@ def _compute_stage_utilities(
         los_ctrl = torch.stack([obs_sub, tgt_sub], dim=-2).reshape(BS, K * H_sub, 2, 3)
         out_los = probe_fn(sc_flat, CurveQuery(los_ctrl, "los"), z_bs, hist_bs)
         los_sub = out_los.min_clearance.reshape(B, S, K, H_sub)
-        full_map = torch.tensor(
-            [min(range(H_sub), key=lambda i: abs(idx_set[i] - t)) for t in range(H)],
-            device=los_sub.device,
-            dtype=torch.long,
-        )
-        los_clear = los_sub[..., full_map]
+        # Exact piecewise-linear temporal interpolation between strided probe evaluations
+        left_idx, right_idx, alpha_w = [], [], []
+        for t in range(H):
+            hi = 0
+            while hi < H_sub - 1 and idx_set[hi] < t:
+                hi += 1
+            lo = max(hi - 1, 0)
+            if idx_set[hi] == t or idx_set[hi] == idx_set[lo]:
+                left_idx.append(hi)
+                right_idx.append(hi)
+                alpha_w.append(0.0)
+            else:
+                left_idx.append(lo)
+                right_idx.append(hi)
+                alpha_w.append(float(t - idx_set[lo]) / float(idx_set[hi] - idx_set[lo]))
+        l_t = torch.tensor(left_idx, device=los_sub.device, dtype=torch.long)
+        r_t = torch.tensor(right_idx, device=los_sub.device, dtype=torch.long)
+        a_t = torch.tensor(alpha_w, device=los_sub.device, dtype=los_sub.dtype)
+        los_clear = (1.0 - a_t) * los_sub[..., l_t] + a_t * los_sub[..., r_t]
     else:
         obs_exp = candidates.trajectories[:, None].expand(B, S, K, H, 3)
         tgt_exp = scenarios.target_trajs[:, :, None, :H, :3].expand(B, S, K, H, 3)
@@ -155,6 +168,9 @@ def _compute_stage_utilities(
         )
         out_cor = probe_fn(sc_flat, CurveQuery(cor_bs, "corridor"), z_bs, hist_bs)
         m_cor = out_cor.min_clearance.reshape(B, S, K, M_cor)
+        if getattr(out_cor, "cover_radius", None) is not None:
+            # Proposition 2-3 certified lower bound: d_cert = min_clearance - cover_radius
+            m_cor = m_cor - out_cor.cover_radius.reshape(B, S, K, M_cor)
         conf = (
             out_cor.confidence.reshape(B, S, K, M_cor)
             if out_cor.confidence is not None
@@ -226,6 +242,9 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
         discount_gamma: float = 0.95,
         jepa_pred_top_m: int = 4,
         los_eval_stride: int = 1,
+        cvar_alpha: float = 0.25,
+        cvar_weight: float = 0.25,
+        info_gain_weight: float = 0.05,
     ) -> None:
         self.num_obs_branches = max(int(num_obs_branches), 2)
         self.split_step = split_step
@@ -239,6 +258,9 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
         self.discount_gamma = discount_gamma
         self.jepa_pred_top_m = max(int(jepa_pred_top_m), 1)
         self.los_eval_stride = max(int(los_eval_stride), 1)
+        self.cvar_alpha = float(min(max(cvar_alpha, 1e-2), 1.0))
+        self.cvar_weight = float(min(max(cvar_weight, 0.0), 1.0))
+        self.info_gain_weight = float(max(info_gain_weight, 0.0))
 
     def apply_calibration(self, T_temp: float, rho_det: float) -> None:
         """Load Stage 3 post-hoc calibrated temperature T_temp and detection reliability rho_det.
@@ -283,7 +305,14 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
         else:
             w_prior = prior_weights / prior_weights.sum(dim=-1, keepdim=True).clamp(min=1e-8)
 
-        v_stage1 = (stage1_util * w_prior[:, None, :]).sum(dim=-1)  # [B, K]
+        v_s1_mean = (stage1_util * w_prior[:, None, :]).sum(dim=-1)  # [B, K]
+        if self.cvar_weight > 0.0 and S > 1:
+            v_s1_cvar = self._weighted_cvar(
+                stage1_util, w_prior[:, None, :].expand(B, K, S), self.cvar_alpha
+            )
+            v_stage1 = (1.0 - self.cvar_weight) * v_s1_mean + self.cvar_weight * v_s1_cvar
+        else:
+            v_stage1 = v_s1_mean
 
         # Joint P(o, omega^{(j)} | A) = w_j * P(o | A, omega^{(j)})
         joint = w_prior[:, None, :, None] * obs_likelihoods  # [B, K, S, B_obs]
@@ -291,15 +320,59 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
         # Posterior Bayesian weights w_j^o (Eq. 20)
         w_post = joint / p_branch.unsqueeze(2)  # [B, K, S, B_obs]
 
-        # Expected recourse utility for every (A, A', o): [B, K, K', B_obs]
-        recourse_vals = torch.einsum("bksn,bjs->bkjn", w_post, stage2_util)
+        # Risk-sensitive recourse utility for every (A, A', o): [B, K, K', B_obs]
+        # Since CVaR_alpha(U) <= E[U] for every coherent risk measure, Proposition 4 (V_cont <= V_clair)
+        # is strictly preserved while protecting against worst-case occlusion tail scenarios.
+        recourse_mean = torch.einsum("bksn,bjs->bkjn", w_post, stage2_util)
+        if self.cvar_weight > 0.0 and S > 1:
+            # Vectorized weighted CVaR over scenario dimension S for every (b, k, j, n)
+            # w_post: [B, K, S, B_obs] -> [B, K, 1, B_obs, S]; stage2_util: [B, 1, K', 1, S]
+            B_obs = obs_likelihoods.shape[-1]
+            u_exp = stage2_util[:, None, :, None, :].expand(B, K, K, B_obs, S)
+            w_exp = w_post.permute(0, 1, 3, 2).unsqueeze(2).expand(B, K, K, B_obs, S)
+            recourse_cvar = self._weighted_cvar(u_exp, w_exp, self.cvar_alpha)
+            recourse_vals = (1.0 - self.cvar_weight) * recourse_mean + self.cvar_weight * recourse_cvar
+        else:
+            recourse_vals = recourse_mean
+
         if transition_cost is not None and self.switch_weight > 0.0:
             recourse_vals = recourse_vals - self.switch_weight * transition_cost.unsqueeze(-1)
 
         best_recourse_per_branch = recourse_vals.max(dim=2).values  # [B, K, B_obs]
         v_cont = (p_branch * best_recourse_per_branch).sum(dim=-1)  # [B, K]
-        total_value = v_stage1 + self.discount_gamma * v_cont
+
+        # Bifurcation mutual information I(O; Omega | A) = H(P(o|A)) - E_j[H(P(o|A, omega_j))]
+        eps = 1e-8
+        h_marginal = -(p_branch * torch.log(p_branch.clamp(min=eps))).sum(dim=-1)  # [B, K]
+        h_cond = -(obs_likelihoods * torch.log(obs_likelihoods.clamp(min=eps))).sum(dim=-1)  # [B, K, S]
+        info_gain = (h_marginal - (w_prior[:, None, :] * h_cond).sum(dim=-1)).clamp(min=0.0)  # [B, K]
+
+        total_value = v_stage1 + self.discount_gamma * v_cont + self.info_gain_weight * info_gain
+        self._last_info_gain = info_gain.detach()
         return total_value, v_cont
+
+    @staticmethod
+    def _weighted_cvar(
+        values: torch.Tensor,
+        weights: torch.Tensor,
+        alpha: float,
+    ) -> torch.Tensor:
+        """Exact vectorized lower-tail CVaR_alpha over the last dimension [..., S].
+
+        中文说明：
+        - 作用：在最后一个维度（场景维 S）上计算带权重下尾条件风险价值 CVaR_alpha。
+        - 输入：`values` (torch.Tensor)、`weights` (torch.Tensor)、`alpha` (float)。
+        - 输出：`torch.Tensor`，形状 `[...]`。
+        - 计算方法：按效用从小到大排序，截取累计概率质量前 alpha 部分求加权平均。
+        """
+        vals_sorted, order = torch.sort(values, dim=-1)
+        w_sorted = torch.gather(weights, dim=-1, index=order)
+        cdf = torch.cumsum(w_sorted, dim=-1)
+        cdf_prev = cdf - w_sorted
+        # Weight mass falling inside [0, alpha]
+        tail_mass = (torch.clamp(cdf, max=alpha) - torch.clamp(cdf_prev, max=alpha)).clamp(min=0.0)
+        denom = tail_mass.sum(dim=-1).clamp(min=1e-8)
+        return (vals_sorted * tail_mass).sum(dim=-1) / denom
 
     @staticmethod
     def _build_candidate_optical_poses(
@@ -473,6 +546,7 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
         diag = {
             "v_cont": v_cont.detach(),
             "obs_likelihoods": obs_likelihoods.detach(),
+            "info_gain": getattr(self, "_last_info_gain", torch.zeros_like(scores)),
             "jepa_predictor_active": torch.tensor(1.0 if rho_view is not None else 0.0, device=scores.device),
         }
         return StrategicDecision(

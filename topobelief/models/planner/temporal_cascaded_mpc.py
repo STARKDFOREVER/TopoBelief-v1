@@ -412,10 +412,14 @@ class TemporalCascadedMPCExecutor(nn.Module):
         if history is not None:
             p0 = history.observer_state[:, :3].detach()
             v0 = history.observer_state[:, 3:6].detach()
+            if history.observer_state.shape[-1] >= 9:
+                a0 = history.observer_state[:, 6:9].detach().clamp(-self.a_max, self.a_max)
+            else:
+                a0 = torch.zeros_like(p0)
         else:
             p0 = ref_traj[:, 0].detach()
             v0 = torch.zeros_like(p0)
-        a0 = torch.zeros_like(p0)
+            a0 = torch.zeros_like(p0)
 
         # Receding-horizon temporal warm-start: gently blend previous shifted trajectory
         # at the near-horizon boundary to suppress inter-frame chattering while staying responsive.
@@ -447,34 +451,79 @@ class TemporalCascadedMPCExecutor(nn.Module):
             if obs_pts is not None:
                 obs_pts = obs_pts.clone()
 
-            # 1-Shot RTI Linearization of the 1-Lipschitz topological probe BEFORE inner iterations
-            topo_lin = None
-            if (
+            # Unified Batched 1-Shot RTI Linearization: fuses LOS + pure-RGB pointwise SDF into ONE probe call
+            need_topo = (
                 self.embed_topo_tail
                 and self.w_topo_tail > 0.0
                 and probe_fn is not None
                 and scenarios is not None
-            ):
-                m0_hf, g_hf, m0_lf, g_lf = self._compute_rti_topo_linearization(
+            )
+            need_obs_rti = obs_pts is None and probe_fn is not None and scenarios is not None
+            topo_lin = None
+            obs_lin = None
+
+            if need_topo and need_obs_rti:
+                S_sc = scenarios.scene_codes.shape[1]
+                p_h_los = p_ref_hf.detach().clone().requires_grad_(True)
+                p_l_los = p_ref_lf.detach().clone().requires_grad_(True)
+                p_h_obs = p_ref_hf.detach().clone().requires_grad_(True)
+                p_l_obs = p_ref_lf.detach().clone().requires_grad_(True)
+
+                t_hf = scenarios.target_trajs[:, :, hf_idx, :3].detach().reshape(B * S_sc, 3)
+                t_lf = scenarios.target_trajs[:, :, -1, :3].detach().reshape(B * S_sc, 3)
+                ph_los_bs = p_h_los[:, None, :].expand(B, S_sc, 3).reshape(B * S_sc, 3)
+                pl_los_bs = p_l_los[:, None, :].expand(B, S_sc, 3).reshape(B * S_sc, 3)
+                ph_obs_bs = p_h_obs[:, None, :].expand(B, S_sc, 3).reshape(B * S_sc, 3)
+                pl_obs_bs = p_l_obs[:, None, :].expand(B, S_sc, 3).reshape(B * S_sc, 3)
+
+                q_all = torch.stack(
+                    [
+                        torch.stack([ph_los_bs, t_hf], dim=1),
+                        torch.stack([pl_los_bs, t_lf], dim=1),
+                        torch.stack([ph_obs_bs, ph_obs_bs], dim=1),
+                        torch.stack([pl_obs_bs, pl_obs_bs], dim=1),
+                    ],
+                    dim=1,
+                )  # [B*S, 4, 2, 3]
+                sc_bs, z_bs, hist_bs = self._expand_scenario_inputs(scenarios, z_t, history)
+                out_all = probe_fn(sc_bs, CurveQuery(q_all, "los"), z_bs, hist_bs)
+                vals_s = out_all.min_clearance[:, 0, :].reshape(B, S_sc, 4)
+                risk_beta = 4.0
+                vals_risk = -(1.0 / risk_beta) * torch.logsumexp(-risk_beta * vals_s, dim=1)  # [B, 4]
+                g_h_los, g_l_los, g_h_obs, g_l_obs = torch.autograd.grad(
+                    vals_risk.sum(),
+                    [p_h_los, p_l_los, p_h_obs, p_l_obs],
+                    retain_graph=False,
+                    create_graph=False,
+                    allow_unused=True,
+                )
+                g_h_los = torch.zeros_like(p_h_los) if g_h_los is None else g_h_los.detach().clamp(-2.0, 2.0)
+                g_l_los = torch.zeros_like(p_l_los) if g_l_los is None else g_l_los.detach().clamp(-2.0, 2.0)
+                g_h_obs = torch.zeros_like(p_h_obs) if g_h_obs is None else g_h_obs.detach().clamp(-2.0, 2.0)
+                g_l_obs = torch.zeros_like(p_l_obs) if g_l_obs is None else g_l_obs.detach().clamp(-2.0, 2.0)
+                topo_lin = (vals_risk[:, 0].detach(), g_h_los, vals_risk[:, 1].detach(), g_l_los)
+                obs_lin = (vals_risk[:, 2].detach(), g_h_obs, vals_risk[:, 3].detach(), g_l_obs)
+                pure_rgb_obs_fallback = 1.0
+            elif need_topo:
+                topo_lin = self._compute_rti_topo_linearization(
                     p_ref_hf, p_ref_lf, scenarios, hf_idx, probe_fn, z_t, history
                 )
-                topo_lin = (m0_hf, g_hf, m0_lf, g_lf)
-
-            # Pure-RGB fallback: when depth is unavailable/invalid, linearize pointwise 1-Lipschitz SDF
-            obs_lin = None
-            if obs_pts is None and probe_fn is not None and scenarios is not None:
-                d0_hf, g_obs_hf, d0_lf, g_obs_lf = self._compute_rti_point_safety_linearization(
+            elif need_obs_rti:
+                obs_lin = self._compute_rti_point_safety_linearization(
                     p_ref_hf, p_ref_lf, scenarios, probe_fn, z_t, history
                 )
-                obs_lin = (d0_hf, g_obs_hf, d0_lf, g_obs_lf)
                 pure_rgb_obs_fallback = 1.0
 
+            # Zero-allocation lightweight Adam-style inner solver (faster than torch.optim.Adam per tick)
             j_hf = j_init_hf.clone().detach().requires_grad_(True)
             j_lf = j_init_lf.clone().detach().requires_grad_(True)
-            optimizer = torch.optim.Adam([j_hf, j_lf], lr=self.step_size)
+            m_hf = torch.zeros_like(j_hf)
+            v_hf = torch.zeros_like(j_hf)
+            m_lf = torch.zeros_like(j_lf)
+            v_lf = torch.zeros_like(j_lf)
+            beta1, beta2, eps = 0.85, 0.99, 1e-6
 
-            for _ in range(self.opt_iters):
-                optimizer.zero_grad()
+            for it in range(1, self.opt_iters + 1):
                 pts_hf, acc_hf, pts_lf, acc_lf, _, _ = self._rollout_two_phase(p0, v0, a0, j_hf, j_lf)
 
                 loss_track = (
@@ -508,8 +557,13 @@ class TemporalCascadedMPCExecutor(nn.Module):
                     )
                 elif obs_lin is not None:
                     d0_hf, g_obs_hf, d0_lf, g_obs_lf = obs_lin
-                    d_lin_hf = d0_hf + ((pts_hf[:, -1] - p_ref_hf) * g_obs_hf).sum(dim=-1)
-                    d_lin_lf = d0_lf + ((pts_lf[:, -1] - p_ref_lf) * g_obs_lf).sum(dim=-1)
+                    # Enforce 1-Lipschitz supporting hyperplane across ALL HF steps (prevents corner-cutting)
+                    d_lin_hf = d0_hf.unsqueeze(1) + (
+                        (pts_hf - p_ref_hf.unsqueeze(1)) * g_obs_hf.unsqueeze(1)
+                    ).sum(dim=-1)
+                    d_lin_lf = d0_lf.unsqueeze(1) + (
+                        (pts_lf - p_ref_lf.unsqueeze(1)) * g_obs_lf.unsqueeze(1)
+                    ).sum(dim=-1)
                     loss_obs = (
                         self.w_obs_hf * torch.relu(self.safety_margin_hf - d_lin_hf).pow(2).mean()
                         + self.w_obs_lf * torch.relu(self.safety_margin_lf - d_lin_lf).pow(2).mean()
@@ -528,8 +582,17 @@ class TemporalCascadedMPCExecutor(nn.Module):
 
                 loss_reg = self.w_jerk_reg * (j_hf.pow(2).mean() + 1.5 * j_lf.pow(2).mean())
                 total_loss = loss_track + loss_phys + loss_obs + loss_topo + loss_reg
-                total_loss.backward()
-                optimizer.step()
+                g_j_hf, g_j_lf = torch.autograd.grad(total_loss, [j_hf, j_lf])
+                bc1 = 1.0 - (beta1 ** it)
+                bc2 = 1.0 - (beta2 ** it)
+                with torch.no_grad():
+                    m_hf.mul_(beta1).add_(g_j_hf, alpha=1.0 - beta1)
+                    v_hf.mul_(beta2).addcmul_(g_j_hf, g_j_hf, value=1.0 - beta2)
+                    j_hf.addcdiv_(m_hf / bc1, (v_hf / bc2).sqrt().add_(eps), value=-self.step_size)
+
+                    m_lf.mul_(beta1).add_(g_j_lf, alpha=1.0 - beta1)
+                    v_lf.mul_(beta2).addcmul_(g_j_lf, g_j_lf, value=1.0 - beta2)
+                    j_lf.addcdiv_(m_lf / bc1, (v_lf / bc2).sqrt().add_(eps), value=-self.step_size)
 
         with torch.no_grad():
             pts_hf, acc_hf, pts_lf, acc_lf, _, _ = self._rollout_two_phase(p0, v0, a0, j_hf, j_lf)
