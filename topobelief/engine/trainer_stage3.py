@@ -351,7 +351,6 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
         if val_loader is not None:
             cal = self.calibrate_on_validation(val_loader, steps=calibration_steps)
             self.logger.log(
-                stage=self.stage_name,
                 split="calibration",
                 step=self.global_step,
                 metrics=cal,
