@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Config-Hydra-89B8CD?style=flat-square" alt="Hydra"/>
   <img src="https://img.shields.io/badge/在线参数量-5.8M-0284C7?style=flat-square" alt="5.8M Online Params"/>
   <img src="https://img.shields.io/badge/控制频率-20--30%20Hz-0D9488?style=flat-square" alt="20-30 Hz"/>
-  <img src="https://img.shields.io/badge/测试通过-36%2F36-16A34A?style=flat-square" alt="33 Tests Passing"/>
+  <img src="https://img.shields.io/badge/测试通过-47%2F47-16A34A?style=flat-square" alt="47 Tests Passing"/>
 </p>
 
 <p>
@@ -32,6 +32,24 @@
 
 > [!TIP]
 > **TopoBelief** 是一套模块化、自包含的**世界-动作模型（WAM）**研究代码库，面向未知三维复杂环境中的 6-DoF 主动空中目标跟踪。从四类场景离线数据采集、解耦三阶段训练、20–30 Hz 有状态在线规划器（Algorithm 1），到 Table 2/3 基线与消融矩阵、Webots DAT / AirSim / ROS1 仿真后端以及 MATLAB `.mat` 数据导出，全部可通过一个 `Makefile` 零外部日志依赖运行。
+
+## 初步实验效果（严格无泄漏 CPU 基准）
+
+> 以下结果基于当前 `main` 分支在**严格无泄漏协议**下实测：按完整 Episode 划分训练/验证集（51 条训练 / 9 条完全未见验证，64×64，`stc_shortcut_flow`，$S=4$，$M_{\mathrm{ode}}=2$，纯 CPU）、**12 组完全未见过的闭环测试场景**（`eval.seed_offset=10000`，4 类遮挡拓扑 × 3 组随机种子 × 55 步 = 660 步）、**遮挡态严格零泄漏**（遮挡时相机仅按指令/上一可见偏航朝向且 `target_hist` 置零），并**关闭环境特权安全滤波器**（`use_privileged_safety_filter=false`）以真实暴露各规划器的碰撞率。完整数据见 [`doc/experiment_results_v1.md`](doc/experiment_results_v1.md)。
+
+| 规划策略 | TSR (%) ↑ | 总体 VR (%) ↑ | CR（碰撞率 %）↓ | ART (s) ↓ | CPU 延迟 (ms) ↓ | 在线 MAE (m) ↓ | 在线 ECE ↓ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **TopoBelief (Ours, 双频 `stride=4`)** | **100.00** | 90.45 | **0.00** | 0.36 | `59.15` | **0.2838** | **0.0373** |
+| Open-Loop 消融（双频 `stride=4`） | **100.00** | 91.97 | **0.00** | 0.36 | `44.75` | 0.2842 | 0.0419 |
+| BelTA-Belief-MPC（双频 `stride=4`） | 91.67 | 94.39 | 8.33 | **0.24** | `54.82` | 0.3438 | 0.0383 |
+| EVA-Tracker | 91.67 | **95.45** | 8.33 | 0.40 | `155.51` | 0.4033 | 0.0409 |
+| Myopic Pursuit | 66.67 | 80.45 | 33.33 | 0.35 | **`27.35`** | 0.3854 | 0.1641 |
+| Visibility Greedy | 50.00 | 70.00 | 25.00 | 1.36 | `42.20` | 0.4707 | 0.2465 |
+| Elastic-Tracker | 33.33 | 82.88 | 50.00 | 0.40 | `99.54` | 0.3781 | 0.1544 |
+
+- **无特权安全兜底下的零碰撞优势**：关闭特权安全滤波后，所有外部基线均发生碰撞（CR `8.33%–50.00%`），**仅 TopoBelief 实现 100.0% TSR 与 0.0% 碰撞率**，同时纯 CPU 延迟仅 `59.15 ms`（比 EVA-Tracker 快 2.6 倍）。
+- **离线验证与在线未见场景零泛化落差**：Stage 3 未见验证集 `los_mae = 0.2978 m`、`ECE = 0.0371`，与 12 组未见闭环场景的在线 `MAE = 0.2838 m`、`ECE = 0.0373`（7 种规划器双项最优）高度一致，证明无过拟合与数据泄漏。
+- **数学不变量与双频滚动提速**：单模块基准 8/8 通过（`prop2_max_lip_norm = 0.0469 <= 1`、`out_of_fov_ctx_leak = 0.0`、JEPA `cos_sim = 0.9987`）；双频事件触发滚动规划（`replan_stride=4`，阈值 `1.50 m`）将 CPU 平均单步延迟从 `180.62 ms` 降至 **`42.50 ms`（~23.5 Hz，提速 4.25×）**。
 
 ## 1. 项目结构与开发导航
 

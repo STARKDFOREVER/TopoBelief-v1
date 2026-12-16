@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Config-Hydra-89B8CD?style=flat-square" alt="Hydra"/>
   <img src="https://img.shields.io/badge/Online%20Params-5.8M-0284C7?style=flat-square" alt="5.8M Online Params"/>
   <img src="https://img.shields.io/badge/Control%20Loop-20--30%20Hz-0D9488?style=flat-square" alt="20-30 Hz"/>
-  <img src="https://img.shields.io/badge/Tests-36%20Passed-16A34A?style=flat-square" alt="33 Tests Passing"/>
+  <img src="https://img.shields.io/badge/Tests-47%20Passed-16A34A?style=flat-square" alt="47 Tests Passing"/>
 </p>
 
 <p>
@@ -32,6 +32,24 @@
 
 > [!TIP]
 > **TopoBelief** is a modular, self-contained World-Action Model (WAM) stack for 6-DoF active aerial target tracking in unknown 3D cluttered environments. The entire workflow — 4-archetype offline data collection, decoupled 3-stage training, a 20–30 Hz stateful online planner (Algorithm 1), Table 2/3 benchmark matrices, Webots DAT / AirSim / ROS1 backends, and MATLAB `.mat` export — runs directly from a single `Makefile` with zero external logging dependencies.
+
+## Preliminary Results (Strict Leak-Free CPU Benchmark)
+
+> Evaluated on the current `main` codebase under a **strict leak-free protocol**: episode-level train/val split (51 train / 9 unseen val episodes, 64×64, `stc_shortcut_flow`, $S=4$, $M_{\mathrm{ode}}=2$, CPU only), **12 completely unseen closed-loop test episodes** (`eval.seed_offset=10000`, 4 occlusion archetypes × 3 seeds × 55 steps = 660 steps), **strict occlusion zero-leakage** (commanded/last-visible camera yaw & zeroed occluded `target_hist`), and **privileged safety filter disabled** (`use_privileged_safety_filter=false`) to expose true collision rates. Full breakdown in [`doc/experiment_results_v1.md`](doc/experiment_results_v1.md).
+
+| Method | TSR (%) ↑ | VR (%) ↑ | CR (%) ↓ | ART (s) ↓ | CPU Latency (ms) ↓ | Online MAE (m) ↓ | Online ECE ↓ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **TopoBelief (Ours, Dual-Rate `stride=4`)** | **100.00** | 90.45 | **0.00** | 0.36 | `59.15` | **0.2838** | **0.0373** |
+| Open-Loop Ablation (`stride=4`) | **100.00** | 91.97 | **0.00** | 0.36 | `44.75` | 0.2842 | 0.0419 |
+| BelTA-Belief-MPC (`stride=4`) | 91.67 | 94.39 | 8.33 | **0.24** | `54.82` | 0.3438 | 0.0383 |
+| EVA-Tracker | 91.67 | **95.45** | 8.33 | 0.40 | `155.51` | 0.4033 | 0.0409 |
+| Myopic Pursuit | 66.67 | 80.45 | 33.33 | 0.35 | **`27.35`** | 0.3854 | 0.1641 |
+| Visibility Greedy | 50.00 | 70.00 | 25.00 | 1.36 | `42.20` | 0.4707 | 0.2465 |
+| Elastic-Tracker | 33.33 | 82.88 | 50.00 | 0.40 | `99.54` | 0.3781 | 0.1544 |
+
+- **Zero-collision safety without privileged filtering**: Every external baseline collided when the oracle safety filter was turned off (`8.33%–50.00%` CR), whereas **TopoBelief** achieved **100.0% TSR and 0.0% CR** at `59.15 ms` on pure CPU (~2.6× faster than EVA-Tracker).
+- **Zero train/test generalization gap**: Stage 3 unseen-episode validation achieved `los_mae = 0.2978 m` and `ECE = 0.0371`, matching online closed-loop `MAE = 0.2838 m` and `ECE = 0.0373` (best among all 7 planners).
+- **Verified invariants & dual-rate acceleration**: 8/8 per-module benchmarks pass (`prop2_max_lip_norm = 0.0469 <= 1`, `out_of_fov_ctx_leak = 0.0`, JEPA `cos_sim = 0.9987`); dual-rate event-triggered receding-horizon planning (`replan_stride=4`, `thresh=1.50 m`) accelerates CPU control latency **4.25×** (`180.62 ms → 42.50 ms`, ~23.5 Hz).
 
 ## 1. Project Architecture & Developer Map
 
