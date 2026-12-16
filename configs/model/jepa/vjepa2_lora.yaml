@@ -6,6 +6,9 @@ encoder:
   backbone_variant: vjepa2_vit_large
   vjepa2_local_dir: third_party/vjepa2
   vjepa2_ckpt_path: null
+  use_modelscope: true
+  modelscope_model_id: facebook/vjepa2-vitg-fpc64-384
+  modelscope_cache_dir: null
   freeze_backbone: false
   finetune_mode: lora            # options: freeze | lora | last_k | full
   lora_rank: 8

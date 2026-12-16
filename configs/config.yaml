@@ -35,5 +35,8 @@ online:
   num_scenarios: 16
   ode_steps: 4
   rate_hz: 25.0
+  replan_stride: 1
+  replan_pos_err_thresh: 0.75
+  replan_on_visibility_change: true
 
 log_dir: logs

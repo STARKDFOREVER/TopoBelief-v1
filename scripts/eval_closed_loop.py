@@ -92,6 +92,9 @@ def build_pipeline(cfg: DictConfig) -> TopoBeliefOnlinePipeline:
         num_scenarios=int(cfg.online.num_scenarios),
         ode_steps=int(cfg.online.ode_steps),
         device=str(cfg.device),
+        replan_stride=int(cfg.online.get("replan_stride", 1)),
+        replan_pos_err_thresh=float(cfg.online.get("replan_pos_err_thresh", 0.75)),
+        replan_on_visibility_change=bool(cfg.online.get("replan_on_visibility_change", True)),
     )
 
 

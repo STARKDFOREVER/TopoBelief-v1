@@ -280,3 +280,127 @@ def test_stage3_joint_cover_conformal_calibration(tmp_path) -> None:
     assert 0.0 <= cal["alpha_cover"] <= 1.0
     payload = trainer.build_checkpoint_payload()
     assert "calibration" in payload and "conformal_q90" in payload["calibration"]
+
+
+def test_modelscope_resolver_and_hf_vjepa2_forward(tmp_path, monkeypatch):
+    """Verify ModelScope snapshot resolution and HF/ModelScope V-JEPA 2 pixel_values_videos forward."""
+    import sys
+    import types
+    import torch
+    import torch.nn as nn
+    from topobelief.models.jepa.rgbd_jepa import UpstreamJEPABackboneHub
+
+    fake_dir = tmp_path / "ms_dinov3"
+    fake_dir.mkdir()
+    captured = {}
+
+    fake_ms = types.ModuleType("modelscope")
+    def _fake_download(repo_id, cache_dir=None):
+        captured["repo_id"] = repo_id
+        captured["cache_dir"] = cache_dir
+        return str(fake_dir)
+    fake_ms.snapshot_download = _fake_download
+    monkeypatch.setitem(sys.modules, "modelscope", fake_ms)
+    monkeypatch.delitem(sys.modules, "modelscope.hub.snapshot_download", raising=False)
+    monkeypatch.delitem(sys.modules, "modelscope.hub", raising=False)
+
+    resolved = UpstreamJEPABackboneHub._resolve_modelscope_dir(
+        "dinov3", "dinov3_vits16", modelscope_model_id=None, cache_dir=str(tmp_path)
+    )
+    assert resolved == str(fake_dir)
+    assert captured["repo_id"] == "facebook/dinov3-vits16-pretrain-lvd1689m"
+    assert captured["cache_dir"] == str(tmp_path)
+
+    # Verify HF/ModelScope-style V-JEPA 2 encoder (with `.config` & `pixel_values_videos`)
+    class _FakeHFVJEPA2(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.config = types.SimpleNamespace(hidden_size=32, patch_size=16)
+            self.tubelet_size = 2
+            self.proj = nn.Linear(3, 32)
+
+        def forward(self, pixel_values_videos):
+            # Expect [B, T, C, H, W]
+            B, T, C, H, W = pixel_values_videos.shape
+            T_eff = T // 2
+            Hp, Wp = H // 16, W // 16
+            toks = torch.zeros(B, T_eff * Hp * Wp, 32, device=pixel_values_videos.device)
+            return types.SimpleNamespace(last_hidden_state=toks)
+
+    hub = UpstreamJEPABackboneHub(
+        backbone="vjepa2",
+        external_encoder=_FakeHFVJEPA2(),
+        finetune_mode="freeze",
+        embed_dim=64,
+        patch_size=16,
+    )
+    rgb = torch.rand(1, 4, 3, 64, 64)
+    mask = torch.ones(1, 4, 1, 64, 64)
+    fmap = hub(rgb, mask)
+    assert fmap.shape == (1, 4, 64, 4, 4)
+    assert torch.isfinite(fmap).all()
+
+
+def test_dual_rate_event_triggered_receding_horizon_pipeline():
+    """Verify dual-rate replanning skips slow loop on nominal steps and overrides on events."""
+    import torch
+    from hydra import compose, initialize_config_dir
+    import os
+    from topobelief.core.types import ObservationHistory
+    from topobelief.engine.online_pipeline import TopoBeliefOnlinePipeline
+    from topobelief.models.world_model import TopoBeliefWorldModel
+
+    config_dir = os.path.abspath("configs")
+    with initialize_config_dir(config_dir=config_dir, version_base=None):
+        cfg = compose(
+            config_name="config",
+            overrides=[
+                "model/flow=stc_shortcut_flow",
+                "data.img_height=64",
+                "data.img_width=64",
+                "device=cpu",
+            ],
+        )
+    wm = TopoBeliefWorldModel.from_config(cfg, include_teacher=False, include_evidence=True)
+    pipe = TopoBeliefOnlinePipeline(
+        world_model=wm,
+        num_scenarios=2,
+        ode_steps=2,
+        device="cpu",
+        replan_stride=4,
+        replan_pos_err_thresh=10.0,
+        replan_on_visibility_change=True,
+    )
+
+    def _make_hist(vis: float = 1.0, target_xyz=(3.0, 0.0, 1.0)) -> ObservationHistory:
+        B, T, H, W = 1, 4, 64, 64
+        cam_poses = torch.eye(4).view(1, 1, 4, 4).repeat(B, T, 1, 1)
+        K = torch.tensor([[64.0, 0.0, 32.0], [0.0, 64.0, 32.0], [0.0, 0.0, 1.0]]).view(1, 3, 3)
+        t_pos = torch.zeros(B, T, 7, dtype=torch.float32)
+        t_pos[..., :3] = torch.tensor(target_xyz, dtype=torch.float32)
+        return ObservationHistory(
+            rgb=torch.rand(B, T, 3, H, W),
+            depth=torch.full((B, T, 1, H, W), 5.0),
+            cam_poses=cam_poses,
+            cam_intrinsics=K,
+            observer_state=torch.zeros(B, 9),
+            target_hist=t_pos,
+            target_valid=torch.full((B, T), vis > 0.5, dtype=torch.bool),
+            dynamic_mask=torch.zeros(B, T, 1, H, W),
+        )
+
+    # Step 0: init -> must replan
+    _, t0 = pipe.step(_make_hist(vis=1.0))
+    assert t0["replanned"] == 1.0
+    # Steps 1, 2, 3: nominal -> fast receding-horizon execution (no slow-loop replan)
+    for _ in range(3):
+        _, ti = pipe.step(_make_hist(vis=1.0))
+        assert ti["replanned"] == 0.0
+        assert ti["plan_ms"] == 0.0
+        assert ti["flow_ms"] == 0.0
+    # Step 4: periodic stride boundary -> must replan
+    _, t4 = pipe.step(_make_hist(vis=1.0))
+    assert t4["replanned"] == 1.0
+    # Step 5: sudden occlusion transition (1.0 -> 0.0) -> immediate event-triggered replan
+    _, t5 = pipe.step(_make_hist(vis=0.0))
+    assert t5["replanned"] == 1.0

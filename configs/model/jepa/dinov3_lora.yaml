@@ -6,6 +6,9 @@ encoder:
   backbone_variant: facebook/dinov3-vitb16-pretrain-lvd1689m
   dinov3_local_dir: null
   dinov3_ckpt_path: null
+  use_modelscope: true
+  modelscope_model_id: facebook/dinov3-vitb16-pretrain-lvd1689m
+  modelscope_cache_dir: null
   freeze_backbone: false
   finetune_mode: lora            # options: freeze | lora | last_k | full
   lora_rank: 8

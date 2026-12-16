@@ -42,6 +42,26 @@ from topobelief.models.jepa.lora import (
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 
+# Official Meta mirrors on ModelScope (fast download in China / Asia-Pacific)
+DEFAULT_MODELSCOPE_IDS: Dict[str, Dict[str, str]] = {
+    "dinov3": {
+        "default": "facebook/dinov3-vitb16-pretrain-lvd1689m",
+        "dinov3_vits16": "facebook/dinov3-vits16-pretrain-lvd1689m",
+        "dinov3_vitb16": "facebook/dinov3-vitb16-pretrain-lvd1689m",
+    },
+    "vjepa2": {
+        "default": "facebook/vjepa2-vitg-fpc64-384",
+        "vjepa2_vit_giant": "facebook/vjepa2-vitg-fpc64-384",
+        "vjepa2_ac_vit_giant": "facebook/vjepa2-vitg-fpc64-384",
+        "vjepa2_vit_large": "facebook/vjepa2-vitl-fpc64-256",
+    },
+    "dinov2": {
+        "default": "facebook/dinov2-small",
+        "dinov2_vits14": "facebook/dinov2-small",
+        "dinov2_vitb14": "facebook/dinov2-base",
+    },
+}
+
 
 class ZeroInitGeometricAdapter(nn.Module):
     """Zero-initialized FiLM geometric adapter injecting ego-canonicalized 6D Plucker rays
@@ -178,6 +198,9 @@ class UpstreamJEPABackboneHub(nn.Module):
         dinov2_ckpt_path: Optional[str] = None,
         dinov3_local_dir: Optional[str] = None,
         dinov3_ckpt_path: Optional[str] = None,
+        use_modelscope: bool = True,
+        modelscope_model_id: Optional[str] = None,
+        modelscope_cache_dir: Optional[str] = None,
         freeze_backbone: bool = True,
         finetune_mode: Optional[str] = None,
         lora_rank: int = 8,
@@ -209,18 +232,37 @@ class UpstreamJEPABackboneHub(nn.Module):
             "img_std", torch.tensor(IMAGENET_STD, dtype=torch.float32).view(1, 3, 1, 1)
         )
 
+        self.use_modelscope = bool(use_modelscope)
+        self.modelscope_model_id = modelscope_model_id
+        self.modelscope_cache_dir = modelscope_cache_dir
+
         if self.encoder_ext is None:
             if backbone == "vjepa2":
                 self.encoder_ext, self.predictor_ext = self._try_load_vjepa2(
-                    backbone_variant, vjepa2_local_dir, vjepa2_ckpt_path
+                    backbone_variant,
+                    vjepa2_local_dir,
+                    vjepa2_ckpt_path,
+                    use_modelscope=self.use_modelscope,
+                    modelscope_model_id=self.modelscope_model_id,
+                    modelscope_cache_dir=self.modelscope_cache_dir,
                 )
             elif backbone in ("dino_wm", "dinov2"):
                 self.encoder_ext = self._try_load_dinov2(
-                    backbone_variant, dinov2_local_dir, dinov2_ckpt_path
+                    backbone_variant,
+                    dinov2_local_dir,
+                    dinov2_ckpt_path,
+                    use_modelscope=self.use_modelscope,
+                    modelscope_model_id=self.modelscope_model_id,
+                    modelscope_cache_dir=self.modelscope_cache_dir,
                 )
             elif backbone == "dinov3":
                 self.encoder_ext = self._try_load_dinov3(
-                    backbone_variant, dinov3_local_dir, dinov3_ckpt_path
+                    backbone_variant,
+                    dinov3_local_dir,
+                    dinov3_ckpt_path,
+                    use_modelscope=self.use_modelscope,
+                    modelscope_model_id=self.modelscope_model_id,
+                    modelscope_cache_dir=self.modelscope_cache_dir,
                 )
 
         self.is_upstream_loaded = self.encoder_ext is not None
@@ -300,73 +342,148 @@ class UpstreamJEPABackboneHub(nn.Module):
         return merge_lora_weights(self.encoder_ext)
 
     @staticmethod
+    def _resolve_modelscope_dir(
+        backbone_family: str,
+        variant: str,
+        modelscope_model_id: Optional[str] = None,
+        cache_dir: Optional[str] = None,
+    ) -> Optional[str]:
+        """Download or locate a pretrained backbone snapshot from ModelScope.
+
+        中文说明：
+        - 作用：通过 ModelScope `snapshot_download` 获取 DINOv3 / V-JEPA 2 / DINOv2 预训练权重本地目录。
+        - 输入：`backbone_family`、`variant`、`modelscope_model_id`、`cache_dir`。
+        - 输出：下载后的本地快照目录路径，失败或未安装 `modelscope` 时返回 `None`。
+        """
+        family_map = DEFAULT_MODELSCOPE_IDS.get(backbone_family, {})
+        repo_id = modelscope_model_id
+        if not repo_id:
+            if "/" in variant:
+                repo_id = variant
+            else:
+                repo_id = family_map.get(variant, family_map.get("default"))
+        if not repo_id:
+            return None
+        try:
+            try:
+                from modelscope.hub.snapshot_download import snapshot_download  # type: ignore
+            except Exception:
+                from modelscope import snapshot_download  # type: ignore
+            kwargs = {"cache_dir": cache_dir} if cache_dir else {}
+            local_path = snapshot_download(repo_id, **kwargs)
+            return str(local_path) if local_path and Path(local_path).exists() else None
+        except Exception:
+            return None
+
+    @staticmethod
+    def _load_transformers_automodel(model_dir_or_id: str) -> Optional[nn.Module]:
+        """Load a HuggingFace/ModelScope-format vision/video backbone via `AutoModel`."""
+        try:
+            from transformers import AutoModel  # type: ignore
+
+            return AutoModel.from_pretrained(model_dir_or_id)
+        except Exception:
+            return None
+
+    @staticmethod
     def _try_load_vjepa2(
         variant: str,
         local_dir: Optional[str],
         ckpt_path: Optional[str],
+        use_modelscope: bool = True,
+        modelscope_model_id: Optional[str] = None,
+        modelscope_cache_dir: Optional[str] = None,
     ) -> Tuple[Optional[nn.Module], Optional[nn.Module]]:  # pragma: no cover
-        """Execute `_try_load_vjepa2`.
+        """Load V-JEPA 2 from local repo/HF dir, ModelScope, HuggingFace, or torch.hub."""
+        encoder: Optional[nn.Module] = None
+        predictor: Optional[nn.Module] = None
 
-        中文说明：
-        - 作用：实现 `UpstreamJEPABackboneHub._try_load_vjepa2` 功能逻辑。
-        - 输入：`variant` (str)、`local_dir` (Optional[str])、`ckpt_path` (Optional[str])。
-        - 输出：`Tuple[Optional[nn.Module], Optional[nn.Module]]` 类型结果。
-        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
-        """
-        try:
-            if local_dir and Path(local_dir).exists():
-                if str(local_dir) not in sys.path:
-                    sys.path.insert(0, str(local_dir))
-                loaded = torch.hub.load(str(local_dir), variant, source="local", pretrained=False)
-            else:
+        # 1) Local directory (either HF/ModelScope snapshot or Meta torch.hub clone)
+        if local_dir and Path(local_dir).exists():
+            if (Path(local_dir) / "config.json").exists():
+                encoder = UpstreamJEPABackboneHub._load_transformers_automodel(str(local_dir))
+            if encoder is None:
+                try:
+                    if str(local_dir) not in sys.path:
+                        sys.path.insert(0, str(local_dir))
+                    loaded = torch.hub.load(str(local_dir), variant, source="local", pretrained=False)
+                    if isinstance(loaded, (tuple, list)) and len(loaded) >= 2:
+                        encoder, predictor = loaded[0], loaded[1]
+                    else:
+                        encoder, predictor = loaded, None
+                except Exception:
+                    encoder, predictor = None, None
+
+        # 2) ModelScope snapshot (e.g. facebook/vjepa2-vitg-fpc64-384)
+        if encoder is None and use_modelscope:
+            ms_dir = UpstreamJEPABackboneHub._resolve_modelscope_dir(
+                "vjepa2", variant, modelscope_model_id, modelscope_cache_dir
+            )
+            if ms_dir is not None:
+                encoder = UpstreamJEPABackboneHub._load_transformers_automodel(ms_dir)
+
+        # 3) HuggingFace transformers direct repo ID
+        if encoder is None and "/" in variant:
+            encoder = UpstreamJEPABackboneHub._load_transformers_automodel(variant)
+
+        # 4) Official Meta torch.hub fallback
+        if encoder is None:
+            try:
                 loaded = torch.hub.load("facebookresearch/vjepa2", variant)
-            if isinstance(loaded, (tuple, list)) and len(loaded) >= 2:
-                encoder, predictor = loaded[0], loaded[1]
-            else:
-                encoder, predictor = loaded, None
+                if isinstance(loaded, (tuple, list)) and len(loaded) >= 2:
+                    encoder, predictor = loaded[0], loaded[1]
+                else:
+                    encoder, predictor = loaded, None
+            except Exception:
+                return None, None
 
-            if ckpt_path and Path(ckpt_path).exists():
-                sd = torch.load(ckpt_path, map_location="cpu")
-                enc_key = "target_encoder" if "target_encoder" in sd else "encoder"
-                if enc_key in sd:
-                    clean_enc = {
-                        k.replace("module.", "").replace("backbone.", ""): v
-                        for k, v in sd[enc_key].items()
-                    }
-                    encoder.load_state_dict(clean_enc, strict=False)
-                if predictor is not None and "predictor" in sd:
-                    clean_pred = {
-                        k.replace("module.", "").replace("backbone.", ""): v
-                        for k, v in sd["predictor"].items()
-                    }
-                    predictor.load_state_dict(clean_pred, strict=False)
-            return encoder, predictor
-        except Exception:
-            return None, None
+        if encoder is not None and ckpt_path and Path(ckpt_path).exists():
+            sd = torch.load(ckpt_path, map_location="cpu")
+            enc_key = "target_encoder" if "target_encoder" in sd else "encoder"
+            if enc_key in sd:
+                clean_enc = {
+                    k.replace("module.", "").replace("backbone.", ""): v
+                    for k, v in sd[enc_key].items()
+                }
+                encoder.load_state_dict(clean_enc, strict=False)
+            if predictor is not None and "predictor" in sd:
+                clean_pred = {
+                    k.replace("module.", "").replace("backbone.", ""): v
+                    for k, v in sd["predictor"].items()
+                }
+                predictor.load_state_dict(clean_pred, strict=False)
+        return encoder, predictor
 
     @staticmethod
     def _try_load_dinov2(
         variant: str,
         local_dir: Optional[str] = None,
         ckpt_path: Optional[str] = None,
+        use_modelscope: bool = True,
+        modelscope_model_id: Optional[str] = None,
+        modelscope_cache_dir: Optional[str] = None,
     ) -> Optional[nn.Module]:  # pragma: no cover
-        """Load DINOv2 from local repo, HuggingFace transformers, official torch.hub, or timm."""
+        """Load DINOv2 from local dir, ModelScope, HuggingFace transformers, torch.hub, or timm."""
         model: Optional[nn.Module] = None
         if local_dir and Path(local_dir).exists():
-            try:
-                if str(local_dir) not in sys.path:
-                    sys.path.insert(0, str(local_dir))
-                hub_name = variant if variant.startswith("dinov2_") else "dinov2_vits14"
-                model = torch.hub.load(str(local_dir), hub_name, source="local", pretrained=False)
-            except Exception:
-                model = None
+            if (Path(local_dir) / "config.json").exists():
+                model = UpstreamJEPABackboneHub._load_transformers_automodel(str(local_dir))
+            if model is None:
+                try:
+                    if str(local_dir) not in sys.path:
+                        sys.path.insert(0, str(local_dir))
+                    hub_name = variant if variant.startswith("dinov2_") else "dinov2_vits14"
+                    model = torch.hub.load(str(local_dir), hub_name, source="local", pretrained=False)
+                except Exception:
+                    model = None
+        if model is None and use_modelscope:
+            ms_dir = UpstreamJEPABackboneHub._resolve_modelscope_dir(
+                "dinov2", variant, modelscope_model_id, modelscope_cache_dir
+            )
+            if ms_dir is not None:
+                model = UpstreamJEPABackboneHub._load_transformers_automodel(ms_dir)
         if model is None and ("/" in variant or variant.startswith("facebook/dinov2")):
-            try:
-                from transformers import AutoModel  # type: ignore
-
-                model = AutoModel.from_pretrained(variant)
-            except Exception:
-                model = None
+            model = UpstreamJEPABackboneHub._load_transformers_automodel(variant)
         if model is None:
             try:
                 dino_name = variant if variant.startswith("dinov2_") else "dinov2_vits14"
@@ -393,41 +510,42 @@ class UpstreamJEPABackboneHub(nn.Module):
         variant: str,
         local_dir: Optional[str] = None,
         ckpt_path: Optional[str] = None,
+        use_modelscope: bool = True,
+        modelscope_model_id: Optional[str] = None,
+        modelscope_cache_dir: Optional[str] = None,
     ) -> Optional[nn.Module]:  # pragma: no cover
-        """Load DINOv3 from local repo, torch.hub, HuggingFace transformers, or timm.
-
-        中文说明：
-        - 作用：实现 `UpstreamJEPABackboneHub._try_load_dinov3` 功能逻辑。
-        - 输入：`variant` (str)、`local_dir` (Optional[str])、`ckpt_path` (Optional[str])。
-        - 输出：`Optional[nn.Module]` 类型结果。
-        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
-        """
+        """Load DINOv3 from local dir, ModelScope, HuggingFace transformers, torch.hub, or timm."""
         model: Optional[nn.Module] = None
-        # 1) Local torch.hub repo (facebookresearch/dinov3 clone)
+        # 1) Local directory (HF/ModelScope snapshot or torch.hub clone)
         if local_dir and Path(local_dir).exists():
-            try:
-                if str(local_dir) not in sys.path:
-                    sys.path.insert(0, str(local_dir))
-                hub_name = variant.split("/")[-1]
-                model = torch.hub.load(str(local_dir), hub_name, source="local", pretrained=False)
-            except Exception:
-                model = None
-        # 2) HuggingFace transformers (e.g. facebook/dinov3-vitb16-pretrain-lvd1689m)
+            if (Path(local_dir) / "config.json").exists():
+                model = UpstreamJEPABackboneHub._load_transformers_automodel(str(local_dir))
+            if model is None:
+                try:
+                    if str(local_dir) not in sys.path:
+                        sys.path.insert(0, str(local_dir))
+                    hub_name = variant.split("/")[-1]
+                    model = torch.hub.load(str(local_dir), hub_name, source="local", pretrained=False)
+                except Exception:
+                    model = None
+        # 2) ModelScope snapshot (e.g. facebook/dinov3-vitb16-pretrain-lvd1689m)
+        if model is None and use_modelscope:
+            ms_dir = UpstreamJEPABackboneHub._resolve_modelscope_dir(
+                "dinov3", variant, modelscope_model_id, modelscope_cache_dir
+            )
+            if ms_dir is not None:
+                model = UpstreamJEPABackboneHub._load_transformers_automodel(ms_dir)
+        # 3) HuggingFace transformers direct repo ID
         if model is None and ("/" in variant or "dinov3" in variant.lower()):
-            try:
-                from transformers import AutoModel  # type: ignore
-
-                model = AutoModel.from_pretrained(variant)
-            except Exception:
-                model = None
-        # 3) Official torch.hub facebookresearch/dinov3
+            model = UpstreamJEPABackboneHub._load_transformers_automodel(variant)
+        # 4) Official torch.hub facebookresearch/dinov3
         if model is None:
             try:
                 hub_name = variant if variant.startswith("dinov3_") else "dinov3_vitb16"
                 model = torch.hub.load("facebookresearch/dinov3", hub_name)
             except Exception:
                 model = None
-        # 4) timm fallback
+        # 5) timm fallback
         if model is None:
             try:
                 import timm  # type: ignore
@@ -484,7 +602,17 @@ class UpstreamJEPABackboneHub(nn.Module):
                 pad_t = self.tubelet_size - (T % self.tubelet_size)
                 video_5d = torch.cat([video_5d, video_5d[:, :, -pad_t:]], dim=2)
             T_eff = video_5d.shape[2] // self.tubelet_size
-            tokens = self.encoder_ext(video_5d)
+            if hasattr(self.encoder_ext, "config"):
+                # HuggingFace / ModelScope VJEPA2Model expects [B, T, C, H, W]
+                video_btchw = video_5d.permute(0, 2, 1, 3, 4).contiguous()
+                out = self.encoder_ext(pixel_values_videos=video_btchw)
+                tokens = out.last_hidden_state if hasattr(out, "last_hidden_state") else out
+            else:
+                out = self.encoder_ext(video_5d)
+                tokens = out.last_hidden_state if hasattr(out, "last_hidden_state") else out
+            expected_tokens = T_eff * Hp * Wp
+            if tokens.shape[1] > expected_tokens:
+                tokens = tokens[:, -expected_tokens:, :]
             ext_dim = tokens.shape[-1]
             fmap_t = tokens.reshape(B, T_eff, Hp, Wp, ext_dim).permute(0, 1, 4, 2, 3)
             fmap_t = fmap_t.repeat_interleave(self.tubelet_size, dim=1)[:, :T]
@@ -548,6 +676,9 @@ class RGBDSceneEncoder(BaseSceneEncoder):
         dinov2_ckpt_path: Optional[str] = None,
         dinov3_local_dir: Optional[str] = None,
         dinov3_ckpt_path: Optional[str] = None,
+        use_modelscope: bool = True,
+        modelscope_model_id: Optional[str] = None,
+        modelscope_cache_dir: Optional[str] = None,
         freeze_backbone: bool = True,
         finetune_mode: Optional[str] = None,
         lora_rank: int = 8,
@@ -572,6 +703,9 @@ class RGBDSceneEncoder(BaseSceneEncoder):
             dinov2_ckpt_path=dinov2_ckpt_path,
             dinov3_local_dir=dinov3_local_dir,
             dinov3_ckpt_path=dinov3_ckpt_path,
+            use_modelscope=use_modelscope,
+            modelscope_model_id=modelscope_model_id,
+            modelscope_cache_dir=modelscope_cache_dir,
             freeze_backbone=freeze_backbone,
             finetune_mode=finetune_mode,
             lora_rank=lora_rank,
