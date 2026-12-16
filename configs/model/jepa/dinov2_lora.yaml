@@ -1,0 +1,14 @@
+defaults:
+  - dense_rgbd_jepa
+
+encoder:
+  backbone: dino_wm
+  backbone_variant: dinov2_vits14
+  dinov2_local_dir: null
+  dinov2_ckpt_path: null
+  freeze_backbone: false
+  finetune_mode: lora            # options: freeze | lora | last_k | full
+  lora_rank: 8
+  lora_alpha: 16.0
+  lora_dropout: 0.05
+  unfreeze_last_k: 2

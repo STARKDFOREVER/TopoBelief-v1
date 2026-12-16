@@ -1,10 +1,12 @@
-"""OT-CFM wrapper faithfully calling torchcfm matchers with target-anchored residual trajectories.
+"""OT-CFM + Logit-Normal Timing + Shortcut / Self-Consistency Flow wrapper with target-anchored residual trajectories.
 
-§4.2 目标条件化场景-轨迹耦合流（STC-Flow），集成平移不变锚点与 torchcfm OT/SB/I-CFM 求解器。
+§4.2 目标条件化场景-轨迹耦合流（STC-Flow）：集成平移不变锚点、Logit-Normal 时间采样、
+torchcfm OT/SB/I-CFM、Shortcut 自洽流蒸馏（1–2 步快速采样）与运动学一致性约束。
 """
 
 from __future__ import annotations
 
+import inspect
 from typing import Dict, Optional, Tuple
 
 import torch
@@ -28,12 +30,12 @@ except ImportError:  # pragma: no cover
 
 @FLOW_MODEL_REGISTRY.register("ot_cfm_coupled_flow")
 class OTCFMCoupledFlow(BaseCoupledFlow):
-    """Wraps `torchcfm` flow matchers (OT-CFM / I-CFM / SB-CFM) and models future target
-            trajectories as residuals anchored at the last valid observed target position p^T_{last_valid}.
+    """Wraps `torchcfm` flow matchers with logit-normal time sampling, Shortcut self-consistency distillation,
+    and RK2 midpoint / Heun / Shortcut ODE solvers.
 
     中文说明：
-    - 作用：`OTCFMCoupledFlow` 核心模块类（继承自 `BaseCoupledFlow`），负责封装对应子系统的状态管理与计算接口。
-    - 核心方法：`_pack`、`_unpack`、`_anchor_origin`、`_index_context`、`_sample_conditional_flow`、`compute_loss` 等。
+    - 作用：`OTCFMCoupledFlow` 封装耦合场景-轨迹 OT-CFM、Logit-Normal 时间采样、Shortcut 自洽流蒸馏与多步/少步 ODE 采样。
+    - 核心方法：`compute_loss`、`sample`。
     """
 
     def __init__(
@@ -49,6 +51,10 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         traj_loss_weight: float = 1.0,
         solver: str = "midpoint",
         time_sampling: str = "logit_normal",
+        shortcut_weight: float = 0.25,
+        shortcut_min_dt: float = 0.125,
+        kinematic_weight: float = 0.1,
+        traj_dt: float = 0.15,
     ) -> None:
         super().__init__()
         self.velocity_field = velocity_field
@@ -61,6 +67,13 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         self.traj_loss_weight = traj_loss_weight
         self.solver = solver
         self.time_sampling = time_sampling
+        self.shortcut_weight = float(shortcut_weight)
+        self.shortcut_min_dt = float(shortcut_min_dt)
+        self.kinematic_weight = float(kinematic_weight)
+        self.traj_dt = float(traj_dt)
+
+        sig = inspect.signature(velocity_field.forward)
+        self._supports_step_size = "step_size" in sig.parameters
 
         self.cfm = None
         if matcher_type == "ot_cfm" and ExactOptimalTransportConditionalFlowMatcher is not None:
@@ -70,27 +83,27 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         elif ConditionalFlowMatcher is not None:
             self.cfm = ConditionalFlowMatcher(sigma=sigma)
 
-    def _pack(self, scene: torch.Tensor, traj: torch.Tensor) -> torch.Tensor:
-        """Execute `_pack`.
+    def _call_vf(
+        self,
+        scene_s: torch.Tensor,
+        traj_s: torch.Tensor,
+        s: torch.Tensor,
+        z_t: LatentContext,
+        target_hist: Optional[torch.Tensor],
+        target_valid: Optional[torch.Tensor],
+        step_size: Optional[torch.Tensor] = None,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        if self._supports_step_size:
+            return self.velocity_field(
+                scene_s, traj_s, s, z_t, target_hist, target_valid, step_size=step_size
+            )
+        return self.velocity_field(scene_s, traj_s, s, z_t, target_hist, target_valid)
 
-        中文说明：
-        - 作用：实现 `OTCFMCoupledFlow._pack` 功能逻辑。
-        - 输入：`scene` (torch.Tensor)、`traj` (torch.Tensor)。
-        - 输出：`torch.Tensor` 类型结果。
-        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
-        """
+    def _pack(self, scene: torch.Tensor, traj: torch.Tensor) -> torch.Tensor:
         B = scene.shape[0]
         return torch.cat([scene.reshape(B, -1), traj.reshape(B, -1)], dim=-1)
 
     def _unpack(self, u: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
-        """Execute `_unpack`.
-
-        中文说明：
-        - 作用：实现 `OTCFMCoupledFlow._unpack` 功能逻辑。
-        - 输入：`u` (torch.Tensor)。
-        - 输出：`Tuple[torch.Tensor, torch.Tensor]` 类型结果。
-        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
-        """
         B = u.shape[0]
         s_size = self.num_scene_tokens * self.scene_dim
         scene = u[:, :s_size].reshape(B, self.num_scene_tokens, self.scene_dim)
@@ -105,14 +118,6 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         B: int,
         target_valid: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
-        """Return last valid observed target 3D position [B, 1, 3] for target-anchored residual modeling.
-
-        中文说明：
-        - 作用：实现 `OTCFMCoupledFlow._anchor_origin` 功能逻辑。
-        - 输入：`target_hist` (Optional[torch.Tensor])、`device` (torch.device)、`dtype` (torch.dtype)、`B` (int)、`target_valid` (Optional[torch.Tensor])。
-        - 输出：`torch.Tensor` 类型结果。
-        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
-        """
         if target_hist is None:
             return torch.zeros(B, 1, 3, device=device, dtype=dtype)
         if target_valid is None:
@@ -121,7 +126,7 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         valid_bool = target_valid.to(dtype=torch.bool)
         t_idx = torch.arange(T, device=target_hist.device).view(1, T).expand(B, T)
         masked_idx = torch.where(valid_bool, t_idx, torch.full_like(t_idx, -1))
-        last_valid_idx = masked_idx.max(dim=1).values  # [B], -1 if all frames occluded
+        last_valid_idx = masked_idx.max(dim=1).values
         any_valid = last_valid_idx >= 0
         safe_idx = torch.where(any_valid, last_valid_idx, torch.full_like(last_valid_idx, T - 1))
         gather_idx = safe_idx.view(B, 1, 1).expand(B, 1, 3)
@@ -129,14 +134,6 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
 
     @staticmethod
     def _index_context(z_t: LatentContext, idx: torch.Tensor) -> LatentContext:
-        """Execute `_index_context`.
-
-        中文说明：
-        - 作用：实现 `OTCFMCoupledFlow._index_context` 功能逻辑。
-        - 输入：`z_t` (LatentContext)、`idx` (torch.Tensor)。
-        - 输出：`LatentContext` 类型结果。
-        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
-        """
         return LatentContext(
             tokens=z_t.tokens[idx],
             spatial_coords=z_t.spatial_coords[idx],
@@ -159,14 +156,6 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         target_hist: Optional[torch.Tensor],
         target_valid: Optional[torch.Tensor],
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, LatentContext, Optional[torch.Tensor], Optional[torch.Tensor]]:
-        """Execute `_sample_conditional_flow`.
-
-        中文说明：
-        - 作用：实现 `OTCFMCoupledFlow._sample_conditional_flow` 功能逻辑。
-        - 输入：`u0` (torch.Tensor)、`u1` (torch.Tensor)、`z_t` (LatentContext)、`target_hist` (Optional[torch.Tensor])、`target_valid` (Optional[torch.Tensor])。
-        - 输出：`Tuple[torch.Tensor, torch.Tensor, torch.Tensor, LatentContext, Optional[torch.Tensor], Optional[torch.Tensor]]` 类型结果。
-        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
-        """
         B = u1.shape[0]
         device = u1.device
 
@@ -221,15 +210,8 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         target_hist: Optional[torch.Tensor] = None,
         target_valid: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
-        """Execute `compute_loss`.
-
-        中文说明：
-        - 作用：实现 `OTCFMCoupledFlow.compute_loss` 功能逻辑。
-        - 输入：`gt_scene_codes` (torch.Tensor)、`gt_target_trajs` (torch.Tensor)、`z_t` (LatentContext)、`target_hist` (Optional[torch.Tensor])、`target_valid` (Optional[torch.Tensor])。
-        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]` 类型结果。
-        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；按配置权重加权聚合各子项损失并返回标量总损失及分项指标字典。
-        """
         B = gt_scene_codes.shape[0]
+        device, dtype = gt_scene_codes.device, gt_scene_codes.dtype
         anchor = self._anchor_origin(
             target_hist, gt_target_trajs.device, gt_target_trajs.dtype, B, target_valid=target_valid
         )
@@ -244,16 +226,73 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
 
         scene_s, traj_s = self._unpack(ut)
         gt_v_scene, gt_v_traj = self._unpack(target_v)
-        pred_v_scene, pred_v_traj = self.velocity_field(scene_s, traj_s, t, z_a, th_a, tv_a)
+        zero_step = torch.zeros_like(t)
+        pred_v_scene, pred_v_traj = self._call_vf(
+            scene_s, traj_s, t, z_a, th_a, tv_a, step_size=zero_step
+        )
 
         loss_scene = F.mse_loss(pred_v_scene, gt_v_scene)
         loss_traj = F.mse_loss(pred_v_traj, gt_v_traj)
         total = self.scene_loss_weight * loss_scene + self.traj_loss_weight * loss_traj
-        return total, {
-            "flow/total": total.detach(),
+        metrics: Dict[str, torch.Tensor] = {
             "flow/scene_mse": loss_scene.detach(),
             "flow/traj_mse": loss_traj.detach(),
         }
+
+        if self.kinematic_weight > 0.0 and self.horizon >= 2 and self.traj_dim >= 6:
+            rem_t = (1.0 - t).view(B, 1, 1)
+            traj_x1_hat = traj_s + rem_t * pred_v_traj
+            pos_hat = traj_x1_hat[..., :3]
+            vel_hat = traj_x1_hat[..., 3:6]
+            fd_vel = (pos_hat[:, 1:] - pos_hat[:, :-1]) / max(self.traj_dt, 1e-3)
+            mid_vel = 0.5 * (vel_hat[:, 1:] + vel_hat[:, :-1])
+            loss_kin = F.smooth_l1_loss(fd_vel, mid_vel)
+            total = total + self.kinematic_weight * loss_kin
+            metrics["flow/kinematic"] = loss_kin.detach()
+
+        if self.shortcut_weight > 0.0 and self._supports_step_size:
+            cand_d = torch.tensor(
+                [self.shortcut_min_dt, min(2.0 * self.shortcut_min_dt, 0.5), 0.5],
+                device=device,
+                dtype=dtype,
+            )
+            d_idx = torch.randint(0, cand_d.numel(), (B,), device=device)
+            d_step = cand_d[d_idx]
+            d_double = (2.0 * d_step).clamp(max=1.0)
+            d_half = 0.5 * d_double
+            max_s = (1.0 - d_double).clamp(min=0.0)
+            s_sc = torch.rand(B, device=device, dtype=dtype) * max_s
+            u_sc = (1.0 - s_sc.unsqueeze(-1)) * u0 + s_sc.unsqueeze(-1) * u1
+            sc_scene, sc_traj = self._unpack(u_sc)
+
+            with torch.no_grad():
+                v1_s, v1_t = self._call_vf(
+                    sc_scene, sc_traj, s_sc, z_t, target_hist, target_valid, step_size=d_half
+                )
+                dh_s = d_half.view(B, 1, 1)
+                mid_scene = sc_scene + dh_s * v1_s
+                mid_traj = sc_traj + dh_s * v1_t
+                v2_s, v2_t = self._call_vf(
+                    mid_scene,
+                    mid_traj,
+                    (s_sc + d_half).clamp(max=1.0),
+                    z_t,
+                    target_hist,
+                    target_valid,
+                    step_size=d_half,
+                )
+                target_sc_s = 0.5 * (v1_s + v2_s)
+                target_sc_t = 0.5 * (v1_t + v2_t)
+
+            pred_sc_s, pred_sc_t = self._call_vf(
+                sc_scene, sc_traj, s_sc, z_t, target_hist, target_valid, step_size=d_double
+            )
+            loss_sc = F.mse_loss(pred_sc_s, target_sc_s) + F.mse_loss(pred_sc_t, target_sc_t)
+            total = total + self.shortcut_weight * loss_sc
+            metrics["flow/shortcut_sc"] = loss_sc.detach()
+
+        metrics["flow/total"] = total.detach()
+        return total, metrics
 
     @torch.no_grad()
     def sample(
@@ -264,14 +303,6 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         target_hist: Optional[torch.Tensor] = None,
         target_valid: Optional[torch.Tensor] = None,
     ) -> CoupledScenarios:
-        """Execute `sample`.
-
-        中文说明：
-        - 作用：执行 `OTCFMCoupledFlow.sample` 条件多模态采样。
-        - 输入：`z_t` (LatentContext)、`num_scenarios` (int)、`ode_steps` (int)、`target_hist` (Optional[torch.Tensor])、`target_valid` (Optional[torch.Tensor])。
-        - 输出：`CoupledScenarios` 类型结果。
-        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
-        """
         B = z_t.tokens.shape[0]
         device = z_t.tokens.device
         dtype = z_t.tokens.dtype
@@ -300,30 +331,51 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         scene = torch.randn(BS, self.num_scene_tokens, self.scene_dim, device=device, dtype=dtype)
         traj = torch.randn(BS, self.horizon, self.traj_dim, device=device, dtype=dtype)
 
-        dt = 1.0 / float(max(ode_steps, 1))
-        for step in range(ode_steps):
+        n_steps = max(int(ode_steps), 1)
+        dt = 1.0 / float(n_steps)
+        dt_tensor = torch.full((BS,), dt, device=device, dtype=dtype)
+        zero_step = torch.zeros((BS,), device=device, dtype=dtype)
+
+        for step in range(n_steps):
             s_cur = torch.full((BS,), step * dt, device=device, dtype=dtype)
-            vs1, vt1 = self.velocity_field(scene, traj, s_cur, z_exp, th_exp, tv_exp)
-            if self.solver == "midpoint":
+            if self.solver == "shortcut" and self._supports_step_size:
+                vs1, vt1 = self._call_vf(scene, traj, s_cur, z_exp, th_exp, tv_exp, step_size=dt_tensor)
+                scene = scene + dt * vs1
+                traj = traj + dt * vt1
+            elif self.solver == "midpoint":
+                vs1, vt1 = self._call_vf(scene, traj, s_cur, z_exp, th_exp, tv_exp, step_size=zero_step)
                 s_mid = torch.full((BS,), (step + 0.5) * dt, device=device, dtype=dtype)
-                vs_mid, vt_mid = self.velocity_field(
-                    scene + 0.5 * dt * vs1, traj + 0.5 * dt * vt1, s_mid, z_exp, th_exp, tv_exp
+                vs_mid, vt_mid = self._call_vf(
+                    scene + 0.5 * dt * vs1,
+                    traj + 0.5 * dt * vt1,
+                    s_mid,
+                    z_exp,
+                    th_exp,
+                    tv_exp,
+                    step_size=zero_step,
                 )
                 scene = scene + dt * vs_mid
                 traj = traj + dt * vt_mid
             elif self.solver == "heun":
+                vs1, vt1 = self._call_vf(scene, traj, s_cur, z_exp, th_exp, tv_exp, step_size=zero_step)
                 s_next = torch.full((BS,), min((step + 1) * dt, 1.0), device=device, dtype=dtype)
-                vs2, vt2 = self.velocity_field(
-                    scene + dt * vs1, traj + dt * vt1, s_next, z_exp, th_exp, tv_exp
+                vs2, vt2 = self._call_vf(
+                    scene + dt * vs1,
+                    traj + dt * vt1,
+                    s_next,
+                    z_exp,
+                    th_exp,
+                    tv_exp,
+                    step_size=zero_step,
                 )
                 scene = scene + 0.5 * dt * (vs1 + vs2)
                 traj = traj + 0.5 * dt * (vt1 + vt2)
             else:
+                vs1, vt1 = self._call_vf(scene, traj, s_cur, z_exp, th_exp, tv_exp, step_size=zero_step)
                 scene = scene + dt * vs1
                 traj = traj + dt * vt1
 
-        # Add last valid observed target anchor back to obtain world-frame future target trajectories
-        anchor = self._anchor_origin(target_hist, device, dtype, B, target_valid=target_valid)  # [B, 1, 3]
+        anchor = self._anchor_origin(target_hist, device, dtype, B, target_valid=target_valid)
         traj_world = traj.reshape(B, num_scenarios, self.horizon, self.traj_dim)
         traj_world[..., :3] = traj_world[..., :3] + anchor.unsqueeze(1)
 

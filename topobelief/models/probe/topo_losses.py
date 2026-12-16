@@ -1,6 +1,6 @@
 """Section 4.3 three-pillar topological losses: L_clear, L_geo, L_event (Eqs. 17-19).
 
-拓扑探针训练损失函数集合：SDF Huber 回归、临界点加权、覆盖半径正则与置信度校准损失。
+拓扑探针训练损失函数集合：边界加权 SDF Huber 回归、保守安全证书惩罚、临界点加权、覆盖半径正则与置信度校准损失。
 """
 
 from __future__ import annotations
@@ -15,10 +15,10 @@ from topobelief.core.types import ClearanceOutput
 
 
 class ClearanceCoverLoss(nn.Module):
-    """Pillar 1 (L_clear): Huber min-clearance + critical-point concentration + cover radius E[h_gamma].
+    """Pillar 1 (L_clear): Boundary-weighted Huber min-clearance + conservative certificate + cover radius E[h_gamma].
 
     中文说明：
-    - 作用：`ClearanceCoverLoss` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 作用：`ClearanceCoverLoss` 优化曲线最小安全间隙回归、临界点锚定、覆盖半径收紧与安全证书保守性。
     - 核心方法：`forward`。
     """
 
@@ -26,9 +26,12 @@ class ClearanceCoverLoss(nn.Module):
         self,
         huber_delta: float = 0.2,
         w_crit: float = 0.2,
-        w_cover: float = 0.05,
+        w_cover: float = 0.08,
         w_conf: float = 0.15,
         conf_scale: float = 0.5,
+        boundary_boost: float = 1.5,
+        boundary_sigma: float = 0.8,
+        w_cert: float = 0.1,
     ) -> None:
         super().__init__()
         self.huber_delta = huber_delta
@@ -36,6 +39,9 @@ class ClearanceCoverLoss(nn.Module):
         self.w_cover = w_cover
         self.w_conf = w_conf
         self.conf_scale = conf_scale
+        self.boundary_boost = boundary_boost
+        self.boundary_sigma = boundary_sigma
+        self.w_cert = w_cert
 
     def forward(
         self,
@@ -46,17 +52,36 @@ class ClearanceCoverLoss(nn.Module):
         """Execute `forward`.
 
         中文说明：
-        - 作用：执行 `ClearanceCoverLoss.forward` 神经网络前向推理。
+        - 作用：计算边界加权 Huber 损失、保守安全下界惩罚、临界点距离、覆盖半径与置信度校准损失。
         - 输入：`pred` (ClearanceOutput)、`gt_min_clearance` (torch.Tensor)、`gt_crit_s` (Optional[torch.Tensor])。
-        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]` 类型结果。
-        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；按配置权重加权聚合各子项损失并返回标量总损失及分项指标字典。
+        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]`。
         """
         if gt_min_clearance.ndim == 2:
             gt_min = gt_min_clearance[:, None, :].expand_as(pred.min_clearance)
         else:
             gt_min = gt_min_clearance
 
-        l_huber = F.huber_loss(pred.min_clearance, gt_min, delta=self.huber_delta)
+        # Boundary-weighted Huber loss: emphasize near-tangency queries |m_gt| ~ 0
+        per_elem_huber = F.huber_loss(
+            pred.min_clearance, gt_min, delta=self.huber_delta, reduction="none"
+        )
+        if self.boundary_boost > 0.0:
+            b_weight = 1.0 + self.boundary_boost * torch.exp(
+                -gt_min.abs() / max(self.boundary_sigma, 1e-2)
+            )
+            l_huber = (per_elem_huber * b_weight).sum() / b_weight.sum().clamp(min=1e-6)
+        else:
+            l_huber = per_elem_huber.mean()
+
+        # Conservative safety-certificate penalty: penalize over-optimistic predictions (pred > gt)
+        # especially near obstacle surfaces (reduces unsafe false-clearances and tightens Prop. 3 slack)
+        if self.w_cert > 0.0:
+            over_est = F.relu(pred.min_clearance - gt_min)
+            near_obs = torch.exp(-gt_min.abs() / max(self.boundary_sigma * 1.5, 1e-2))
+            l_cert = (over_est * (0.5 + near_obs)).mean()
+        else:
+            l_cert = l_huber.new_zeros(())
+
         l_cover = pred.cover_radius.mean()
 
         if gt_crit_s is not None:
@@ -75,9 +100,16 @@ class ClearanceCoverLoss(nn.Module):
         else:
             l_conf = l_huber.new_zeros(())
 
-        total = l_huber + self.w_crit * l_crit + self.w_cover * l_cover + self.w_conf * l_conf
+        total = (
+            l_huber
+            + self.w_cert * l_cert
+            + self.w_crit * l_crit
+            + self.w_cover * l_cover
+            + self.w_conf * l_conf
+        )
         return total, {
             "topo/l_huber": l_huber.detach(),
+            "topo/l_cert": l_cert.detach(),
             "topo/l_crit": l_crit.detach(),
             "topo/l_cover": l_cover.detach(),
             "topo/l_conf": l_conf.detach(),
@@ -92,7 +124,7 @@ class GeometricConsistencyLoss(nn.Module):
                both curve minimums must satisfy m(gamma_a) <= F(p*) and m(gamma_b) <= F(p*).
 
     中文说明：
-    - 作用：`GeometricConsistencyLoss` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 作用：`GeometricConsistencyLoss` 施加曲线拼接、反转与共享交点几何自洽约束。
     - 核心方法：`forward`。
     """
 
@@ -121,10 +153,9 @@ class GeometricConsistencyLoss(nn.Module):
         """Execute `forward`.
 
         中文说明：
-        - 作用：执行 `GeometricConsistencyLoss.forward` 神经网络前向推理。
-        - 输入：`m_concat` (Optional[torch.Tensor])、`m_part1` (Optional[torch.Tensor])、`m_part2` (Optional[torch.Tensor])、`m_fwd` (Optional[torch.Tensor])、`m_rev` (Optional[torch.Tensor])、`m_shared_a` (Optional[torch.Tensor]) 等共 8 个参数。
-        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]` 类型结果。
-        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
+        - 作用：计算曲线拼接、反转与交点不等式一致性损失。
+        - 输入：拼接段、子段、正反向曲线及共享交点间隙预测张量。
+        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]`。
         """
         ref = next(
             (x for x in (m_concat, m_fwd, m_shared_a) if x is not None),
@@ -171,7 +202,7 @@ class RightCensoredHazardLoss(nn.Module):
             and reappearance (`event_type="reappearance"`, h_k = sigmoid(+kappa * m_k)) events.
 
     中文说明：
-    - 作用：`RightCensoredHazardLoss` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 作用：`RightCensoredHazardLoss` 计算首次遮挡与重现事件的右删失生存分析负对数似然损失。
     - 核心方法：`forward`。
     """
 
@@ -190,10 +221,9 @@ class RightCensoredHazardLoss(nn.Module):
         """Execute `forward`.
 
         中文说明：
-        - 作用：执行 `RightCensoredHazardLoss.forward` 神经网络前向推理。
-        - 输入：`los_clearance_seq` (torch.Tensor)、`event_step` (torch.Tensor)、`censored` (torch.Tensor)、`event_type` (str)。
-        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]` 类型结果。
-        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
+        - 作用：基于未来视线间隙序列计算离散风险率与右删失事件 NLL。
+        - 输入：`los_clearance_seq`、`event_step`、`censored`、`event_type`。
+        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]`。
         """
         sign = -1.0 if event_type == "occlusion" else 1.0
         hazard = torch.sigmoid(sign * self.sharpness * los_clearance_seq).clamp(
@@ -221,7 +251,7 @@ class TopoLoss(nn.Module):
     """Composite Section 4.3 loss: L_topo = L_clear + alpha_geo * L_geo + alpha_event * L_event.
 
     中文说明：
-    - 作用：`TopoLoss` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
+    - 作用：`TopoLoss` 聚合三支柱拓扑探针损失（间隙回归/证书、几何一致性、遮挡/重现事件似然）。
     - 核心方法：`forward`。
     """
 
@@ -231,13 +261,23 @@ class TopoLoss(nn.Module):
         alpha_event: float = 0.5,
         huber_delta: float = 0.2,
         w_crit: float = 0.2,
-        w_cover: float = 0.05,
+        w_cover: float = 0.08,
         hazard_sharpness: float = 8.0,
+        boundary_boost: float = 1.5,
+        boundary_sigma: float = 0.8,
+        w_cert: float = 0.1,
     ) -> None:
         super().__init__()
         self.alpha_geo = alpha_geo
         self.alpha_event = alpha_event
-        self.clear_loss = ClearanceCoverLoss(huber_delta=huber_delta, w_crit=w_crit, w_cover=w_cover)
+        self.clear_loss = ClearanceCoverLoss(
+            huber_delta=huber_delta,
+            w_crit=w_crit,
+            w_cover=w_cover,
+            boundary_boost=boundary_boost,
+            boundary_sigma=boundary_sigma,
+            w_cert=w_cert,
+        )
         self.geo_loss = GeometricConsistencyLoss()
         self.event_loss = RightCensoredHazardLoss(sharpness=hazard_sharpness)
 
@@ -252,10 +292,9 @@ class TopoLoss(nn.Module):
         """Execute `forward`.
 
         中文说明：
-        - 作用：执行 `TopoLoss.forward` 神经网络前向推理。
-        - 输入：`pred` (ClearanceOutput)、`gt_min_clearance` (torch.Tensor)、`gt_crit_s` (Optional[torch.Tensor])、`geo_kwargs` (Optional[Dict[str, torch.Tensor]])、`event_kwargs` (Optional[Dict[str, torch.Tensor]])。
-        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]` 类型结果。
-        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离。
+        - 作用：前向计算复合拓扑损失并返回总损失及分项指标字典。
+        - 输入：`pred`、`gt_min_clearance`、`gt_crit_s`、`geo_kwargs`、`event_kwargs`。
+        - 输出：`Tuple[torch.Tensor, Dict[str, torch.Tensor]]`。
         """
         l_clear, metrics = self.clear_loss(pred, gt_min_clearance, gt_crit_s)
         total = l_clear

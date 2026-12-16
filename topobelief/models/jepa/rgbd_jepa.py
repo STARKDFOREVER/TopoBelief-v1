@@ -32,7 +32,12 @@ from topobelief.core.geometry import (
 from topobelief.core.registry import LATENT_PREDICTOR_REGISTRY, SCENE_ENCODER_REGISTRY
 from topobelief.core.types import LatentContext, ObservationHistory
 from topobelief.models.jepa.base import BaseJEPALoss, BaseLatentPredictor, BaseSceneEncoder
-from topobelief.models.jepa.lora import inject_lora, unfreeze_last_k_blocks
+from topobelief.models.jepa.lora import (
+    clone_lora_sharing_base,
+    inject_lora,
+    merge_lora_weights,
+    unfreeze_last_k_blocks,
+)
 
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
@@ -169,6 +174,8 @@ class UpstreamJEPABackboneHub(nn.Module):
         backbone_variant: str = "vjepa2_ac_vit_giant",
         vjepa2_local_dir: Optional[str] = None,
         vjepa2_ckpt_path: Optional[str] = None,
+        dinov2_local_dir: Optional[str] = None,
+        dinov2_ckpt_path: Optional[str] = None,
         dinov3_local_dir: Optional[str] = None,
         dinov3_ckpt_path: Optional[str] = None,
         freeze_backbone: bool = True,
@@ -207,13 +214,16 @@ class UpstreamJEPABackboneHub(nn.Module):
                 self.encoder_ext, self.predictor_ext = self._try_load_vjepa2(
                     backbone_variant, vjepa2_local_dir, vjepa2_ckpt_path
                 )
-            elif backbone == "dino_wm":
-                self.encoder_ext = self._try_load_dinov2(backbone_variant)
+            elif backbone in ("dino_wm", "dinov2"):
+                self.encoder_ext = self._try_load_dinov2(
+                    backbone_variant, dinov2_local_dir, dinov2_ckpt_path
+                )
             elif backbone == "dinov3":
                 self.encoder_ext = self._try_load_dinov3(
                     backbone_variant, dinov3_local_dir, dinov3_ckpt_path
                 )
 
+        self.is_upstream_loaded = self.encoder_ext is not None
         if self.encoder_ext is not None:
             self._apply_finetune_policy(
                 mode=self.finetune_mode,
@@ -283,6 +293,12 @@ class UpstreamJEPABackboneHub(nn.Module):
         else:
             raise ValueError(f"Unsupported finetune_mode={mode!r}. Use freeze|lora|last_k|full.")
 
+    def merge_lora(self) -> int:
+        """Merge injected LoRA weights into `encoder_ext` for zero-overhead inference."""
+        if self.encoder_ext is None:
+            return 0
+        return merge_lora_weights(self.encoder_ext)
+
     @staticmethod
     def _try_load_vjepa2(
         variant: str,
@@ -329,20 +345,48 @@ class UpstreamJEPABackboneHub(nn.Module):
             return None, None
 
     @staticmethod
-    def _try_load_dinov2(variant: str) -> Optional[nn.Module]:  # pragma: no cover
-        """Execute `_try_load_dinov2`.
+    def _try_load_dinov2(
+        variant: str,
+        local_dir: Optional[str] = None,
+        ckpt_path: Optional[str] = None,
+    ) -> Optional[nn.Module]:  # pragma: no cover
+        """Load DINOv2 from local repo, HuggingFace transformers, official torch.hub, or timm."""
+        model: Optional[nn.Module] = None
+        if local_dir and Path(local_dir).exists():
+            try:
+                if str(local_dir) not in sys.path:
+                    sys.path.insert(0, str(local_dir))
+                hub_name = variant if variant.startswith("dinov2_") else "dinov2_vits14"
+                model = torch.hub.load(str(local_dir), hub_name, source="local", pretrained=False)
+            except Exception:
+                model = None
+        if model is None and ("/" in variant or variant.startswith("facebook/dinov2")):
+            try:
+                from transformers import AutoModel  # type: ignore
 
-        中文说明：
-        - 作用：实现 `UpstreamJEPABackboneHub._try_load_dinov2` 功能逻辑。
-        - 输入：`variant` (str)。
-        - 输出：`Optional[nn.Module]` 类型结果。
-        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
-        """
-        try:
-            dino_name = variant if variant.startswith("dinov2_") else "dinov2_vits14"
-            return torch.hub.load("facebookresearch/dinov2", dino_name)
-        except Exception:
-            return None
+                model = AutoModel.from_pretrained(variant)
+            except Exception:
+                model = None
+        if model is None:
+            try:
+                dino_name = variant if variant.startswith("dinov2_") else "dinov2_vits14"
+                model = torch.hub.load("facebookresearch/dinov2", dino_name)
+            except Exception:
+                model = None
+        if model is None:
+            try:
+                import timm  # type: ignore
+
+                model = timm.create_model(variant, pretrained=True)
+            except Exception:
+                model = None
+        if model is not None and ckpt_path and Path(ckpt_path).exists():
+            sd = torch.load(ckpt_path, map_location="cpu")
+            state = sd.get("teacher", sd.get("model", sd))
+            if isinstance(state, dict):
+                clean = {k.replace("module.", "").replace("backbone.", ""): v for k, v in state.items()}
+                model.load_state_dict(clean, strict=False)
+        return model
 
     @staticmethod
     def _try_load_dinov3(
@@ -446,7 +490,7 @@ class UpstreamJEPABackboneHub(nn.Module):
             fmap_t = fmap_t.repeat_interleave(self.tubelet_size, dim=1)[:, :T]
             return self.rgb_proj(fmap_t.reshape(B * T, ext_dim, Hp, Wp)).reshape(B, T, -1, Hp, Wp)
 
-        if self.encoder_ext is not None and self.backbone_name in ("dino_wm", "dinov3"):
+        if self.encoder_ext is not None and self.backbone_name in ("dino_wm", "dinov2", "dinov3"):
             H_pad, W_pad = Hp * ps, Wp * ps
             rgb_4d = self._normalize_rgb(rgb_static.reshape(B * T, 3, H_img, W_img))
             if H_pad != H_img or W_pad != W_img:
@@ -500,6 +544,8 @@ class RGBDSceneEncoder(BaseSceneEncoder):
         backbone_variant: str = "vjepa2_ac_vit_giant",
         vjepa2_local_dir: Optional[str] = None,
         vjepa2_ckpt_path: Optional[str] = None,
+        dinov2_local_dir: Optional[str] = None,
+        dinov2_ckpt_path: Optional[str] = None,
         dinov3_local_dir: Optional[str] = None,
         dinov3_ckpt_path: Optional[str] = None,
         freeze_backbone: bool = True,
@@ -522,6 +568,8 @@ class RGBDSceneEncoder(BaseSceneEncoder):
             backbone_variant=backbone_variant,
             vjepa2_local_dir=vjepa2_local_dir,
             vjepa2_ckpt_path=vjepa2_ckpt_path,
+            dinov2_local_dir=dinov2_local_dir,
+            dinov2_ckpt_path=dinov2_ckpt_path,
             dinov3_local_dir=dinov3_local_dir,
             dinov3_ckpt_path=dinov3_ckpt_path,
             freeze_backbone=freeze_backbone,
@@ -550,6 +598,10 @@ class RGBDSceneEncoder(BaseSceneEncoder):
             encoder_layer, num_layers=num_layers, enable_nested_tensor=False
         )
         self.norm = nn.LayerNorm(embed_dim)
+
+    def merge_lora(self) -> int:
+        """Merge LoRA adapters into the visual backbone for zero-overhead inference."""
+        return self.backbone_hub.merge_lora()
 
     def forward(self, history: ObservationHistory) -> LatentContext:
         """Execute `forward`.
@@ -730,12 +782,17 @@ class DenseRGBDJEPA(nn.Module):
             and getattr(ext_hub, "encoder_ext", None) is not None
             and getattr(ext_hub, "finetune_mode", "freeze") == "freeze"
         )
+        ext_loaded = ext_hub is not None and getattr(ext_hub, "encoder_ext", None) is not None
+        ft_mode = getattr(ext_hub, "finetune_mode", "freeze") if ext_hub is not None else "freeze"
         if share_frozen_ext:
             saved_ext = ext_hub.encoder_ext
             ext_hub.encoder_ext = None
             self.target_encoder = copy.deepcopy(encoder)
             ext_hub.encoder_ext = saved_ext
             self.target_encoder.backbone_hub.encoder_ext = saved_ext
+        elif ext_loaded and ft_mode == "lora":
+            # Share frozen base weights while cloning trainable LoRA A/B & adapters for EMA
+            self.target_encoder = clone_lora_sharing_base(encoder)
         else:
             self.target_encoder = copy.deepcopy(encoder)
         for p in self.target_encoder.parameters():

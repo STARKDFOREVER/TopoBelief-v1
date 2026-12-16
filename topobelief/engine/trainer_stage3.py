@@ -1,10 +1,12 @@
-"""Stage 3 Trainer: Freeze JEPA & STC-Flow (remove T_eta); fine-tune probe + calibrate T_temp/rho_det.
+"""Stage 3 Trainer: Freeze JEPA & STC-Flow (remove T_eta); fine-tune probe + joint (T_temp, rho_det, alpha_cover) & conformal calibration.
 
-Stage 3 训练器：冻结 JEPA 与 STC-Flow，对齐微调三态视觉证据聚合器、拓扑探针与置信度校准。
+Stage 3 训练器：冻结 JEPA 与 STC-Flow，微调 JEPA 原生多视角极线证据融合与 1-Lipschitz 探针，
+并在验证集上执行温度、覆盖半径折扣与分裂共形（Split-Conformal）安全松弛联合标定。
 """
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -24,11 +26,27 @@ from topobelief.models.probe.topo_losses import TopoLoss
 from topobelief.utils.checkpoint import save_checkpoint
 
 
+def _compute_ece(probs: torch.Tensor, targets: torch.Tensor, n_bins: int = 10) -> float:
+    """Compute Expected Calibration Error (ECE) over probability predictions."""
+    p = probs.detach().reshape(-1)
+    y = targets.detach().reshape(-1)
+    if p.numel() == 0:
+        return 0.0
+    ece = torch.zeros((), device=p.device, dtype=p.dtype)
+    bins = torch.linspace(0.0, 1.0, n_bins + 1, device=p.device, dtype=p.dtype)
+    for i in range(n_bins):
+        lo, hi = bins[i], bins[i + 1]
+        mask = (p >= lo) & (p <= hi if i == n_bins - 1 else p < hi)
+        if mask.any():
+            ece = ece + (mask.float().mean()) * (p[mask].mean() - y[mask].mean()).abs()
+    return float(ece.item())
+
+
 class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
-    """Fine-tunes S_omega & F_psi on STC-Flow scenarios with full L_topo and calibrates (T_temp, rho_det).
+    """Fine-tunes S_omega & F_psi on STC-Flow scenarios with full L_topo and calibrates (T_temp, rho_det, alpha_cover, conformal_q90).
 
     中文说明：
-    - 作用：`Stage3ProbeCalibrationTrainer` 核心模块类（继承自 `BaseStageTrainer`），负责封装对应子系统的状态管理与计算接口。
+    - 作用：`Stage3ProbeCalibrationTrainer` 在冻结 JEPA 与 STC-Flow 的前提下微调探针，并执行温度/覆盖半径/共形安全标定。
     - 核心方法：`_forward_batch`、`train_step`、`val_step`、`build_checkpoint_payload`、`calibrate_on_validation`、`fit`。
     """
 
@@ -62,6 +80,8 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
 
         self.log_temp = nn.Parameter(torch.zeros(1, device=self.device))
         self.logit_rho = nn.Parameter(torch.tensor([2.0], device=self.device))
+        self.logit_alpha_cover = nn.Parameter(torch.tensor([0.0], device=self.device))
+        self.last_calibration: Dict[str, float] = {}
 
         self.params = list(self.probe.parameters())
         self.optimizer = torch.optim.AdamW(self.params, lr=lr, weight_decay=weight_decay)
@@ -70,10 +90,9 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
         """Execute `_forward_batch`.
 
         中文说明：
-        - 作用：实现 `Stage3ProbeCalibrationTrainer._forward_batch` 功能逻辑。
+        - 作用：前向执行 Stage 3 探针推理并计算 LOS/走廊/几何一致性/事件似然复合损失。
         - 输入：`batch` (Dict)。
-        - 输出：`tuple[torch.Tensor, Dict[str, float]]` 类型结果。
-        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
+        - 输出：`tuple[torch.Tensor, Dict[str, float]]`。
         """
         history_ctx = batch["history_ctx"].to(self.device)
         obstacles = batch["obstacles"].to(self.device)
@@ -178,16 +197,16 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
         out_metrics["los_mae"] = float(
             (out_los.min_clearance.mean(dim=1) - los_q["gt_min_clearance"]).abs().mean().item()
         )
+        out_metrics["cover_radius_mean"] = float(out_los.cover_radius.mean().item())
         return loss, out_metrics
 
     def train_step(self, batch: Dict) -> Dict[str, float]:
         """Execute `train_step`.
 
         中文说明：
-        - 作用：实现 `Stage3ProbeCalibrationTrainer.train_step` 功能逻辑。
+        - 作用：执行单步 Stage 3 探针训练并更新梯度。
         - 输入：`batch` (Dict)。
-        - 输出：`Dict[str, float]` 类型结果。
-        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
+        - 输出：`Dict[str, float]`。
         """
         self.probe.train()
         loss, metrics = self._forward_batch(batch)
@@ -199,10 +218,9 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
         """Execute `val_step`.
 
         中文说明：
-        - 作用：实现 `Stage3ProbeCalibrationTrainer.val_step` 功能逻辑。
+        - 作用：执行单步 Stage 3 验证评估。
         - 输入：`batch` (Dict)。
-        - 输出：`Dict[str, float]` 类型结果。
-        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
+        - 输出：`Dict[str, float]`。
         """
         self.probe.eval()
         _, metrics = self._forward_batch(batch)
@@ -212,26 +230,29 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
         """Execute `build_checkpoint_payload`.
 
         中文说明：
-        - 作用：实现 `Stage3ProbeCalibrationTrainer.build_checkpoint_payload` 功能逻辑。
-        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
-        - 输出：`Dict` 类型结果。
-        - 计算方法：序列化或安全恢复模型权重字典（state_dict）与训练元信息。
+        - 作用：构建 Stage 3 checkpoint 载荷（含探针权重与标定参数）。
+        - 输出：`Dict`。
         """
-        return {"probe": self.probe.state_dict()}
+        payload: Dict = {"probe": self.probe.state_dict()}
+        if self.last_calibration:
+            payload["calibration"] = dict(self.last_calibration)
+        return payload
 
     def calibrate_on_validation(self, val_loader: DataLoader, steps: int = 50) -> Dict[str, float]:
-        """Execute `calibrate_on_validation`.
+        """Jointly calibrate (T_temp, rho_det, alpha_cover) and compute split-conformal safety slack.
 
         中文说明：
-        - 作用：实现 `Stage3ProbeCalibrationTrainer.calibrate_on_validation` 功能逻辑。
+        - 作用：在验证集上联合标定温度 `T_temp`、检测可靠率 `rho_det` 与覆盖半径折扣系数 `alpha_cover`，
+          同时计算分裂共形 90% 安全松弛分位数 `conformal_q90`、ECE 与 Brier 指标。
         - 输入：`val_loader` (DataLoader)、`steps` (int)。
-        - 输出：`Dict[str, float]` 类型结果。
-        - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
+        - 输出：`Dict[str, float]` 标定结果字典。
         """
         self.probe.eval()
-        cal_opt = torch.optim.Adam([self.log_temp, self.logit_rho], lr=5e-2)
+        cal_opt = torch.optim.Adam([self.log_temp, self.logit_rho, self.logit_alpha_cover], lr=5e-2)
 
         all_pred_m = []
+        all_cover_r = []
+        all_gt_m = []
         all_gt_vis = []
         with torch.no_grad():
             for batch in val_loader:
@@ -252,27 +273,56 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
                     scenarios.scene_codes, CurveQuery(los_q["ctrl_points"], "los"), z_ctx, history_ctx
                 )
                 all_pred_m.append(out.min_clearance.mean(dim=1))
+                all_cover_r.append(out.cover_radius.mean(dim=1))
+                all_gt_m.append(los_q["gt_min_clearance"])
                 all_gt_vis.append((los_q["gt_min_clearance"] > 0.0).float())
 
         if not all_pred_m:
-            return {"T_temp": 1.0, "rho_det": 0.9}
+            return {"T_temp": 1.0, "rho_det": 0.9, "alpha_cover": 0.5, "conformal_q90": 0.0}
 
         pred_m = torch.cat(all_pred_m, dim=0)
+        cover_r = torch.cat(all_cover_r, dim=0)
+        gt_m = torch.cat(all_gt_m, dim=0)
         gt_vis = torch.cat(all_gt_vis, dim=0)
 
         for _ in range(steps):
             temp = torch.exp(self.log_temp).clamp(0.1, 20.0)
             rho = torch.sigmoid(self.logit_rho).clamp(0.5, 0.999)
-            prob = (torch.sigmoid(pred_m / temp) * rho).clamp(1e-6, 1.0 - 1e-6)
+            alpha_cov = torch.sigmoid(self.logit_alpha_cover)
+            m_eff = pred_m - alpha_cov * cover_r
+            prob = (torch.sigmoid(m_eff / temp) * rho).clamp(1e-6, 1.0 - 1e-6)
             loss = F.binary_cross_entropy(prob, gt_vis)
             cal_opt.zero_grad()
             loss.backward()
             cal_opt.step()
 
-        return {
-            "T_temp": float(torch.exp(self.log_temp).item()),
-            "rho_det": float(torch.sigmoid(self.logit_rho).item()),
+        with torch.no_grad():
+            temp = torch.exp(self.log_temp).clamp(0.1, 20.0)
+            rho = torch.sigmoid(self.logit_rho).clamp(0.5, 0.999)
+            alpha_cov = torch.sigmoid(self.logit_alpha_cover)
+            m_eff = pred_m - alpha_cov * cover_r
+            prob = (torch.sigmoid(m_eff / temp) * rho).clamp(1e-6, 1.0 - 1e-6)
+            ece = _compute_ece(prob, gt_vis)
+            brier = float(((prob - gt_vis) ** 2).mean().item())
+            # One-sided split-conformal safety slack: 90th percentile of (m_eff - gt_m)
+            # Subtracting conformal_q90 guarantees P(m_cert <= gt_m) >= 0.90 on exchangeable queries
+            over_err = (m_eff - gt_m).reshape(-1)
+            n = over_err.numel()
+            q_level = min(math.ceil(0.90 * (n + 1)) / max(n, 1), 1.0)
+            conformal_q90 = float(torch.quantile(over_err, q_level).clamp(min=0.0).item())
+            mean_cover = float(cover_r.mean().item())
+
+        result = {
+            "T_temp": float(temp.item()),
+            "rho_det": float(rho.item()),
+            "alpha_cover": float(alpha_cov.item()),
+            "conformal_q90": conformal_q90,
+            "cover_radius_mean": mean_cover,
+            "ece": ece,
+            "brier": brier,
         }
+        self.last_calibration = result
+        return result
 
     def fit(
         self,
@@ -285,10 +335,9 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
         """Execute `fit`.
 
         中文说明：
-        - 作用：实现 `Stage3ProbeCalibrationTrainer.fit` 功能逻辑。
-        - 输入：`train_loader` (DataLoader)、`val_loader` (Optional[DataLoader])、`epochs` (int)、`save_path` (str | Path)、`calibration_steps` (int)。
-        - 输出：`Dict[str, float]` 类型结果。
-        - 计算方法：序列化或安全恢复模型权重字典（state_dict）与训练元信息。
+        - 作用：执行 Stage 3 完整训练循环，随后在验证集上完成温度/覆盖半径/共形标定并写回 checkpoint。
+        - 输入：`train_loader`、`val_loader`、`epochs`、`save_path`、`calibration_steps`。
+        - 输出：`Dict[str, float]`。
         """
         self.fit_loop(
             train_loader=train_loader,
@@ -298,16 +347,18 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
             optimizer=self.optimizer,
             monitor_key="loss_total",
         )
-        calib = (
-            self.calibrate_on_validation(val_loader, steps=calibration_steps)
-            if val_loader is not None
-            else {"T_temp": 1.0, "rho_det": 0.9}
-        )
-        self.logger.log(calib, step=self.global_step, split="calibration", print_console=True)
-        save_checkpoint(
-            save_path,
-            {"probe": self.probe.state_dict(), "calibration": calib},
-            epoch=epochs,
-            metrics=calib,
-        )
-        return calib
+        cal: Dict[str, float] = {"T_temp": 1.0, "rho_det": 0.9}
+        if val_loader is not None:
+            cal = self.calibrate_on_validation(val_loader, steps=calibration_steps)
+            self.logger.log(
+                stage=self.stage_name,
+                split="calibration",
+                step=self.global_step,
+                metrics=cal,
+            )
+            save_checkpoint(
+                save_path,
+                self.build_checkpoint_payload(),
+                metadata={"stage": self.stage_name, "calibration": cal},
+            )
+        return cal
