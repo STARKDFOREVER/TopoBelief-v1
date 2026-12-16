@@ -1,14 +1,43 @@
-# TopoBelief
+<div align="center">
 
-[English](README.md) | **中文**
+<h1>TopoBelief</h1>
+<h3>面向未知三维环境中策略性主动空中跟踪的预测式拓扑世界模型</h3>
 
-**TopoBelief：面向未知三维环境中策略性主动空中跟踪的预测式拓扑世界模型**
+<p>
+  <a href="README.md">English</a> &nbsp;|&nbsp;
+  <a href="README.zh-CN.md"><b>中文文档</b></a>
+</p>
 
-TopoBelief 是一套自包含的研究代码库，实现了用于未知三维复杂环境中主动目标跟踪的**预测式拓扑**世界模型。
-从离线数据采集、三阶段训练、20–30 Hz 有状态在线规划器（Algorithm 1），到 Table 2 基线矩阵、Table 3
-消融矩阵、闭环评测与 MATLAB 导出，全部可通过一个 `Makefile` 驱动。
+<p>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+"/>
+  <img src="https://img.shields.io/badge/PyTorch-2.2%2B-EE4C2C?style=flat-square&logo=pytorch&logoColor=white" alt="PyTorch 2.2+"/>
+  <img src="https://img.shields.io/badge/Config-Hydra-89B8CD?style=flat-square" alt="Hydra"/>
+  <img src="https://img.shields.io/badge/在线参数量-5.8M-0284C7?style=flat-square" alt="5.8M Online Params"/>
+  <img src="https://img.shields.io/badge/控制频率-20--30%20Hz-0D9488?style=flat-square" alt="20-30 Hz"/>
+  <img src="https://img.shields.io/badge/测试通过-33%2F33-16A34A?style=flat-square" alt="33 Tests Passing"/>
+</p>
+
+<p>
+  <a href="#1-项目结构与开发导航">系统架构</a> &nbsp;·&nbsp;
+  <a href="#3-快速开始与调试流程">快速开始</a> &nbsp;·&nbsp;
+  <a href="#5-流水线总览">三阶段训练</a> &nbsp;·&nbsp;
+  <a href="#9-基准套件table-2--table-3">基准评测</a> &nbsp;·&nbsp;
+  <a href="#14-仿真后端与-ros-集成">仿真与 ROS1</a> &nbsp;·&nbsp;
+  <a href="#15-matlab-导出与分析">MATLAB 导出</a>
+</p>
+
+<img src="assets/hero_banner.jpg" alt="TopoBelief 概念横幅" width="100%" />
+
+</div>
+
+> [!TIP]
+> **TopoBelief** 是一套模块化、自包含的**世界-动作模型（WAM）**研究代码库，面向未知三维复杂环境中的 6-DoF 主动空中目标跟踪。从四类场景离线数据采集、解耦三阶段训练、20–30 Hz 有状态在线规划器（Algorithm 1），到 Table 2/3 基线与消融矩阵、Webots DAT / AirSim / ROS1 仿真后端以及 MATLAB `.mat` 数据导出，全部可通过一个 `Makefile` 零外部日志依赖运行。
 
 ## 1. 项目结构与开发导航
+
+<p align="center">
+  <img src="assets/architecture_overview.png" alt="TopoBelief 系统架构总览" width="100%" />
+</p>
 
 - **默认架构（约 5.8M 在线参数）**：纯 RGB + SE(3) Plücker 三维射线 JEPA（`rgb_scene_encoder`，
   `embed_dim=128`，可直接对接标准 ViT / V-JEPA 2 / DINOv2），配合
@@ -95,10 +124,7 @@ pip install -e ".[dev]"
 所有命令请**在仓库根目录执行**（Hydra 以各脚本为基准解析 `config_path="../configs"`，而
 `data.dir`、`checkpoints.*`、`log_dir`、`outputs/*` 等路径均相对于当前工作目录）。
 
-另外，运行命令时请加上 `PYTHONPATH=.`：`scripts/run_benchmark_suite.py`（以及设置了
-`eval.output_mat` 的 `scripts/eval_closed_loop.py`）会导入同级的 `scripts` 包，而
-`pip install -e .` 只安装 `topobelief*`（`include = ["topobelief*"]`）。缺少该变量会报
-`ModuleNotFoundError: No module named 'scripts'`。
+`scripts/` 下全部 CLI 脚本均已内置仓库根目录 `sys.path` 保护（`Makefile` 亦自动导出 `PYTHONPATH`），在仓库根目录直接运行即可，无需手动添加 `PYTHONPATH=.`。
 
 ## 3. 快速开始与调试流程
 
@@ -111,8 +137,8 @@ make test
 make debug DEVICE=cpu
 
 # 3. 运行完整端到端冒烟测试（Stage 0 -> 1 -> 2 -> 3 -> 完整基准表）
-#    最后一步的 benchmark suite 需要 PYTHONPATH=.
-PYTHONPATH=. make smoke DEVICE=cpu
+#    默认在 synthetic 后端运行（可通过 ENV_TYPE=webots_dat 切换）
+make smoke DEVICE=cpu
 ```
 
 `make smoke` 会刻意覆盖为极小/极快配置：`img_height=img_width=64`、`train.epochs=3`、
@@ -139,6 +165,10 @@ PYTHONPATH=. make benchmark DEVICE=cuda
 如需控制数据集位置、图像尺寸或 epoch 数，请改用 §6 与 §7 中的显式命令。
 
 ## 5. 流水线总览
+
+<p align="center">
+  <img src="assets/training_pipeline.png" alt="解耦三阶段训练与部署流水线" width="100%" />
+</p>
 
 ```text
 Stage 0  Synthetic / AirSim / Webots DAT 采集  ->  data/episodes/episode_000XX.npz
@@ -353,6 +383,10 @@ python3 scripts/export_paper_tables.py --eval-dir results/benchmark_suite --out-
 `table3_ablation.tex`。
 
 ## 10. 逐模块基准
+
+<p align="center">
+  <img src="assets/benchmark_dashboard.png" alt="TopoBelief 逐模块参数分布与 CPU 延迟基准" width="100%" />
+</p>
 
 ```bash
 python3 scripts/benchmark_modules.py --device cpu --planner topo_unique \

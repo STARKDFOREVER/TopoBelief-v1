@@ -1,15 +1,43 @@
-# TopoBelief
+<div align="center">
 
-**English** | [中文](README.zh-CN.md)
+<h1>TopoBelief</h1>
+<h3>Predictive Topological World Models for Strategic Active Aerial Tracking in Unknown 3D Environments</h3>
 
-**TopoBelief: Predictive Topological World Models for Strategic Active Aerial Tracking in Unknown 3D Environments**
+<p>
+  <a href="README.md"><b>English</b></a> &nbsp;|&nbsp;
+  <a href="README.zh-CN.md">中文文档</a>
+</p>
 
-TopoBelief is a self-contained research codebase implementing a predictive *topological* world model for
-active target tracking in unknown 3D cluttered environments. The full stack — offline data collection,
-three-stage training, a 20–30 Hz stateful online planner (Algorithm 1), a Table-2 baseline matrix, a
-Table-3 ablation matrix, closed-loop evaluation, and MATLAB export — runs from a single `Makefile`.
+<p>
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+"/>
+  <img src="https://img.shields.io/badge/PyTorch-2.2%2B-EE4C2C?style=flat-square&logo=pytorch&logoColor=white" alt="PyTorch 2.2+"/>
+  <img src="https://img.shields.io/badge/Config-Hydra-89B8CD?style=flat-square" alt="Hydra"/>
+  <img src="https://img.shields.io/badge/Online%20Params-5.8M-0284C7?style=flat-square" alt="5.8M Online Params"/>
+  <img src="https://img.shields.io/badge/Control%20Loop-20--30%20Hz-0D9488?style=flat-square" alt="20-30 Hz"/>
+  <img src="https://img.shields.io/badge/Tests-33%20Passed-16A34A?style=flat-square" alt="33 Tests Passing"/>
+</p>
+
+<p>
+  <a href="#1-project-architecture--developer-map">Architecture</a> &nbsp;·&nbsp;
+  <a href="#3-quickstart--debug-workflow">Quick Start</a> &nbsp;·&nbsp;
+  <a href="#5-pipeline-overview">3-Stage Training</a> &nbsp;·&nbsp;
+  <a href="#9-benchmark-suite-table-2--table-3">Benchmarks</a> &nbsp;·&nbsp;
+  <a href="#14-simulation-backends--ros-integration">Simulators & ROS1</a> &nbsp;·&nbsp;
+  <a href="#15-matlab-export--analysis">MATLAB Export</a>
+</p>
+
+<img src="assets/hero_banner.jpg" alt="TopoBelief Concept Banner" width="100%" />
+
+</div>
+
+> [!TIP]
+> **TopoBelief** is a modular, self-contained World-Action Model (WAM) stack for 6-DoF active aerial target tracking in unknown 3D cluttered environments. The entire workflow — 4-archetype offline data collection, decoupled 3-stage training, a 20–30 Hz stateful online planner (Algorithm 1), Table 2/3 benchmark matrices, Webots DAT / AirSim / ROS1 backends, and MATLAB `.mat` export — runs directly from a single `Makefile` with zero external logging dependencies.
 
 ## 1. Project Architecture & Developer Map
+
+<p align="center">
+  <img src="assets/architecture_overview.png" alt="TopoBelief System Architecture" width="100%" />
+</p>
 
 - **Default Architecture (~5.8M online params)**: Pure-RGB + SE(3) Plücker 3D ray JEPA (`rgb_scene_encoder`,
   `embed_dim=128`, native to standard ViT / V-JEPA 2 / DINOv2) paired with
@@ -97,9 +125,7 @@ Declared runtime dependencies: `torch`, `torchvision`, `torchcfm`, `POT`, `hydra
 Run every command **from the repository root** (Hydra resolves `config_path="../configs"` relative to each
 script, while all `data.dir`, `checkpoints.*`, `log_dir` and `outputs/*` paths are relative to the CWD).
 
-Also prefix runs with `PYTHONPATH=.`: `scripts/run_benchmark_suite.py` (and `scripts/eval_closed_loop.py`
-whenever `eval.output_mat` is set) import the sibling `scripts` package, which `pip install -e .` does not
-install (`include = ["topobelief*"]`). Without it you get `ModuleNotFoundError: No module named 'scripts'`.
+All CLI scripts in `scripts/` automatically register the repository root on `sys.path` (and `Makefile` exports `PYTHONPATH`), so commands run directly from the repo root without manually prefixing `PYTHONPATH=.`.
 
 ## 3. Quickstart & Debug Workflow
 
@@ -112,8 +138,8 @@ make test
 make debug DEVICE=cpu
 
 # 3. Run full end-to-end smoke test (Stage 0 -> 1 -> 2 -> 3 -> full benchmark table)
-#    PYTHONPATH=. is required for the final benchmark-suite step
-PYTHONPATH=. make smoke DEVICE=cpu
+#    Runs on synthetic backend by default (override with ENV_TYPE=webots_dat)
+make smoke DEVICE=cpu
 ```
 
 `make smoke` deliberately overrides to a tiny/fast configuration:
@@ -140,6 +166,10 @@ PYTHONPATH=. make benchmark DEVICE=cuda
 it with the explicit commands in §6 and §7 when you need dataset location, image size or epoch control.
 
 ## 5. Pipeline Overview
+
+<p align="center">
+  <img src="assets/training_pipeline.png" alt="Decoupled 3-Stage Training Pipeline" width="100%" />
+</p>
 
 ```text
 Stage 0  Synthetic / AirSim / Webots DAT episodes  ->  data/episodes/episode_000XX.npz
@@ -355,6 +385,10 @@ Writes `summary.json`, `summary.csv`, `summary.md`, `table1_main.tex`, `table2_s
 
 ## 10. Per-Module Benchmark
 
+<p align="center">
+  <img src="assets/benchmark_dashboard.png" alt="TopoBelief Per-Module Footprint and CPU Latency" width="100%" />
+</p>
+
 ```bash
 python3 scripts/benchmark_modules.py --device cpu --planner topo_unique \
     --modules all --num-scenarios 6 --ode-steps 2 --runs 3 --output-json results/modules.json
@@ -480,7 +514,7 @@ in `topobelief/core/geometry.py`.
 | :--- | :--- | :--- |
 | Built-in | `SyntheticBifurcationEnv` | Sphere-traced RGB-D of the 4 archetypes + `DeterministicSafetyExecutor`; no external process, CPU friendly |
 | AirSim | `AirSimTrackingEnv` (`eval=airsim_bifurcation`) | NED↔ENU conversion, `mock_mode=true` for offline runs, obstacle map from Unreal actors or JSON |
-| Webots DAT | `WebotsDATTrackingEnv` (`eval=dat_bench`) + `sim/webots/worlds/topobelief_dat_urban.wbt` | TCP on `127.0.0.1:5556`, DAT reward + `DISTRACTOR_0/1`; `mode=mock` for offline runs. **Connects in `__init__`**, so the world must already be running |
+| Webots DAT | `WebotsDATTrackingEnv` (`eval=dat_bench`) + `sim/webots/worlds/topobelief_dat_urban.wbt` | TCP on `127.0.0.1:5556`, DAT reward + `DISTRACTOR_0/1`; `mode=mock` for offline runs. Connects lazily on first `reset()` with actionable error messages if the Webots world is not running |
 | Elastic-Tracker ROS1 | `ElasticTrackerROSEnv` (`eval.env_type=elastic_ros`) + `topobelief/ros_bridge/ros_node.py` | Hooks the Python planner into the C++ deterministic safety executor |
 
 All four backends share `topobelief/envs/scenarios.py` (identical geometry, visibility and collision
@@ -544,22 +578,21 @@ Then in MATLAB (`matlab/`), see [README_MATLAB.md](matlab/README_MATLAB.md) for 
   data.num_workers=0` over a full run when changing wiring.
 - **Control-rate budget**: measured `total_ms` scales with `online.num_scenarios × online.ode_steps`
   (default 16 × 4 measured ≈100–150 ms/step on the reference GPU, i.e. above the 33–50 ms/step budget implied
-  by the 20–30 Hz design target). Lower both — e.g. `online.num_scenarios=8 online.ode_steps=2` — when you
-  need a higher rate.
+  by the 20–30 Hz design target). Lower both — e.g. `online.num_scenarios=8 online.ode_steps=2` — and/or increase `model.planner.evaluator.los_eval_stride=2` (which preserves exact `split_step-1` and `H-1` horizon checks while halving LOS probe queries) when you need a higher rate.
 
 ## 17. Troubleshooting / Known Caveats
 
 | Symptom | Cause & fix |
 | :--- | :--- |
-| `ConnectionRefusedError` at startup of eval/suite | Default `eval=dat_bench` sets `env_type=webots_dat`, and `WebotsDATTrackingEnv` connects in `__init__`. Start the Webots world, or add `eval.env_type=synthetic`, or use `eval.webots_dat.mode=mock` |
-| `ModuleNotFoundError: No module named 'scripts'` | `scripts/run_benchmark_suite.py` and `eval_closed_loop.py` (with `eval.output_mat` set) import the sibling `scripts` package; prefix the command with `PYTHONPATH=.` |
+| `ConnectionError` on `webots_dat` TCP `reset()` | Start `sim/webots/worlds/topobelief_dat_urban.wbt`, or pass `eval.env_type=synthetic` / `eval.webots_dat.mode=mock` (`make smoke` & `run_benchmark_suite.py` already default to `synthetic`) |
+| `ModuleNotFoundError: No module named 'scripts'` | Fixed automatically via repo-root `sys.path` guard in all `scripts/*.py` and `Makefile`; ensure you run from the repo root |
 | `FileNotFoundError: No episode_*.npz files` | Run Stage 0 first, or point `data.dir` at a collected dataset |
 | `RuntimeError: Episodes ... shorter than history_len+future_horizon` | Increase `collect_steps` (needs `>= history_len + future_horizon`, i.e. 16 with defaults) |
 | `ModuleNotFoundError: torchcfm` / `POT` | `pip install -e .` (both are declared dependencies) |
 | CUDA requested but no GPU | Harmless: pipelines and diagnostics fall back to CPU |
 | `rospy` import error | Expected outside a ROS1 environment; all non-ROS paths work |
 | Windows `*:Zone.Identifier` files appearing in the tree | NTFS download markers copied over; harmless, delete with `find . -name "*:Zone.Identifier" -delete` |
-| Hydra created `outputs/2026-.../` folders | Default Hydra run dir; pass `hydra.run.dir=...` to control it |
+| Hydra timestamp folders (`outputs/2026-.../`) | Disabled by default in `configs/config.yaml` (`hydra.output_subdir: null`, `hydra.run.dir: .`) |
 | Smoke/benchmark run taking long on CPU | Reduce `--episodes`, `--steps`, `--ode-steps`, `online.num_scenarios`, and image size |
 
 ## 18. Test Suite
