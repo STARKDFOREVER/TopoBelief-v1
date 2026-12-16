@@ -1,0 +1,12 @@
+{
+  "description": "Example ENU 3D obstacle map for AirSimTrackingEnv (T-junction bifurcation with flanking pillars). Format: boxes=[cx,cy,cz,hx,hy,hz,yaw], cylinders=[cx,cy,cz,radius,height].",
+  "boxes": [
+    [7.0, 0.0, 2.0, 1.0, 1.6, 2.5, 0.0],
+    [11.0, 4.4, 2.0, 1.0, 1.0, 2.5, 0.0],
+    [11.0, -4.4, 2.0, 1.0, 1.0, 2.5, 0.0]
+  ],
+  "cylinders": [
+    [4.4, 2.9, 2.0, 0.45, 4.0],
+    [4.4, -2.9, 2.0, 0.45, 4.0]
+  ]
+}

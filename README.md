@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Config-Hydra-89B8CD?style=flat-square" alt="Hydra"/>
   <img src="https://img.shields.io/badge/Online%20Params-5.8M-0284C7?style=flat-square" alt="5.8M Online Params"/>
   <img src="https://img.shields.io/badge/Control%20Loop-20--30%20Hz-0D9488?style=flat-square" alt="20-30 Hz"/>
-  <img src="https://img.shields.io/badge/Tests-33%20Passed-16A34A?style=flat-square" alt="33 Tests Passing"/>
+  <img src="https://img.shields.io/badge/Tests-36%20Passed-16A34A?style=flat-square" alt="33 Tests Passing"/>
 </p>
 
 <p>
@@ -77,7 +77,9 @@ TopoBelief/
 ├── third_party/
 │   ├── README.md                     # Upstream repo layout (Elastic-Tracker / V-JEPA 2 / Eva-Tracker)
 │   └── elastic_tracker_patch/        # Minimal-invasive C++ safety bridge + ROS1 launch + run script
-├── sim/webots/                       # Webots DAT world (.wbt) + supervisor controller (TCP server, port 5556)
+├── sim/
+│   ├── airsim/                       # AirSim settings.json, obstacle map, pre-flight check & launcher
+│   └── webots/                       # Webots DAT world (.wbt) + supervisor controller (TCP server, port 5556)
 ├── matlab/                           # MATLAB experiment driver + paper-grade figure/analysis scripts
 ├── scripts/
 │   ├── debug_pipeline.py             # 1-command tensor contract, stage-freeze, Lipschitz & latency audit
@@ -88,6 +90,7 @@ TopoBelief/
 │   ├── benchmark_modules.py          # Per-module latency/finiteness/param-count benchmark (8 modules)
 │   ├── train_sota_baselines.py       # Train learnable baselines (TD-MPC2 / PPO-RL / GC-VAT / TrackVLA++)
 │   ├── export_paper_tables.py        # Multi-seed aggregation -> summary.csv/md + LaTeX tables
+│   ├── convert_tartanair.py          # TartanAir/V2 RGB-D + NED poses -> TopoBelief .npz episodes
 │   └── export_matlab_dataset.py      # Eval JSON + traces -> structured .mat bundle
 ├── logs/                             # Per-stage JSONL metric streams (created by training)
 └── tests/                            # Unit & end-to-end integration tests (pytest)

@@ -14,7 +14,7 @@
   <img src="https://img.shields.io/badge/Config-Hydra-89B8CD?style=flat-square" alt="Hydra"/>
   <img src="https://img.shields.io/badge/在线参数量-5.8M-0284C7?style=flat-square" alt="5.8M Online Params"/>
   <img src="https://img.shields.io/badge/控制频率-20--30%20Hz-0D9488?style=flat-square" alt="20-30 Hz"/>
-  <img src="https://img.shields.io/badge/测试通过-33%2F33-16A34A?style=flat-square" alt="33 Tests Passing"/>
+  <img src="https://img.shields.io/badge/测试通过-36%2F36-16A34A?style=flat-square" alt="33 Tests Passing"/>
 </p>
 
 <p>
@@ -76,7 +76,9 @@ TopoBelief/
 ├── third_party/
 │   ├── README.md                     # 上游仓库放置说明（Elastic-Tracker / V-JEPA 2 / Eva-Tracker）
 │   └── elastic_tracker_patch/        # 最小侵入的 C++ 安全桥接 + ROS1 launch + 启动脚本
-├── sim/webots/                       # Webots DAT 世界（.wbt）+ supervisor 控制器（TCP 服务，端口 5556）
+├── sim/
+│   ├── airsim/                       # AirSim settings.json、示例障碍物图、连通性自检与实验启动脚本
+│   └── webots/                       # Webots DAT 世界（.wbt）+ supervisor 控制器（TCP 服务，端口 5556）
 ├── matlab/                           # MATLAB 实验驱动 + 论文级绘图与分析脚本
 ├── scripts/
 │   ├── debug_pipeline.py             # 一条命令完成张量契约、阶段冻结、Lipschitz 与延迟审计
@@ -87,6 +89,7 @@ TopoBelief/
 │   ├── benchmark_modules.py          # 逐模块延迟/数值有限性/参数量基准（8 个模块）
 │   ├── train_sota_baselines.py       # 训练可学习基线（TD-MPC2 / PPO-RL / GC-VAT / TrackVLA++）
 │   ├── export_paper_tables.py        # 多种子聚合 -> summary.csv/md + LaTeX 表格
+│   ├── convert_tartanair.py          # TartanAir/V2 RGB-D + NED 位姿 -> TopoBelief .npz 离线数据
 │   └── export_matlab_dataset.py      # 评测 JSON + traces -> 结构化 .mat
 ├── logs/                             # 各阶段 JSONL 指标流（训练时生成）
 └── tests/                            # 单元测试与端到端集成测试（pytest）
