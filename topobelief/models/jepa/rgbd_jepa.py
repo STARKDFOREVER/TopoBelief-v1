@@ -23,7 +23,12 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from topobelief.core.geometry import se3_to_rot6d_trans, unproject_grid_to_world_and_plucker
+from topobelief.core.geometry import (
+    invert_se3,
+    se3_to_rot6d_trans,
+    transform_points,
+    unproject_grid_to_world_and_plucker,
+)
 from topobelief.core.registry import LATENT_PREDICTOR_REGISTRY, SCENE_ENCODER_REGISTRY
 from topobelief.core.types import LatentContext, ObservationHistory
 from topobelief.models.jepa.base import BaseJEPALoss, BaseLatentPredictor, BaseSceneEncoder
@@ -34,34 +39,36 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 
 
 class ZeroInitGeometricAdapter(nn.Module):
-    """Zero-initialized residual geometric adapter injecting camera-ray origin + 6D Plucker rays
-            into visual patch tokens without perturbing pretrained representations at step 0.
+    """Zero-initialized FiLM geometric adapter injecting ego-canonicalized 6D Plucker rays
+    into visual patch tokens via `tokens * (1 + gamma) + beta` without perturbing pretrained
+    representations at step 0.
 
     中文说明：
-    - 作用：`ZeroInitGeometricAdapter` 核心模块类（继承自 `nn.Module`），负责封装对应子系统的状态管理与计算接口。
-    - 核心方法：`forward`。
+    - 作用：`ZeroInitGeometricAdapter` 核心模块类（继承自 `nn.Module`），以零初始化 FiLM（缩放+平移）方式将自车规范化 Plücker 3D 射线几何注入视觉 patch token，确保预训练表征在训练第 0 步恒等不变。
+    - 核心方法：`forward`、`modulate`。
     """
 
     def __init__(self, embed_dim: int, num_freqs: int = 4) -> None:
         super().__init__()
+        self.embed_dim = embed_dim
         self.num_freqs = num_freqs
-        in_dim = 3 * (1 + 2 * num_freqs) + 6  # 3D unit-ray point Fourier + 6D Plucker ray
+        in_dim = 3 * (1 + 2 * num_freqs) + 6  # Ego-canonical 3D unit-ray Fourier + 6D Plucker ray
         self.net = nn.Sequential(
             nn.Linear(in_dim, embed_dim),
             nn.GELU(),
-            nn.Linear(embed_dim, embed_dim),
+            nn.Linear(embed_dim, embed_dim * 2),
         )
         nn.init.zeros_(self.net[-1].weight)
         nn.init.zeros_(self.net[-1].bias)
 
-    def forward(self, coords: torch.Tensor, plucker: torch.Tensor) -> torch.Tensor:
-        """Execute `forward`.
+    def forward(self, coords: torch.Tensor, plucker: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Compute zero-init FiLM parameters `(gamma, beta)` from ego-canonical ray geometry.
 
         中文说明：
-        - 作用：执行 `ZeroInitGeometricAdapter.forward` 神经网络前向推理。
+        - 作用：计算零初始化 FiLM 调制参数 `(gamma, beta)`。
         - 输入：`coords` (torch.Tensor)、`plucker` (torch.Tensor)。
-        - 输出：`torch.Tensor` 类型结果。
-        - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
+        - 输出：`Tuple[torch.Tensor, torch.Tensor]`，分别为缩放增量 `gamma` 与平移偏置 `beta`。
+        - 计算方法：对自车坐标系下的单位射线坐标做多频傅里叶编码，拼接 Plücker 6D 射线后经两层 MLP 输出。
         """
         freqs = 2.0 ** torch.arange(self.num_freqs, device=coords.device, dtype=coords.dtype)
         angles = coords.unsqueeze(-1) * freqs
@@ -69,7 +76,77 @@ class ZeroInitGeometricAdapter(nn.Module):
             [coords, torch.sin(angles).flatten(-2), torch.cos(angles).flatten(-2), plucker],
             dim=-1,
         )
-        return self.net(fourier)
+        gamma, beta = self.net(fourier).chunk(2, dim=-1)
+        return gamma, beta
+
+    def modulate(
+        self,
+        tokens: torch.Tensor,
+        coords: torch.Tensor,
+        plucker: torch.Tensor,
+    ) -> torch.Tensor:
+        """Apply FiLM geometric modulation `tokens * (1 + gamma) + beta`.
+
+        中文说明：
+        - 作用：将射线几何 FiLM 参数作用于视觉 patch token。
+        - 输入：`tokens`、`coords`、`plucker` (torch.Tensor)。
+        - 输出：`torch.Tensor` 调制后的特征 token。
+        - 计算方法：执行 `tokens * (1 + gamma) + beta`。
+        """
+        gamma, beta = self.forward(coords, plucker)
+        return tokens * (1.0 + gamma) + beta
+
+
+class AdaLNZeroTransformerBlock(nn.Module):
+    """DiT / V-JEPA 2 style AdaLN-Zero Transformer block for SE(3) view-conditioned latent prediction.
+
+    中文说明：
+    - 作用：`AdaLNZeroTransformerBlock` 核心模块类（继承自 `nn.Module`），通过零初始化自适应层归一化（AdaLN-Zero）将相对位姿与时间差条件注入 Transformer 注意力与前馈层。
+    - 核心方法：`forward`。
+    """
+
+    def __init__(self, embed_dim: int, num_heads: int = 4, dropout: float = 0.0) -> None:
+        super().__init__()
+        self.norm1 = nn.LayerNorm(embed_dim, elementwise_affine=False)
+        self.attn = nn.MultiheadAttention(
+            embed_dim=embed_dim,
+            num_heads=num_heads,
+            dropout=dropout,
+            batch_first=True,
+        )
+        self.norm2 = nn.LayerNorm(embed_dim, elementwise_affine=False)
+        self.mlp = nn.Sequential(
+            nn.Linear(embed_dim, embed_dim * 4),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(embed_dim * 4, embed_dim),
+            nn.Dropout(dropout),
+        )
+        self.ada_modulation = nn.Sequential(
+            nn.SiLU(),
+            nn.Linear(embed_dim, embed_dim * 6),
+        )
+        nn.init.zeros_(self.ada_modulation[-1].weight)
+        nn.init.zeros_(self.ada_modulation[-1].bias)
+
+    def forward(self, x: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
+        """Apply AdaLN-Zero self-attention and FFN conditioned on `cond [B, D]`.
+
+        中文说明：
+        - 作用：执行带 AdaLN-Zero 条件调制的自注意力与前馈残差块。
+        - 输入：`x` (torch.Tensor, `[B, N, D]`)、`cond` (torch.Tensor, `[B, D]`)。
+        - 输出：`torch.Tensor`，形状 `[B, N, D]`。
+        - 计算方法：由条件向量预测 6 组调制参数 `(shift, scale, gate)`，分别调制自注意力与 FFN 分支。
+        """
+        shift_msa, scale_msa, gate_msa, shift_mlp, scale_mlp, gate_mlp = (
+            self.ada_modulation(cond).unsqueeze(1).chunk(6, dim=-1)
+        )
+        h1 = self.norm1(x) * (1.0 + scale_msa) + shift_msa
+        attn_out, _ = self.attn(h1, h1, h1, need_weights=False)
+        x = x + gate_msa * attn_out
+        h2 = self.norm2(x) * (1.0 + scale_mlp) + shift_mlp
+        x = x + gate_mlp * self.mlp(h2)
+        return x
 
 
 class UpstreamJEPABackboneHub(nn.Module):
@@ -507,7 +584,8 @@ class RGBDSceneEncoder(BaseSceneEncoder):
         ).reshape(B, T * Hp * Wp)
         static_tok_mask = (static_ds > 0.5).to(tokens.dtype)
 
-        # Unproject unit-plane rays (z = 1.0m) using exact SE(3) camera poses -> pure-RGB Plucker geometry
+        # Ego-centric Plucker canonicalization relative to latest camera pose T_{W C_{T-1}}:
+        # guarantees strict SE(3) invariance to global drone position/heading in JEPA latent space.
         unit_depth = torch.ones(
             (B * T, 1, Hp, Wp), device=history.rgb.device, dtype=history.rgb.dtype
         )
@@ -515,17 +593,25 @@ class RGBDSceneEncoder(BaseSceneEncoder):
         K_scaled[:, 0, :] *= Wp / float(W_img)
         K_scaled[:, 1, :] *= Hp / float(H_img)
         K_exp = K_scaled[:, None].expand(B, T, 3, 3).reshape(B * T, 3, 3)
-        poses_flat = history.cam_poses.reshape(B * T, 4, 4)
 
-        pts_unit, plucker = unproject_grid_to_world_and_plucker(unit_depth, K_exp, poses_flat)
-        spatial_coords = pts_unit.reshape(B, T, Hp * Wp, 3)
-        plucker_flat = plucker.reshape(B, T, Hp * Wp, 6)
+        T_ref = history.cam_poses[:, -1:]  # [B, 1, 4, 4]
+        poses_ego = torch.matmul(invert_se3(T_ref), history.cam_poses)  # [B, T, 4, 4]
+        pts_ego_unit, plucker_ego = unproject_grid_to_world_and_plucker(
+            unit_depth, K_exp, poses_ego.reshape(B * T, 4, 4)
+        )
+        pts_ego_flat = pts_ego_unit.reshape(B, T, Hp * Wp, 3)
+        plucker_ego_flat = plucker_ego.reshape(B, T, Hp * Wp, 6)
 
-        ray_emb = self.geo_adapter(spatial_coords, plucker_flat)
+        # World-frame 3D ray coordinates preserved for downstream 3D consumers
+        spatial_coords = transform_points(
+            T_ref.expand(B, T, 4, 4), pts_ego_flat
+        )  # [B, T, Hp*Wp, 3]
+
+        tokens = self.geo_adapter.modulate(tokens, pts_ego_flat, plucker_ego_flat)
         t_idx = torch.arange(T, device=tokens.device).clamp(max=31)
         time_emb = self.temporal_pe(t_idx).view(1, T, 1, d)
 
-        tokens = (tokens + ray_emb + time_emb).reshape(B, T * Hp * Wp, d)
+        tokens = (tokens + time_emb).reshape(B, T * Hp * Wp, d)
         tokens = self.norm(self.geo_transformer(tokens))
 
         feature_map = tokens.reshape(B, T, Hp, Wp, d).permute(0, 1, 4, 2, 3).contiguous()
@@ -568,23 +654,21 @@ class ViewConditionedLatentPredictor(BaseLatentPredictor):
             self.action_adapter = nn.Sequential(
                 nn.Linear(10, 32), nn.GELU(), nn.Linear(32, 7)
             )
-        # Always construct native fallback predictor so upstream_predictor signature mismatch never crashes
+        # Always construct native AdaLN-Zero predictor so upstream_predictor signature mismatch never crashes
         self.pose_mlp = nn.Sequential(
             nn.Linear(10, embed_dim),
-            nn.GELU(),
+            nn.SiLU(),
             nn.Linear(embed_dim, embed_dim),
         )
-        layer = nn.TransformerEncoderLayer(
-            d_model=embed_dim,
-            nhead=num_heads,
-            dim_feedforward=embed_dim * 4,
-            dropout=dropout,
-            activation="gelu",
-            batch_first=True,
-            norm_first=True,
-        )
-        self.predictor = nn.TransformerEncoder(
-            layer, num_layers=num_layers, enable_nested_tensor=False
+        self.predictor_blocks = nn.ModuleList(
+            [
+                AdaLNZeroTransformerBlock(
+                    embed_dim=embed_dim,
+                    num_heads=num_heads,
+                    dropout=dropout,
+                )
+                for _ in range(num_layers)
+            ]
         )
         self.out_norm = nn.LayerNorm(embed_dim)
 
@@ -594,13 +678,13 @@ class ViewConditionedLatentPredictor(BaseLatentPredictor):
         delta_pose: torch.Tensor,
         delta_t: torch.Tensor,
     ) -> torch.Tensor:
-        """Execute `predict`.
+        """Predict future-viewpoint JEPA tokens via AdaLN-Zero SE(3) conditioning.
 
         中文说明：
-        - 作用：实现 `ViewConditionedLatentPredictor.predict` 功能逻辑。
+        - 作用：基于相对位姿变化 `delta_pose` 与时间步长 `delta_t` 预测未来视角 JEPA 潜空间 token。
         - 输入：`z_t` (LatentContext)、`delta_pose` (torch.Tensor)、`delta_t` (torch.Tensor)。
-        - 输出：`torch.Tensor` 类型结果。
-        - 计算方法：完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
+        - 输出：`torch.Tensor`，形状 `[B, N_tok, embed_dim]`。
+        - 计算方法：将 6D 旋转、3D 平移与时间差编码为条件向量，通过多层 AdaLN-Zero Transformer 块调制潜变量演化。
         """
         pose_9d = se3_to_rot6d_trans(delta_pose)  # [B, 9]
         cond_10d = torch.cat([pose_9d, delta_t.view(-1, 1)], dim=-1)  # [B, 10]
@@ -615,9 +699,11 @@ class ViewConditionedLatentPredictor(BaseLatentPredictor):
             except Exception:
                 pass
 
-        cond_emb = self.pose_mlp(cond_10d).unsqueeze(1)
-        x = z_t.tokens + cond_emb
-        return self.out_norm(self.predictor(x))
+        cond_emb = self.pose_mlp(cond_10d)  # [B, D]
+        x = z_t.tokens
+        for blk in self.predictor_blocks:
+            x = blk(x, cond_emb)
+        return self.out_norm(x)
 
 
 class DenseRGBDJEPA(nn.Module):

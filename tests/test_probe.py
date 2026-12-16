@@ -204,3 +204,88 @@ def test_privileged_teacher_and_probe_stage1_smoke() -> None:
     xi = teacher.encode_gt(obstacles).unsqueeze(1)
     out = probe(xi, CurveQuery(ctrl_points=torch.randn(B, 5, 2, 3), curve_type="los"))
     assert out.min_clearance.shape == (B, 1, 5)
+
+
+def test_jepa_encoder_se3_global_invariance() -> None:
+    """Verify ego-centric Plucker canonicalization makes JEPA tokens invariant to global SE(3) shift.
+
+    中文说明：
+    - 作用：回归测试自车规范化 Plücker 射线编码的全局 SE(3) 不变性。
+    - 输入：无额外输入参数。
+    - 输出：无返回值（完成断言校验）。
+    - 计算方法：对历史相机位姿施加全局刚体平移与旋转，校验 `z_t.tokens` 与 `z_t.feature_map` 严格不变。
+    """
+    torch.manual_seed(11)
+    enc = RGBDSceneEncoder(embed_dim=64, patch_size=16, num_layers=2, num_heads=4).eval()
+    hist_a = _make_dummy_history(B=1, T=3, depth_val=4.0)
+    # Give camera a realistic multi-frame translation
+    hist_a.cam_poses[:, 1, 0, 3] = 0.5
+    hist_a.cam_poses[:, 2, 0, 3] = 1.1
+    hist_a.cam_poses[:, 2, 1, 3] = -0.3
+
+    # Apply large global SE(3) rigid transform (90 deg yaw + 500m translation)
+    T_global = torch.eye(4).view(1, 1, 4, 4)
+    T_global[0, 0, 0, 0] = 0.0
+    T_global[0, 0, 0, 1] = -1.0
+    T_global[0, 0, 1, 0] = 1.0
+    T_global[0, 0, 1, 1] = 0.0
+    T_global[0, 0, :3, 3] = torch.tensor([500.0, -300.0, 100.0])
+
+    hist_b = ObservationHistory(
+        rgb=hist_a.rgb,
+        depth=hist_a.depth,
+        cam_poses=torch.matmul(T_global, hist_a.cam_poses),
+        cam_intrinsics=hist_a.cam_intrinsics,
+        observer_state=hist_a.observer_state,
+        target_hist=hist_a.target_hist,
+        target_valid=hist_a.target_valid,
+        dynamic_mask=hist_a.dynamic_mask,
+    )
+    with torch.no_grad():
+        z_a = enc(hist_a)
+        z_b = enc(hist_b)
+    assert torch.allclose(z_a.tokens, z_b.tokens, atol=1e-4), (
+        f"JEPA tokens drifted under global SE(3) transform: max diff={(z_a.tokens - z_b.tokens).abs().max():.6f}"
+    )
+    assert torch.allclose(z_a.feature_map, z_b.feature_map, atol=1e-4)
+
+
+def test_latent_epipolar_evidence_multiview_consistency_sensitivity() -> None:
+    """Verify LatentEpipolarEvidenceAggregator distinguishes multi-view consistent vs inconsistent JEPA features.
+
+    中文说明：
+    - 作用：回归测试多视角潜空间极线一致性编码（区分表面一致特征与遮挡/视差冲突特征）。
+    - 输入：无额外输入参数。
+    - 输出：无返回值（完成断言校验）。
+    - 计算方法：构造两帧特征完全一致与两帧特征互斥但幅度相同的 JEPA 特征图，校验输出潜证据存在显著差异。
+    """
+    torch.manual_seed(19)
+    B, T, d, Hp, Wp = 1, 2, 32, 8, 8
+    anchor_pts = torch.tensor([[[[[0.0, 0.0, 4.0], [0.1, -0.1, 5.0]]]]])
+    hist = _make_dummy_history(B, T, depth_val=4.0)
+    hist.cam_poses[:, 1, 0, 3] = 0.4
+
+    base_fmap = torch.randn(B, 1, d, Hp, Wp)
+    # Consistent across views (simulating a true 3D surface)
+    fmap_consistent = torch.cat([base_fmap, base_fmap], dim=1)
+    # Inconsistent across views (simulating parallax / occlusion disagreement)
+    fmap_inconsistent = torch.cat([base_fmap, -base_fmap], dim=1)
+
+    z_cons = LatentContext(
+        tokens=torch.randn(B, T * Hp * Wp, d),
+        spatial_coords=torch.randn(B, T * Hp * Wp, 3),
+        feature_map=fmap_consistent,
+    )
+    z_incons = LatentContext(
+        tokens=z_cons.tokens,
+        spatial_coords=z_cons.spatial_coords,
+        feature_map=fmap_inconsistent,
+    )
+
+    agg = TriStateEvidenceAggregator(context_dim=d, evidence_dim=16, use_depth=False).eval()
+    with torch.no_grad():
+        ev_cons = agg(anchor_pts, hist, z_cons)
+        ev_incons = agg(anchor_pts, hist, z_incons)
+
+    diff = (ev_cons - ev_incons).abs().max().item()
+    assert diff > 1e-3, f"Expected epipolar evidence to distinguish consistent vs conflicting views, got diff={diff}"
