@@ -1,0 +1,162 @@
+#VRML_SIM R2023b utf8
+
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2023b/projects/objects/backgrounds/protos/TexturedBackground.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2023b/projects/objects/backgrounds/protos/TexturedBackgroundLight.proto"
+EXTERNPROTO "https://raw.githubusercontent.com/cyberbotics/webots/R2023b/projects/objects/floors/protos/RectangleArena.proto"
+
+WorldInfo {
+  info [
+    "TopoBelief / Topo-UNIQUE v2 - DAT-Inspired Active Aerial Tracking World"
+    "Supports dynamic obstacle regeneration (L-corner, Pillar Forest, T-Junction, Overpass)"
+    "with autonomous evasive target and moving DAT distractor agents."
+  ]
+  title "TopoBelief DAT Active Tracking Arena"
+  basicTimeStep 20
+  coordinateSystem "ENU"
+}
+
+Viewpoint {
+  orientation -0.35 0.20 0.91 1.15
+  position -10.0 -12.0 12.0
+  follow "TRACKER_UAV"
+}
+
+TexturedBackground {
+  texture "noon_cloudy_countryside"
+}
+
+TexturedBackgroundLight {
+  texture "noon_cloudy_countryside"
+}
+
+RectangleArena {
+  translation 4.0 0.0 0.0
+  floorSize 44 44
+  floorTileSize 2 2
+  wallHeight 0.4
+}
+
+DEF TRACKER_UAV Robot {
+  translation 0.0 0.0 2.0
+  rotation 0 0 1 0
+  name "tracker_uav"
+  supervisor TRUE
+  controller "topobelief_dat_supervisor"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.12 0.45 0.88
+        roughness 0.35
+        metalness 0.5
+      }
+      geometry Box {
+        size 0.42 0.42 0.14
+      }
+    }
+    Camera {
+      translation 0.22 0.0 0.0
+      rotation 0 0 1 0
+      name "front_rgb_camera"
+      fieldOfView 1.5708
+      width 128
+      height 128
+      near 0.1
+      far 30.0
+    }
+    RangeFinder {
+      translation 0.22 0.0 0.0
+      rotation 0 0 1 0
+      name "front_depth_camera"
+      fieldOfView 1.5708
+      width 128
+      height 128
+      minRange 0.2
+      maxRange 20.0
+    }
+  ]
+  boundingObject Box {
+    size 0.45 0.45 0.18
+  }
+}
+
+DEF TARGET_AGENT Solid {
+  translation 3.5 0.0 0.85
+  name "target_agent"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.92 0.22 0.16
+        roughness 0.4
+        metalness 0.1
+      }
+      geometry Cylinder {
+        height 1.7
+        radius 0.28
+      }
+    }
+  ]
+  boundingObject Cylinder {
+    height 1.7
+    radius 0.28
+  }
+}
+
+DEF DISTRACTOR_0 Solid {
+  translation 5.0 2.2 0.85
+  name "distractor_0"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.90 0.65 0.15
+        roughness 0.5
+        metalness 0.1
+      }
+      geometry Cylinder {
+        height 1.7
+        radius 0.28
+      }
+    }
+  ]
+}
+
+DEF DISTRACTOR_1 Solid {
+  translation 5.5 -2.2 0.85
+  name "distractor_1"
+  children [
+    Shape {
+      appearance PBRAppearance {
+        baseColor 0.20 0.72 0.48
+        roughness 0.5
+        metalness 0.1
+      }
+      geometry Cylinder {
+        height 1.7
+        radius 0.28
+      }
+    }
+  ]
+}
+
+DEF DYNAMIC_OBSTACLES Group {
+  children [
+    Solid {
+      translation 5.5 0.8 2.0
+      name "default_corner_wall"
+      children [
+        Shape {
+          appearance PBRAppearance {
+            baseColor 0.52 0.55 0.60
+            roughness 0.75
+            metalness 0.05
+          }
+          geometry Box {
+            size 1.6 3.2 4.0
+          }
+        }
+      ]
+      boundingObject Box {
+        size 1.6 3.2 4.0
+      }
+    }
+  ]
+}

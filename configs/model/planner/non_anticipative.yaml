@@ -1,0 +1,11 @@
+name: non_anticipative
+num_obs_branches: 4
+split_step: 4
+delta_safe: 0.45
+obs_temp: 1.0
+rho_det: 0.9
+visibility_temp: 6.0
+corridor_weight: 0.35
+effort_weight: 0.03
+switch_weight: 0.15
+discount_gamma: 0.95

@@ -1,0 +1,158 @@
+"""Unit tests for Section 4.3 Topological Probe: shapes, 1-Lipschitz bound (Prop. 2), pure-RGB vs depth switch & Stage 1."""
+
+from __future__ import annotations
+
+import torch
+
+from topobelief.core.types import CurveQuery, LatentContext, ObservationHistory, ObstaclePrimitives
+from topobelief.models.flow.privileged_teacher import PrivilegedSceneTeacher
+from topobelief.models.jepa.rgbd_jepa import RGBDSceneEncoder
+from topobelief.models.probe.anchor_selector import LearnedAnchorSelector, UniformAnchorSelector
+from topobelief.models.probe.lipschitz_probe import LipschitzCurveProbe
+from topobelief.models.probe.tristate_evidence import TriStateEvidenceAggregator
+
+
+def test_probe_output_shapes_and_monotonic_anchors() -> None:
+    B, S, N_g, d_g = 2, 4, 16, 64
+    Q, P, N = 6, 3, 8
+
+    selector = LearnedAnchorSelector(num_anchors=N, scene_dim=d_g, context_dim=128, hidden_dim=64)
+    probe = LipschitzCurveProbe(
+        anchor_selector=selector,
+        evidence_aggregator=None,
+        scene_dim=d_g,
+        hidden_dim=64,
+        use_spectral_norm=True,
+    )
+    scene_codes = torch.randn(B, S, N_g, d_g)
+    query = CurveQuery(ctrl_points=torch.randn(B, Q, P, 3), curve_type="corridor")
+
+    out = probe(scene_codes, query)
+    assert out.min_clearance.shape == (B, S, Q)
+    assert out.anchor_s.shape == (B, S, Q, N)
+    assert out.anchor_pts.shape == (B, S, Q, N, 3)
+    assert out.cover_radius.shape == (B, S, Q)
+    assert torch.all(out.anchor_s >= 0.0) and torch.all(out.anchor_s <= 1.0)
+    assert torch.allclose(out.anchor_s[..., 0], torch.zeros_like(out.anchor_s[..., 0]))
+    assert torch.allclose(out.anchor_s[..., -1], torch.ones_like(out.anchor_s[..., -1]))
+    assert torch.all(out.anchor_s[..., 1:] > out.anchor_s[..., :-1])
+
+
+def test_probe_1_lipschitz_gradient_norm_proposition2() -> None:
+    """Verify Proposition 2: ||grad_q F_psi(q; xi, e)||_2 <= 1 under spectral normalization."""
+    torch.manual_seed(0)
+    selector = UniformAnchorSelector(num_anchors=4)
+    probe = LipschitzCurveProbe(
+        anchor_selector=selector,
+        evidence_aggregator=None,
+        scene_dim=32,
+        hidden_dim=64,
+        use_spectral_norm=True,
+    )
+    dummy_q = torch.randn(8, 3)
+    dummy_bias = torch.randn(8, 192)  # 3 * hidden_dim
+    probe.train()
+    for _ in range(15):
+        _ = probe.predict_point_clearance(dummy_q, dummy_bias)
+
+    probe.eval()
+    q_test = torch.randn(32, 3, requires_grad=True)
+    bias_test = torch.randn(32, 192)
+    val = probe.predict_point_clearance(q_test, bias_test)
+    grads = torch.autograd.grad(val.sum(), q_test)[0]
+    grad_norms = torch.linalg.norm(grads, dim=-1)
+    assert torch.all(grad_norms <= 1.0 + 1e-3), f"Max grad norm exceeded 1: {grad_norms.max()}"
+
+
+def _make_dummy_history(B: int, T: int, depth_val: float) -> ObservationHistory:
+    K = torch.tensor([[32.0, 0.0, 16.0], [0.0, 32.0, 16.0], [0.0, 0.0, 1.0]]).unsqueeze(0).expand(B, 3, 3).clone()
+    return ObservationHistory(
+        rgb=torch.rand(B, T, 3, 32, 32),
+        depth=torch.full((B, T, 1, 32, 32), depth_val),
+        cam_poses=torch.eye(4).view(1, 1, 4, 4).expand(B, T, 4, 4).clone(),
+        cam_intrinsics=K,
+        observer_state=torch.zeros(B, 9),
+        target_hist=torch.zeros(B, T, 7),
+        target_valid=torch.ones(B, T, dtype=torch.bool),
+        dynamic_mask=torch.zeros(B, T, 1, 32, 32),
+    )
+
+
+def test_tristate_evidence_decoupled_rgb_vs_depth_switch() -> None:
+    """Verify use_depth=False is strictly depth-invariant while use_depth=True uses metric depth."""
+    torch.manual_seed(42)
+    B, T, d, Hp, Wp = 1, 2, 32, 8, 8
+    # Place anchor points strictly inside camera frustum (z > 0, small x/y)
+    anchor_pts = torch.tensor([[[[[0.0, 0.0, 3.0], [0.1, -0.1, 6.0], [-0.1, 0.1, 2.0], [0.0, 0.0, 8.0]]]]])
+
+    hist_d5 = _make_dummy_history(B, T, depth_val=5.0)
+    hist_d1 = ObservationHistory(
+        rgb=hist_d5.rgb,
+        depth=torch.full((B, T, 1, 32, 32), 1.0),
+        cam_poses=hist_d5.cam_poses,
+        cam_intrinsics=hist_d5.cam_intrinsics,
+        observer_state=hist_d5.observer_state,
+        target_hist=hist_d5.target_hist,
+        target_valid=hist_d5.target_valid,
+        dynamic_mask=hist_d5.dynamic_mask,
+    )
+    z_t = LatentContext(
+        tokens=torch.randn(B, T * Hp * Wp, d),
+        spatial_coords=torch.randn(B, T * Hp * Wp, 3),
+        feature_map=torch.randn(B, T, d, Hp, Wp),
+    )
+
+    # 1. Default Pure-RGB mode (use_depth=False): strictly invariant to depth map
+    agg_rgb = TriStateEvidenceAggregator(context_dim=d, evidence_dim=16, use_depth=False)
+    ev_rgb_5 = agg_rgb(anchor_pts, hist_d5, z_t)
+    ev_rgb_1 = agg_rgb(anchor_pts, hist_d1, z_t)
+    assert ev_rgb_5.shape == (B, 1, 1, 4, 16)
+    assert torch.allclose(ev_rgb_5, ev_rgb_1, atol=1e-6), "Pure-RGB evidence must ignore history.depth"
+
+    # 2. Explicit depth-prior ablation mode (use_depth=True): responds to metric depth
+    agg_depth = TriStateEvidenceAggregator(context_dim=d, evidence_dim=16, use_depth=True)
+    ev_depth_5 = agg_depth(anchor_pts, hist_d5, z_t)
+    ev_depth_1 = agg_depth(anchor_pts, hist_d1, z_t)
+    assert ev_depth_5.shape == (B, 1, 1, 4, 16)
+    assert not torch.allclose(ev_depth_5, ev_depth_1, atol=1e-4), "Depth-prior mode must respond to history.depth"
+
+
+def test_pure_rgb_jepa_encoder_depth_invariance() -> None:
+    """Verify native pure-RGB JEPA encoder ignores history.depth completely."""
+    torch.manual_seed(7)
+    enc = RGBDSceneEncoder(embed_dim=64, patch_size=16, num_layers=2, num_heads=4)
+    enc.eval()
+    hist_a = _make_dummy_history(B=1, T=2, depth_val=2.0)
+    hist_b = ObservationHistory(
+        rgb=hist_a.rgb,
+        depth=torch.full((1, 2, 1, 32, 32), 18.0),
+        cam_poses=hist_a.cam_poses,
+        cam_intrinsics=hist_a.cam_intrinsics,
+        observer_state=hist_a.observer_state,
+        target_hist=hist_a.target_hist,
+        target_valid=hist_a.target_valid,
+        dynamic_mask=hist_a.dynamic_mask,
+    )
+    with torch.no_grad():
+        z_a = enc(hist_a)
+        z_b = enc(hist_b)
+    assert torch.allclose(z_a.tokens, z_b.tokens, atol=1e-6)
+    assert torch.allclose(z_a.feature_map, z_b.feature_map, atol=1e-6)
+
+
+def test_privileged_teacher_and_probe_stage1_smoke() -> None:
+    B = 2
+    teacher = PrivilegedSceneTeacher(num_scene_tokens=16, scene_dim=64, num_heads=4, num_layers=1)
+    selector = LearnedAnchorSelector(num_anchors=6, scene_dim=64, context_dim=64, hidden_dim=64)
+    probe = LipschitzCurveProbe(
+        anchor_selector=selector, evidence_aggregator=None, scene_dim=64, hidden_dim=64
+    )
+    obstacles = ObstaclePrimitives(
+        boxes=torch.randn(B, 4, 7),
+        box_valid=torch.ones(B, 4, dtype=torch.bool),
+        cylinders=torch.randn(B, 2, 5),
+        cyl_valid=torch.ones(B, 2, dtype=torch.bool),
+    )
+    xi = teacher.encode_gt(obstacles).unsqueeze(1)
+    out = probe(xi, CurveQuery(ctrl_points=torch.randn(B, 5, 2, 3), curve_type="los"))
+    assert out.min_clearance.shape == (B, 1, 5)

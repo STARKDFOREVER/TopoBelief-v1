@@ -1,0 +1,41 @@
+<launch>
+  <!--
+    TopoBelief + ZJU-FAST-Lab/Elastic-Tracker Dual-Process Simulation Launch
+    Connects Elastic-Tracker's C++ simulator (local_sensing, mapping, MINCO/SFC planner,
+    and fake_target) with the Python TopoBelief strategic node via topobelief_safety_bridge.
+  -->
+
+  <arg name="stage2_ckpt" default="$(find planning)/../../../checkpoints/stage2_world_flow.pt" />
+  <arg name="stage3_ckpt" default="$(find planning)/../../../checkpoints/stage3_probe.pt" />
+  <arg name="rate_hz" default="25.0" />
+
+  <!-- 1. Upstream Elastic-Tracker simulation & local deterministic MINCO/SFC executor -->
+  <include file="$(find planning)/launch/simulation1.launch" />
+  <include file="$(find planning)/launch/fake_target.launch" />
+
+  <!-- 2. Minimal-invasive C++ safety bridge (enforces hard collision clearance & watchdog hover) -->
+  <node pkg="planning" type="topobelief_safety_bridge" name="topobelief_safety_bridge" output="screen">
+    <param name="strategic_goal_topic" value="/topobelief/strategic_goal" />
+    <param name="strategic_traj_topic" value="/topobelief/strategic_traj" />
+    <param name="drone_odom_topic" value="/drone_0_visual_slam/odom" />
+    <param name="local_map_topic" value="/drone_0_pcl_render_node/cloud" />
+    <param name="elastic_goal_topic" value="/move_base_simple/goal" />
+    <param name="elastic_triger_topic" value="/triger" />
+    <param name="safety_radius" value="0.45" />
+    <param name="watchdog_timeout_s" value="0.5" />
+  </node>
+
+  <!-- 3. Python TopoBelief 20-30 Hz strategic planner node -->
+  <node pkg="planning" type="run_topobelief_ros.sh" name="topobelief_strategic_node" output="screen">
+    <param name="rgb_topic" value="/drone_0_pcl_render_node/rgb" />
+    <param name="depth_topic" value="/drone_0_pcl_render_node/depth" />
+    <param name="camera_info_topic" value="/drone_0_pcl_render_node/camera_info" />
+    <param name="odom_topic" value="/drone_0_visual_slam/odom" />
+    <param name="target_topic" value="/target/odom" />
+    <param name="goal_topic" value="/topobelief/strategic_goal" />
+    <param name="traj_topic" value="/topobelief/strategic_traj" />
+    <param name="rate_hz" value="$(arg rate_hz)" />
+    <param name="stage2_ckpt" value="$(arg stage2_ckpt)" />
+    <param name="stage3_ckpt" value="$(arg stage3_ckpt)" />
+  </node>
+</launch>

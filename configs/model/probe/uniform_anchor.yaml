@@ -1,0 +1,6 @@
+defaults:
+  - lipschitz_learned_anchor
+
+anchor_selector:
+  name: uniform_anchor_selector
+  num_anchors: 8

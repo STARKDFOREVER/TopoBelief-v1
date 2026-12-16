@@ -1,0 +1,6 @@
+- eval.env_type=synthetic
+- eval.num_episodes=2
+- eval.episode_steps=8
+- online.num_scenarios=4
+- online.ode_steps=2
+- eval.output_json=/tmp/tb_eval_check.json

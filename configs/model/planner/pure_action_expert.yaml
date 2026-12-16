@@ -1,0 +1,13 @@
+name: pure_action_expert
+proposal_idx: 0
+
+action_expert:
+  name: flow_action_expert
+  context_dim: 128
+  hidden_dim: 128
+  num_proposals: 4
+  ode_steps: 2
+  noise_scale: 0.25
+
+executor:
+  name: decoupled_passthrough

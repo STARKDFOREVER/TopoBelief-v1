@@ -1,0 +1,30 @@
+encoder:
+  name: rgb_scene_encoder        # Pure-RGB + SE(3) Plucker 3D ray geometry (no depth input)
+  embed_dim: 128
+  patch_size: 16
+  num_layers: 3
+  num_heads: 4
+  backbone: builtin_vit          # options: builtin_vit | vjepa2 | dino_wm
+  backbone_variant: vjepa2_vit_large
+  vjepa2_local_dir: third_party/vjepa2
+  vjepa2_ckpt_path: null
+  freeze_backbone: true
+  dropout: 0.0
+
+predictor:
+  name: view_conditioned_predictor
+  embed_dim: 128
+  num_layers: 2
+  num_heads: 4
+  dropout: 0.0
+
+loss:
+  name: dense_jepa_loss
+  beta_reg: 0.1
+  cov_weight: 1.0
+  var_weight: 1.0
+  mean_weight: 0.5
+  epps_pulley_weight: 0.25
+  num_slices: 16
+
+ema_decay: 0.996

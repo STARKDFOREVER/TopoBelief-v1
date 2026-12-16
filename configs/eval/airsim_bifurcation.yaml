@@ -1,0 +1,21 @@
+benchmark_name: airsim_bifurcation
+env_type: airsim
+num_episodes: 30
+episode_steps: 120
+dt: 0.1
+occluded_threshold: 0.05
+collision_radius: 0.35
+save_traces: true
+output_json: outputs/eval_airsim_bifurcation.json
+output_mat: outputs/eval_airsim_bifurcation.mat
+airsim:
+  host: "127.0.0.1"
+  port: 41451
+  vehicle_name: "Drone1"
+  camera_name: "front_center"
+  target_object_name: "TargetAgent"
+  target_vehicle_name: null
+  target_segmentation_id: null
+  obstacle_map_path: null
+  fov_deg: 90.0
+  mock_mode: false

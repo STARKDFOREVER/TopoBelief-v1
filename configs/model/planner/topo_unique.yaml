@@ -1,0 +1,34 @@
+name: non_anticipative
+num_obs_branches: 4
+split_step: 4
+delta_safe: 0.45
+obs_temp: 1.0
+rho_det: 0.9
+visibility_temp: 6.0
+corridor_weight: 0.35
+effort_weight: 0.03
+switch_weight: 0.15
+discount_gamma: 0.95
+
+action_expert:
+  name: flow_action_expert
+  context_dim: 128
+  hidden_dim: 128
+  num_proposals: 8
+  ode_steps: 2
+  noise_scale: 0.45
+
+executor:
+  name: temporal_cascaded_mpc
+  n_hf: 3
+  dt_hf: 0.05
+  n_lf: 3
+  dt_lf: 0.25
+  a_max: 6.0
+  omega_max: 3.0
+  flatness_inner_scale: 0.88
+  safety_margin_hf: 0.50
+  safety_margin_lf: 0.65
+  opt_iters: 10
+  step_size: 0.35
+  embed_topo_tail: true

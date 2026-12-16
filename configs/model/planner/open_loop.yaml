@@ -1,0 +1,7 @@
+name: open_loop
+split_step: 4
+delta_safe: 0.5
+visibility_temp: 6.0
+corridor_weight: 0.0
+effort_weight: 0.1
+discount_gamma: 0.95

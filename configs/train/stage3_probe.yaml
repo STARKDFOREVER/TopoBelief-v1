@@ -1,0 +1,11 @@
+epochs: 50
+lr: 1.0e-4
+weight_decay: 1.0e-4
+alpha_geo: 0.5
+alpha_event: 0.5
+huber_delta: 0.2
+w_crit: 0.2
+w_cover: 0.05
+num_scenarios: 8
+ode_steps: 4
+calibration_steps: 50

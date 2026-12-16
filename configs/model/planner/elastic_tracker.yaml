@@ -1,0 +1,11 @@
+name: elastic_tracker_corridor
+desired_standoff: 3.2
+num_sector_angles: 12
+opt_iters: 10
+step_size: 0.28
+w_track: 1.2
+w_smooth: 0.6
+w_clear: 2.0
+safety_margin: 0.55
+max_step_vel: 2.6
+dt: 0.2

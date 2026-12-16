@@ -1,0 +1,5 @@
+defaults:
+  - stc_flow
+
+velocity_field:
+  name: factorized_flow_baseline

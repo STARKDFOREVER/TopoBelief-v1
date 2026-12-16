@@ -1,0 +1,21 @@
+anchor_selector:
+  name: learned_anchor_selector
+  num_anchors: 8
+  scene_dim: 128
+  context_dim: 128
+  hidden_dim: 128
+  min_gap: 0.001
+
+evidence:
+  context_dim: 128
+  evidence_dim: 64
+  surface_tol: 0.25
+  max_depth: 20.0
+  use_depth: false               # Default: Pure-RGB frustum + ray-range + JEPA evidence
+
+name: lipschitz_curve_probe
+scene_dim: 128
+evidence_dim: 64
+hidden_dim: 128
+use_spectral_norm: true
+softmin_beta: 10.0

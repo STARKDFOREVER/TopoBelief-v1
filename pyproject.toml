@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "topobelief"
+version = "0.1.0"
+description = "TopoBelief: Predictive Topological World Models for Strategic Active Aerial Tracking in Unknown 3D Environments"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.2.0",
+    "torchvision>=0.17.0",
+    "torchcfm>=1.0.7",
+    "POT>=0.9.3",
+    "hydra-core>=1.3.2",
+    "omegaconf>=2.3.0",
+    "numpy>=1.24.0",
+    "scipy>=1.11.0",
+    "einops>=0.7.0",
+    "tqdm>=4.66.0",
+]
+
+[project.optional-dependencies]
+vision = [
+    "timm>=0.9.16",
+]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.4.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["topobelief*"]

@@ -1,0 +1,595 @@
+"""Section 4.1: Pure-RGB View-Conditioned Dense JEPA with Plucker 3D ray geometry & L_gauss.
+
+Design philosophy:
+- JEPA takes ONLY pure RGB frames + camera intrinsics/SE(3) poses (no depth channel),
+  allowing the latent representation Z_t to learn implicit 3D geometry and occlusion
+  boundaries via multi-view motion parallax — 100% native to standard ViT / V-JEPA 2 / DINOv2.
+- Metric scale is anchored by exact SE(3) camera poses T_WC and Plucker 3D ray coordinates
+  injected via a zero-initialized residual geometric adapter.
+- When `backbone="vjepa2"`, both the V-JEPA 2 encoder AND its native action-conditioned
+  predictor (`vjepa2_ac_vit_*`) are reused via a thin SE(3) relative-pose action adapter.
+"""
+
+from __future__ import annotations
+
+import copy
+import sys
+from pathlib import Path
+from typing import Dict, Optional, Tuple
+
+import torch
+import torch.nn as nn
+import torch.nn.functional as F
+
+from topobelief.core.geometry import se3_to_rot6d_trans, unproject_grid_to_world_and_plucker
+from topobelief.core.registry import LATENT_PREDICTOR_REGISTRY, SCENE_ENCODER_REGISTRY
+from topobelief.core.types import LatentContext, ObservationHistory
+from topobelief.models.jepa.base import BaseJEPALoss, BaseLatentPredictor, BaseSceneEncoder
+from topobelief.models.jepa.lora import inject_lora, unfreeze_last_k_blocks
+
+IMAGENET_MEAN = (0.485, 0.456, 0.406)
+IMAGENET_STD = (0.229, 0.224, 0.225)
+
+
+class ZeroInitGeometricAdapter(nn.Module):
+    """Zero-initialized residual geometric adapter injecting camera-ray origin + 6D Plucker rays
+    into visual patch tokens without perturbing pretrained representations at step 0.
+    """
+
+    def __init__(self, embed_dim: int, num_freqs: int = 4) -> None:
+        super().__init__()
+        self.num_freqs = num_freqs
+        in_dim = 3 * (1 + 2 * num_freqs) + 6  # 3D unit-ray point Fourier + 6D Plucker ray
+        self.net = nn.Sequential(
+            nn.Linear(in_dim, embed_dim),
+            nn.GELU(),
+            nn.Linear(embed_dim, embed_dim),
+        )
+        nn.init.zeros_(self.net[-1].weight)
+        nn.init.zeros_(self.net[-1].bias)
+
+    def forward(self, coords: torch.Tensor, plucker: torch.Tensor) -> torch.Tensor:
+        freqs = 2.0 ** torch.arange(self.num_freqs, device=coords.device, dtype=coords.dtype)
+        angles = coords.unsqueeze(-1) * freqs
+        fourier = torch.cat(
+            [coords, torch.sin(angles).flatten(-2), torch.cos(angles).flatten(-2), plucker],
+            dim=-1,
+        )
+        return self.net(fourier)
+
+
+class UpstreamJEPABackboneHub(nn.Module):
+    """Pure-RGB visual patch encoder supporting `builtin_vit`, `vjepa2`, `dino_wm`, or `dinov3`.
+
+    Supports flexible fine-tuning via `finetune_mode`:
+      - "freeze": freeze all pretrained backbone weights (default when freeze_backbone=True)
+      - "lora": freeze base weights and inject zero-init LoRA adapters into attention projections
+      - "last_k": unfreeze only the last `unfreeze_last_k` transformer blocks + norm
+      - "full": end-to-end full fine-tuning of the backbone
+    """
+
+    def __init__(
+        self,
+        backbone: str = "builtin_vit",
+        backbone_variant: str = "vjepa2_ac_vit_giant",
+        vjepa2_local_dir: Optional[str] = None,
+        vjepa2_ckpt_path: Optional[str] = None,
+        dinov3_local_dir: Optional[str] = None,
+        dinov3_ckpt_path: Optional[str] = None,
+        freeze_backbone: bool = True,
+        finetune_mode: Optional[str] = None,
+        lora_rank: int = 8,
+        lora_alpha: float = 16.0,
+        lora_dropout: float = 0.05,
+        unfreeze_last_k: int = 2,
+        external_encoder: Optional[nn.Module] = None,
+        embed_dim: int = 128,
+        patch_size: int = 16,
+    ) -> None:
+        super().__init__()
+        self.backbone_name = backbone
+        self.patch_size = patch_size
+        self.tubelet_size = 2 if backbone == "vjepa2" else 1
+        self.encoder_ext: Optional[nn.Module] = external_encoder
+        self.predictor_ext: Optional[nn.Module] = None
+        self.finetune_mode = (
+            finetune_mode.lower()
+            if finetune_mode is not None
+            else ("freeze" if freeze_backbone else "full")
+        )
+        self.lora_replaced_layers = 0
+        self.lora_trainable_params = 0
+
+        self.register_buffer(
+            "img_mean", torch.tensor(IMAGENET_MEAN, dtype=torch.float32).view(1, 3, 1, 1)
+        )
+        self.register_buffer(
+            "img_std", torch.tensor(IMAGENET_STD, dtype=torch.float32).view(1, 3, 1, 1)
+        )
+
+        if self.encoder_ext is None:
+            if backbone == "vjepa2":
+                self.encoder_ext, self.predictor_ext = self._try_load_vjepa2(
+                    backbone_variant, vjepa2_local_dir, vjepa2_ckpt_path
+                )
+            elif backbone == "dino_wm":
+                self.encoder_ext = self._try_load_dinov2(backbone_variant)
+            elif backbone == "dinov3":
+                self.encoder_ext = self._try_load_dinov3(
+                    backbone_variant, dinov3_local_dir, dinov3_ckpt_path
+                )
+
+        if self.encoder_ext is not None:
+            self._apply_finetune_policy(
+                mode=self.finetune_mode,
+                lora_rank=lora_rank,
+                lora_alpha=lora_alpha,
+                lora_dropout=lora_dropout,
+                unfreeze_last_k=unfreeze_last_k,
+            )
+            ext_cfg = getattr(self.encoder_ext, "config", None)
+            ext_dim = int(
+                getattr(
+                    self.encoder_ext,
+                    "embed_dim",
+                    getattr(ext_cfg, "hidden_size", embed_dim) if ext_cfg is not None else embed_dim,
+                )
+            )
+            self.patch_size = int(
+                getattr(
+                    self.encoder_ext,
+                    "patch_size",
+                    getattr(ext_cfg, "patch_size", patch_size) if ext_cfg is not None else patch_size,
+                )
+            )
+            self.tubelet_size = int(getattr(self.encoder_ext, "tubelet_size", self.tubelet_size))
+            self.rgb_proj = nn.Conv2d(ext_dim, embed_dim, kernel_size=1)
+        else:
+            # Pure RGB (3 channels) + static foreground mask (1 channel) = 4 channels (NO depth)
+            self.rgb_patch_embed = nn.Conv2d(
+                4, embed_dim, kernel_size=patch_size, stride=patch_size
+            )
+
+    def _apply_finetune_policy(
+        self,
+        mode: str,
+        lora_rank: int,
+        lora_alpha: float,
+        lora_dropout: float,
+        unfreeze_last_k: int,
+    ) -> None:
+        assert self.encoder_ext is not None
+        if mode == "freeze":
+            self.encoder_ext.eval()
+            for p in self.encoder_ext.parameters():
+                p.requires_grad = False
+        elif mode == "lora":
+            n_rep, n_par = inject_lora(
+                self.encoder_ext,
+                r=lora_rank,
+                alpha=lora_alpha,
+                dropout=lora_dropout,
+            )
+            self.lora_replaced_layers = n_rep
+            self.lora_trainable_params = n_par
+        elif mode == "last_k":
+            unfreeze_last_k_blocks(self.encoder_ext, k=unfreeze_last_k)
+        elif mode == "full":
+            for p in self.encoder_ext.parameters():
+                p.requires_grad = True
+        else:
+            raise ValueError(f"Unsupported finetune_mode={mode!r}. Use freeze|lora|last_k|full.")
+
+    @staticmethod
+    def _try_load_vjepa2(
+        variant: str,
+        local_dir: Optional[str],
+        ckpt_path: Optional[str],
+    ) -> Tuple[Optional[nn.Module], Optional[nn.Module]]:  # pragma: no cover
+        try:
+            if local_dir and Path(local_dir).exists():
+                if str(local_dir) not in sys.path:
+                    sys.path.insert(0, str(local_dir))
+                loaded = torch.hub.load(str(local_dir), variant, source="local", pretrained=False)
+            else:
+                loaded = torch.hub.load("facebookresearch/vjepa2", variant)
+            if isinstance(loaded, (tuple, list)) and len(loaded) >= 2:
+                encoder, predictor = loaded[0], loaded[1]
+            else:
+                encoder, predictor = loaded, None
+
+            if ckpt_path and Path(ckpt_path).exists():
+                sd = torch.load(ckpt_path, map_location="cpu")
+                enc_key = "target_encoder" if "target_encoder" in sd else "encoder"
+                if enc_key in sd:
+                    clean_enc = {
+                        k.replace("module.", "").replace("backbone.", ""): v
+                        for k, v in sd[enc_key].items()
+                    }
+                    encoder.load_state_dict(clean_enc, strict=False)
+                if predictor is not None and "predictor" in sd:
+                    clean_pred = {
+                        k.replace("module.", "").replace("backbone.", ""): v
+                        for k, v in sd["predictor"].items()
+                    }
+                    predictor.load_state_dict(clean_pred, strict=False)
+            return encoder, predictor
+        except Exception:
+            return None, None
+
+    @staticmethod
+    def _try_load_dinov2(variant: str) -> Optional[nn.Module]:  # pragma: no cover
+        try:
+            dino_name = variant if variant.startswith("dinov2_") else "dinov2_vits14"
+            return torch.hub.load("facebookresearch/dinov2", dino_name)
+        except Exception:
+            return None
+
+    @staticmethod
+    def _try_load_dinov3(
+        variant: str,
+        local_dir: Optional[str] = None,
+        ckpt_path: Optional[str] = None,
+    ) -> Optional[nn.Module]:  # pragma: no cover
+        """Load DINOv3 from local repo, torch.hub, HuggingFace transformers, or timm."""
+        model: Optional[nn.Module] = None
+        # 1) Local torch.hub repo (facebookresearch/dinov3 clone)
+        if local_dir and Path(local_dir).exists():
+            try:
+                if str(local_dir) not in sys.path:
+                    sys.path.insert(0, str(local_dir))
+                hub_name = variant.split("/")[-1]
+                model = torch.hub.load(str(local_dir), hub_name, source="local", pretrained=False)
+            except Exception:
+                model = None
+        # 2) HuggingFace transformers (e.g. facebook/dinov3-vitb16-pretrain-lvd1689m)
+        if model is None and ("/" in variant or "dinov3" in variant.lower()):
+            try:
+                from transformers import AutoModel  # type: ignore
+
+                model = AutoModel.from_pretrained(variant)
+            except Exception:
+                model = None
+        # 3) Official torch.hub facebookresearch/dinov3
+        if model is None:
+            try:
+                hub_name = variant if variant.startswith("dinov3_") else "dinov3_vitb16"
+                model = torch.hub.load("facebookresearch/dinov3", hub_name)
+            except Exception:
+                model = None
+        # 4) timm fallback
+        if model is None:
+            try:
+                import timm  # type: ignore
+
+                model = timm.create_model(variant, pretrained=True)
+            except Exception:
+                model = None
+
+        if model is not None and ckpt_path and Path(ckpt_path).exists():
+            sd = torch.load(ckpt_path, map_location="cpu")
+            state = sd.get("teacher", sd.get("model", sd))
+            if isinstance(state, dict):
+                clean = {k.replace("module.", "").replace("backbone.", ""): v for k, v in state.items()}
+                model.load_state_dict(clean, strict=False)
+        return model
+
+    def _normalize_rgb(self, rgb_4d: torch.Tensor) -> torch.Tensor:
+        return (rgb_4d - self.img_mean.to(rgb_4d.dtype)) / self.img_std.to(rgb_4d.dtype)
+
+    def forward(
+        self,
+        rgb_static: torch.Tensor,
+        static_mask: torch.Tensor,
+    ) -> torch.Tensor:
+        """Extract dense 2D patch feature map [B, T, embed_dim, Hp, Wp] from pure RGB."""
+        B, T, _, H_img, W_img = rgb_static.shape
+        ps = self.patch_size
+        Hp, Wp = H_img // ps, W_img // ps
+
+        if self.encoder_ext is not None and self.backbone_name == "vjepa2":  # pragma: no cover
+            H_pad, W_pad = Hp * ps, Wp * ps
+            rgb_4d = self._normalize_rgb(rgb_static.reshape(B * T, 3, H_img, W_img))
+            if H_pad != H_img or W_pad != W_img:
+                rgb_4d = F.interpolate(
+                    rgb_4d, size=(H_pad, W_pad), mode="bilinear", align_corners=False
+                )
+            video_5d = rgb_4d.reshape(B, T, 3, H_pad, W_pad).permute(0, 2, 1, 3, 4).contiguous()
+            if T % self.tubelet_size != 0:
+                pad_t = self.tubelet_size - (T % self.tubelet_size)
+                video_5d = torch.cat([video_5d, video_5d[:, :, -pad_t:]], dim=2)
+            T_eff = video_5d.shape[2] // self.tubelet_size
+            tokens = self.encoder_ext(video_5d)
+            ext_dim = tokens.shape[-1]
+            fmap_t = tokens.reshape(B, T_eff, Hp, Wp, ext_dim).permute(0, 1, 4, 2, 3)
+            fmap_t = fmap_t.repeat_interleave(self.tubelet_size, dim=1)[:, :T]
+            return self.rgb_proj(fmap_t.reshape(B * T, ext_dim, Hp, Wp)).reshape(B, T, -1, Hp, Wp)
+
+        if self.encoder_ext is not None and self.backbone_name in ("dino_wm", "dinov3"):
+            H_pad, W_pad = Hp * ps, Wp * ps
+            rgb_4d = self._normalize_rgb(rgb_static.reshape(B * T, 3, H_img, W_img))
+            if H_pad != H_img or W_pad != W_img:
+                rgb_4d = F.interpolate(
+                    rgb_4d, size=(H_pad, W_pad), mode="bilinear", align_corners=False
+                )
+            if hasattr(self.encoder_ext, "forward_features"):
+                feats = self.encoder_ext.forward_features(rgb_4d)
+                if isinstance(feats, dict) and "x_norm_patchtokens" in feats:
+                    patch_toks = feats["x_norm_patchtokens"]
+                elif isinstance(feats, torch.Tensor):
+                    # Strip CLS + register tokens (last Hp*Wp tokens are spatial patches)
+                    patch_toks = feats[:, -(Hp * Wp) :, :]
+                else:
+                    raise RuntimeError("Unexpected forward_features output from DINO backbone.")
+            else:
+                out = self.encoder_ext(pixel_values=rgb_4d)
+                hidden = out.last_hidden_state if hasattr(out, "last_hidden_state") else out
+                patch_toks = hidden[:, -(Hp * Wp) :, :]
+            ext_dim = patch_toks.shape[-1]
+            return self.rgb_proj(
+                patch_toks.transpose(1, 2).reshape(B * T, ext_dim, Hp, Wp)
+            ).reshape(B, T, -1, Hp, Wp)
+
+        x = torch.cat([rgb_static, static_mask], dim=2).reshape(B * T, 4, H_img, W_img)
+        out = self.rgb_patch_embed(x)
+        return out.reshape(B, T, out.shape[1], out.shape[2], out.shape[3])
+
+
+@SCENE_ENCODER_REGISTRY.register("rgb_scene_encoder")
+@SCENE_ENCODER_REGISTRY.register("rgbd_scene_encoder")
+class RGBDSceneEncoder(BaseSceneEncoder):
+    """Pure-RGB view-conditioned dense JEPA encoder with Plucker 3D ray geometry.
+
+    Note: Kept class name `RGBDSceneEncoder` and registry alias `rgbd_scene_encoder`
+    for backward config compatibility; depth is strictly excluded from JEPA input.
+    """
+
+    def __init__(
+        self,
+        embed_dim: int = 128,
+        patch_size: int = 16,
+        num_layers: int = 3,
+        num_heads: int = 4,
+        max_depth: float = 20.0,
+        backbone: str = "builtin_vit",
+        backbone_variant: str = "vjepa2_ac_vit_giant",
+        vjepa2_local_dir: Optional[str] = None,
+        vjepa2_ckpt_path: Optional[str] = None,
+        dinov3_local_dir: Optional[str] = None,
+        dinov3_ckpt_path: Optional[str] = None,
+        freeze_backbone: bool = True,
+        finetune_mode: Optional[str] = None,
+        lora_rank: int = 8,
+        lora_alpha: float = 16.0,
+        lora_dropout: float = 0.05,
+        unfreeze_last_k: int = 2,
+        external_encoder: Optional[nn.Module] = None,
+        dropout: float = 0.0,
+    ) -> None:
+        super().__init__()
+        self.embed_dim = embed_dim
+        self.patch_size = patch_size
+        self.max_depth = max_depth
+        self.backbone_name = backbone
+
+        self.backbone_hub = UpstreamJEPABackboneHub(
+            backbone=backbone,
+            backbone_variant=backbone_variant,
+            vjepa2_local_dir=vjepa2_local_dir,
+            vjepa2_ckpt_path=vjepa2_ckpt_path,
+            dinov3_local_dir=dinov3_local_dir,
+            dinov3_ckpt_path=dinov3_ckpt_path,
+            freeze_backbone=freeze_backbone,
+            finetune_mode=finetune_mode,
+            lora_rank=lora_rank,
+            lora_alpha=lora_alpha,
+            lora_dropout=lora_dropout,
+            unfreeze_last_k=unfreeze_last_k,
+            external_encoder=external_encoder,
+            embed_dim=embed_dim,
+            patch_size=patch_size,
+        )
+        self.geo_adapter = ZeroInitGeometricAdapter(embed_dim=embed_dim)
+        self.temporal_pe = nn.Embedding(32, embed_dim)
+
+        encoder_layer = nn.TransformerEncoderLayer(
+            d_model=embed_dim,
+            nhead=num_heads,
+            dim_feedforward=embed_dim * 4,
+            dropout=dropout,
+            activation="gelu",
+            batch_first=True,
+            norm_first=True,
+        )
+        self.geo_transformer = nn.TransformerEncoder(
+            encoder_layer, num_layers=num_layers, enable_nested_tensor=False
+        )
+        self.norm = nn.LayerNorm(embed_dim)
+
+    def forward(self, history: ObservationHistory) -> LatentContext:
+        return self.encode(history)
+
+    def encode(self, history: ObservationHistory) -> LatentContext:
+        B, T, _, H_img, W_img = history.rgb.shape
+        static_mask_img = (1.0 - history.dynamic_mask.to(history.rgb.dtype)).clamp(0.0, 1.0)
+
+        rgb_static = history.rgb * static_mask_img
+        patch_feat = self.backbone_hub(rgb_static, static_mask_img)
+        _, _, d, Hp, Wp = patch_feat.shape
+        tokens = patch_feat.flatten(3).transpose(2, 3)  # [B, T, Hp*Wp, d]
+
+        static_ds = F.interpolate(
+            static_mask_img.reshape(B * T, 1, H_img, W_img), size=(Hp, Wp), mode="area"
+        ).reshape(B, T * Hp * Wp)
+        static_tok_mask = (static_ds > 0.5).to(tokens.dtype)
+
+        # Unproject unit-plane rays (z = 1.0m) using exact SE(3) camera poses -> pure-RGB Plucker geometry
+        unit_depth = torch.ones(
+            (B * T, 1, Hp, Wp), device=history.rgb.device, dtype=history.rgb.dtype
+        )
+        K_scaled = history.cam_intrinsics.clone()
+        K_scaled[:, 0, :] *= Wp / float(W_img)
+        K_scaled[:, 1, :] *= Hp / float(H_img)
+        K_exp = K_scaled[:, None].expand(B, T, 3, 3).reshape(B * T, 3, 3)
+        poses_flat = history.cam_poses.reshape(B * T, 4, 4)
+
+        pts_unit, plucker = unproject_grid_to_world_and_plucker(unit_depth, K_exp, poses_flat)
+        spatial_coords = pts_unit.reshape(B, T, Hp * Wp, 3)
+        plucker_flat = plucker.reshape(B, T, Hp * Wp, 6)
+
+        ray_emb = self.geo_adapter(spatial_coords, plucker_flat)
+        t_idx = torch.arange(T, device=tokens.device).clamp(max=31)
+        time_emb = self.temporal_pe(t_idx).view(1, T, 1, d)
+
+        tokens = (tokens + ray_emb + time_emb).reshape(B, T * Hp * Wp, d)
+        tokens = self.norm(self.geo_transformer(tokens))
+
+        feature_map = tokens.reshape(B, T, Hp, Wp, d).permute(0, 1, 4, 2, 3).contiguous()
+        return LatentContext(
+            tokens=tokens,
+            spatial_coords=spatial_coords.reshape(B, T * Hp * Wp, 3),
+            static_token_mask=static_tok_mask,
+            feature_map=feature_map,
+        )
+
+
+@LATENT_PREDICTOR_REGISTRY.register("view_conditioned_predictor")
+class ViewConditionedLatentPredictor(BaseLatentPredictor):
+    """Predicts future-viewpoint JEPA tokens conditioned on (delta_pose, delta_t).
+
+    When `upstream_predictor` is supplied (from V-JEPA 2 `vjepa2_ac_vit_*`), adapts
+    SE(3) relative pose into V-JEPA 2's action/state conditioning interface directly.
+    """
+
+    def __init__(
+        self,
+        embed_dim: int = 128,
+        num_layers: int = 2,
+        num_heads: int = 4,
+        dropout: float = 0.0,
+        upstream_predictor: Optional[nn.Module] = None,
+    ) -> None:
+        super().__init__()
+        self.embed_dim = embed_dim
+        self.upstream_predictor = upstream_predictor
+
+        if self.upstream_predictor is not None:  # pragma: no cover
+            pred_dim = int(getattr(self.upstream_predictor, "embed_dim", embed_dim))
+            self.in_proj = nn.Linear(embed_dim, pred_dim)
+            self.out_proj = nn.Linear(pred_dim, embed_dim)
+            self.action_adapter = nn.Sequential(
+                nn.Linear(10, 32), nn.GELU(), nn.Linear(32, 7)
+            )
+        # Always construct native fallback predictor so upstream_predictor signature mismatch never crashes
+        self.pose_mlp = nn.Sequential(
+            nn.Linear(10, embed_dim),
+            nn.GELU(),
+            nn.Linear(embed_dim, embed_dim),
+        )
+        layer = nn.TransformerEncoderLayer(
+            d_model=embed_dim,
+            nhead=num_heads,
+            dim_feedforward=embed_dim * 4,
+            dropout=dropout,
+            activation="gelu",
+            batch_first=True,
+            norm_first=True,
+        )
+        self.predictor = nn.TransformerEncoder(
+            layer, num_layers=num_layers, enable_nested_tensor=False
+        )
+        self.out_norm = nn.LayerNorm(embed_dim)
+
+    def predict(
+        self,
+        z_t: LatentContext,
+        delta_pose: torch.Tensor,
+        delta_t: torch.Tensor,
+    ) -> torch.Tensor:
+        pose_9d = se3_to_rot6d_trans(delta_pose)  # [B, 9]
+        cond_10d = torch.cat([pose_9d, delta_t.view(-1, 1)], dim=-1)  # [B, 10]
+
+        if self.upstream_predictor is not None:  # pragma: no cover
+            try:
+                x = self.in_proj(z_t.tokens)
+                act = self.action_adapter(cond_10d).unsqueeze(1)
+                state = torch.zeros_like(act)
+                pred_ext = self.upstream_predictor(x, actions=act, states=state)
+                return self.out_proj(pred_ext)
+            except Exception:
+                pass
+
+        cond_emb = self.pose_mlp(cond_10d).unsqueeze(1)
+        x = z_t.tokens + cond_emb
+        return self.out_norm(self.predictor(x))
+
+
+class DenseRGBDJEPA(nn.Module):
+    """Pure-RGB JEPA wrapper managing online encoder, EMA target encoder, predictor, and L_gauss."""
+
+    def __init__(
+        self,
+        encoder: BaseSceneEncoder,
+        predictor: BaseLatentPredictor,
+        loss_fn: BaseJEPALoss,
+        ema_decay: float = 0.996,
+    ) -> None:
+        super().__init__()
+        self.encoder = encoder
+        # Avoid duplicating multi-GB frozen external ViT weights in VRAM
+        ext_hub = getattr(encoder, "backbone_hub", None)
+        share_frozen_ext = (
+            ext_hub is not None
+            and getattr(ext_hub, "encoder_ext", None) is not None
+            and getattr(ext_hub, "finetune_mode", "freeze") == "freeze"
+        )
+        if share_frozen_ext:
+            saved_ext = ext_hub.encoder_ext
+            ext_hub.encoder_ext = None
+            self.target_encoder = copy.deepcopy(encoder)
+            ext_hub.encoder_ext = saved_ext
+            self.target_encoder.backbone_hub.encoder_ext = saved_ext
+        else:
+            self.target_encoder = copy.deepcopy(encoder)
+        for p in self.target_encoder.parameters():
+            p.requires_grad = False
+        self.predictor = predictor
+        self.loss_fn = loss_fn
+        self.ema_decay = ema_decay
+
+    @torch.no_grad()
+    def update_ema(self) -> None:
+        m = self.ema_decay
+        for p_on, p_tgt in zip(self.encoder.parameters(), self.target_encoder.parameters()):
+            if p_on.requires_grad and p_on.data_ptr() != p_tgt.data_ptr():
+                p_tgt.data.mul_(m).add_(p_on.data, alpha=1.0 - m)
+
+    def encode_context(self, history: ObservationHistory) -> LatentContext:
+        return self.encoder.encode(history)
+
+    def forward_loss(
+        self,
+        history_ctx: ObservationHistory,
+        history_fut: ObservationHistory,
+        delta_pose: torch.Tensor,
+        delta_t: torch.Tensor,
+    ) -> Tuple[torch.Tensor, LatentContext, Dict[str, torch.Tensor]]:
+        z_ctx = self.encoder.encode(history_ctx)
+        z_pred = self.predictor.predict(z_ctx, delta_pose, delta_t)
+
+        with torch.no_grad():
+            z_tgt_ctx = self.target_encoder.encode(history_fut)
+
+        mask = z_tgt_ctx.static_token_mask
+        if mask is None:
+            mask = torch.ones(
+                z_pred.shape[0], z_pred.shape[1], device=z_pred.device, dtype=z_pred.dtype
+            )
+
+        loss, metrics = self.loss_fn(
+            pred_tokens=z_pred,
+            target_tokens=z_tgt_ctx.tokens.detach(),
+            context_tokens=z_ctx.tokens,
+            static_mask=mask,
+        )
+        return loss, z_ctx, metrics

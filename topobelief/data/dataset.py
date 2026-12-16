@@ -1,0 +1,153 @@
+"""Offline episode PyTorch Dataset and batch collation for Stages 1-3."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Dict, List, Tuple
+
+import numpy as np
+import torch
+from torch.utils.data import Dataset
+
+from topobelief.core.types import ObservationHistory, ObstaclePrimitives
+
+
+def _pad_primitives(arr: np.ndarray, max_count: int, feat_dim: int) -> Tuple[torch.Tensor, torch.Tensor]:
+    padded = np.zeros((max_count, feat_dim), dtype=np.float32)
+    valid = np.zeros((max_count,), dtype=np.bool_)
+    n = min(arr.shape[0], max_count)
+    if n > 0:
+        padded[:n] = arr[:n]
+        valid[:n] = True
+    return torch.from_numpy(padded), torch.from_numpy(valid)
+
+
+class TopoBeliefDataset(Dataset):
+    """Sliding-window dataset returning context/future ObservationHistory, GT obstacles, and future target trajectories."""
+
+    def __init__(
+        self,
+        data_dir: str | Path,
+        history_len: int = 4,
+        future_horizon: int = 12,
+        max_boxes: int = 16,
+        max_cylinders: int = 8,
+        jepa_stride: int = 2,
+    ) -> None:
+        self.data_dir = Path(data_dir)
+        self.history_len = history_len
+        self.future_horizon = future_horizon
+        self.max_boxes = max_boxes
+        self.max_cylinders = max_cylinders
+        self.jepa_stride = jepa_stride
+
+        self.episode_files = sorted(self.data_dir.glob("episode_*.npz"))
+        if not self.episode_files:
+            raise FileNotFoundError(f"No episode_*.npz files found in {self.data_dir}")
+
+        self.episodes: List[Dict[str, np.ndarray]] = []
+        self.index: List[Tuple[int, int]] = []
+        min_needed = history_len + max(future_horizon, jepa_stride)
+
+        for ep_idx, path in enumerate(self.episode_files):
+            with np.load(path) as data:
+                ep = {k: data[k] for k in data.files}
+            total_t = int(ep["rgb"].shape[0])
+            if total_t < min_needed:
+                continue
+            self.episodes.append(ep)
+            ep_local_idx = len(self.episodes) - 1
+            for t in range(history_len - 1, total_t - max(future_horizon, jepa_stride)):
+                self.index.append((ep_local_idx, t))
+
+        if not self.index:
+            raise RuntimeError(
+                f"Episodes in {self.data_dir} are shorter than history_len+future_horizon={min_needed}."
+            )
+
+    def __len__(self) -> int:
+        return len(self.index)
+
+    def _slice_history(self, ep: Dict[str, np.ndarray], end_t: int) -> ObservationHistory:
+        start_t = end_t - self.history_len + 1
+        sl = slice(start_t, end_t + 1)
+        return ObservationHistory(
+            rgb=torch.from_numpy(ep["rgb"][sl].copy()),
+            depth=torch.from_numpy(ep["depth"][sl].copy()),
+            cam_poses=torch.from_numpy(ep["cam_poses"][sl].copy()),
+            cam_intrinsics=torch.from_numpy(ep["cam_intrinsics"].copy()),
+            observer_state=torch.from_numpy(ep["observer_states"][end_t].copy()),
+            target_hist=torch.from_numpy(ep["target_states"][sl].copy()),
+            target_valid=torch.from_numpy(ep["target_valid"][sl].copy()),
+            dynamic_mask=torch.from_numpy(ep["dynamic_masks"][sl].copy()),
+        )
+
+    def __getitem__(self, idx: int) -> Dict[str, object]:
+        ep_idx, t = self.index[idx]
+        ep = self.episodes[ep_idx]
+
+        hist_ctx = self._slice_history(ep, t)
+        fut_t = t + self.jepa_stride
+        hist_fut = self._slice_history(ep, fut_t)
+
+        # Relative SE(3) camera pose from ctx end frame to future end frame
+        pose_ctx = hist_ctx.cam_poses[-1]
+        pose_fut = hist_fut.cam_poses[-1]
+        delta_pose = torch.linalg.inv(pose_ctx) @ pose_fut
+        delta_t = torch.tensor(float(self.jepa_stride), dtype=torch.float32)
+
+        boxes, box_valid = _pad_primitives(ep["boxes"], self.max_boxes, 7)
+        cyls, cyl_valid = _pad_primitives(ep["cylinders"], self.max_cylinders, 5)
+        obstacles = ObstaclePrimitives(
+            boxes=boxes,
+            box_valid=box_valid,
+            cylinders=cyls,
+            cyl_valid=cyl_valid,
+        )
+
+        # Future target trajectory [H, 6]: (x, y, z, vx, vy, vz)
+        fut_targets = ep["target_states"][t + 1 : t + 1 + self.future_horizon, :6].copy()
+        gt_target_trajs = torch.from_numpy(fut_targets.astype(np.float32))
+
+        return {
+            "history_ctx": hist_ctx,
+            "history_fut": hist_fut,
+            "obstacles": obstacles,
+            "delta_pose": delta_pose,
+            "delta_t": delta_t,
+            "gt_target_trajs": gt_target_trajs,
+        }
+
+
+def _stack_histories(items: List[ObservationHistory]) -> ObservationHistory:
+    return ObservationHistory(
+        rgb=torch.stack([x.rgb for x in items], dim=0),
+        depth=torch.stack([x.depth for x in items], dim=0),
+        cam_poses=torch.stack([x.cam_poses for x in items], dim=0),
+        cam_intrinsics=torch.stack([x.cam_intrinsics for x in items], dim=0),
+        observer_state=torch.stack([x.observer_state for x in items], dim=0),
+        target_hist=torch.stack([x.target_hist for x in items], dim=0),
+        target_valid=torch.stack([x.target_valid for x in items], dim=0),
+        dynamic_mask=torch.stack([x.dynamic_mask for x in items], dim=0),
+    )
+
+
+def _stack_obstacles(items: List[ObstaclePrimitives]) -> ObstaclePrimitives:
+    return ObstaclePrimitives(
+        boxes=torch.stack([x.boxes for x in items], dim=0),
+        box_valid=torch.stack([x.box_valid for x in items], dim=0),
+        cylinders=torch.stack([x.cylinders for x in items], dim=0),
+        cyl_valid=torch.stack([x.cyl_valid for x in items], dim=0),
+    )
+
+
+def collate_topobelief_batch(batch: List[Dict[str, object]]) -> Dict[str, object]:
+    """Collates a list of TopoBeliefDataset items into batched dataclass & tensor containers."""
+    return {
+        "history_ctx": _stack_histories([b["history_ctx"] for b in batch]),
+        "history_fut": _stack_histories([b["history_fut"] for b in batch]),
+        "obstacles": _stack_obstacles([b["obstacles"] for b in batch]),
+        "delta_pose": torch.stack([b["delta_pose"] for b in batch], dim=0),
+        "delta_t": torch.stack([b["delta_t"] for b in batch], dim=0),
+        "gt_target_trajs": torch.stack([b["gt_target_trajs"] for b in batch], dim=0),
+    }

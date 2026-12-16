@@ -1,0 +1,14 @@
+defaults:
+  - dense_rgbd_jepa
+
+encoder:
+  backbone: dinov3
+  backbone_variant: facebook/dinov3-vitb16-pretrain-lvd1689m
+  dinov3_local_dir: null
+  dinov3_ckpt_path: null
+  freeze_backbone: false
+  finetune_mode: lora            # options: freeze | lora | last_k | full
+  lora_rank: 8
+  lora_alpha: 16.0
+  lora_dropout: 0.05
+  unfreeze_last_k: 2

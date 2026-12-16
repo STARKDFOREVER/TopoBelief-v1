@@ -1,0 +1,10 @@
+epochs: 50
+lr: 3.0e-4
+weight_decay: 1.0e-4
+alpha_geo: 0.5
+alpha_event: 0.0
+huber_delta: 0.2
+w_crit: 0.2
+w_cover: 0.05
+num_los_queries: 16
+num_corridor_queries: 8

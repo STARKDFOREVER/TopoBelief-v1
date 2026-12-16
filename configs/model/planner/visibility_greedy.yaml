@@ -1,0 +1,4 @@
+name: visibility_greedy
+temp: 1.0
+standoff_weight: 0.08
+desired_standoff: 3.2

@@ -1,0 +1,45 @@
+"""Tensor contract validation, NaN/Inf guards, and module parameter/stage auditing."""
+
+from __future__ import annotations
+
+from typing import Dict, Tuple
+
+import torch
+import torch.nn as nn
+
+
+def assert_finite(tensor: torch.Tensor, name: str) -> None:
+    """Raise a descriptive ValueError immediately if any NaN or Inf appears."""
+    if not torch.isfinite(tensor).all():
+        n_nan = int(torch.isnan(tensor).sum().item())
+        n_inf = int(torch.isinf(tensor).sum().item())
+        raise ValueError(
+            f"[NaN/Inf Guard] Tensor '{name}' (shape={tuple(tensor.shape)}) "
+            f"contains {n_nan} NaNs and {n_inf} Infs."
+        )
+
+
+def summarize_parameters(module: nn.Module) -> Dict[str, Tuple[int, int]]:
+    """Return {submodule_name: (trainable_params, total_params)} for immediate inspection."""
+    summary: Dict[str, Tuple[int, int]] = {}
+    for name, child in module.named_children():
+        total = sum(p.numel() for p in child.parameters())
+        trainable = sum(p.numel() for p in child.parameters() if p.requires_grad)
+        summary[name] = (trainable, total)
+    total_all = sum(p.numel() for p in module.parameters())
+    trainable_all = sum(p.numel() for p in module.parameters() if p.requires_grad)
+    summary["TOTAL"] = (trainable_all, total_all)
+    return summary
+
+
+def audit_world_model_stages(world_model: nn.Module) -> Dict[str, Dict[str, Tuple[int, int]]]:
+    """Verify exact freeze/unfreeze parameter counts across Stage 1, 2, 3, and online modes."""
+    report: Dict[str, Dict[str, Tuple[int, int]]] = {}
+    teacher_backup = getattr(world_model, "teacher", None)
+    for stage in ("1", "2", "3", "online"):
+        if stage in ("1", "2") and getattr(world_model, "teacher", None) is None:
+            world_model.teacher = teacher_backup
+        world_model.configure_stage(stage)
+        report[f"stage_{stage}"] = summarize_parameters(world_model)
+    world_model.teacher = teacher_backup
+    return report

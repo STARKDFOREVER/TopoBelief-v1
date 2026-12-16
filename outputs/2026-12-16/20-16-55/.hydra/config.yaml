@@ -1,0 +1,136 @@
+model:
+  jepa:
+    encoder:
+      name: rgb_scene_encoder
+      embed_dim: 128
+      patch_size: 16
+      num_layers: 3
+      num_heads: 4
+      backbone: builtin_vit
+      backbone_variant: vjepa2_vit_large
+      vjepa2_local_dir: third_party/vjepa2
+      vjepa2_ckpt_path: null
+      freeze_backbone: true
+      dropout: 0.0
+    predictor:
+      name: view_conditioned_predictor
+      embed_dim: 128
+      num_layers: 2
+      num_heads: 4
+      dropout: 0.0
+    loss:
+      name: dense_jepa_loss
+      beta_reg: 0.1
+      cov_weight: 1.0
+      var_weight: 1.0
+      mean_weight: 0.5
+      epps_pulley_weight: 0.25
+      num_slices: 16
+    ema_decay: 0.996
+  flow:
+    teacher:
+      name: privileged_scene_teacher
+      num_scene_tokens: 32
+      scene_dim: 128
+      num_heads: 4
+      num_layers: 2
+    velocity_field:
+      name: coupled_flow_transformer
+      scene_dim: 128
+      traj_dim: 6
+      context_dim: 128
+      hidden_dim: 128
+      num_layers: 3
+      num_heads: 4
+      horizon: 12
+    ot_cfm:
+      name: ot_cfm_coupled_flow
+      num_scene_tokens: 32
+      scene_dim: 128
+      horizon: 12
+      traj_dim: 6
+      sigma: 0.0
+      scene_loss_weight: 1.0
+      traj_loss_weight: 1.0
+      solver: heun
+  probe:
+    anchor_selector:
+      name: learned_anchor_selector
+      num_anchors: 8
+      scene_dim: 128
+      context_dim: 128
+      hidden_dim: 128
+      min_gap: 0.001
+    evidence:
+      context_dim: 128
+      evidence_dim: 64
+      surface_tol: 0.25
+      max_depth: 20.0
+      use_depth: false
+    name: lipschitz_curve_probe
+    scene_dim: 128
+    evidence_dim: 64
+    hidden_dim: 128
+    use_spectral_norm: true
+    softmin_beta: 10.0
+  planner:
+    name: non_anticipative
+    num_obs_branches: 4
+    split_step: 4
+    delta_safe: 0.45
+    obs_temp: 1.0
+    rho_det: 0.9
+    visibility_temp: 6.0
+    corridor_weight: 0.35
+    effort_weight: 0.03
+    switch_weight: 0.15
+    discount_gamma: 0.95
+train:
+  epochs: 50
+  lr: 0.0003
+  weight_decay: 0.0001
+  alpha_geo: 0.5
+  alpha_event: 0.0
+  huber_delta: 0.2
+  w_crit: 0.2
+  w_cover: 0.05
+  num_los_queries: 16
+  num_corridor_queries: 8
+eval:
+  benchmark_name: dat_bench
+  env_type: webots_dat
+  num_episodes: 50
+  episode_steps: 100
+  dt: 0.08
+  occluded_threshold: 0.05
+  collision_radius: 0.35
+  save_traces: true
+  output_json: outputs/eval_dat_bench.json
+  output_mat: outputs/eval_dat_bench.mat
+  webots_dat:
+    host: 127.0.0.1
+    port: 5556
+    mode: tcp
+    num_distractors: 2
+    socket_timeout_s: 15.0
+seed: 42
+device: cuda
+data:
+  dir: data/episodes
+  history_len: 4
+  future_horizon: 12
+  img_height: 128
+  img_width: 128
+  max_boxes: 16
+  max_cylinders: 8
+  batch_size: 8
+  num_workers: 4
+checkpoints:
+  stage1: checkpoints/stage1_teacher.pt
+  stage2: checkpoints/stage2_world_flow.pt
+  stage3: checkpoints/stage3_probe.pt
+online:
+  num_scenarios: 16
+  ode_steps: 4
+  rate_hz: 25.0
+log_dir: logs

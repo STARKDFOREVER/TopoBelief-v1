@@ -1,0 +1,4 @@
+name: dense_voxel_decoder
+scene_code_dim: 128
+voxel_res: 32
+num_anchors: 8

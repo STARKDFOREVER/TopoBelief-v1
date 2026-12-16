@@ -1,0 +1,61 @@
+"""Unit tests verifying Proposition 4: V_cont(A^O) <= V_clair(A^O) with strict inequality at myopic positions."""
+
+from __future__ import annotations
+
+import torch
+
+from topobelief.models.planner.ablations import ClairvoyantEvaluator
+from topobelief.models.planner.branch_evaluator import NonAnticipativeBranchEvaluator
+
+
+def test_proposition4_two_branch_bifurcation() -> None:
+    """Construct a synthetic two-branch building bifurcation scenario (left vs. right target branch).
+
+    Candidate A_0 (myopic center position): cannot disambiguate left vs. right branch
+    before occlusion (uninformative observation likelihoods -> both scenarios yield o_empty).
+    Candidate A_1 (strategic offset position): observes which branch the target takes
+    with high probability before deciding recourse A'.
+
+    Proposition 4 assertions:
+        1. V_cont(A) <= V_clair(A) for all candidates A.
+        2. V_cont(A_myopic) < V_clair(A_myopic) strictly (strict information gap).
+        3. Non-anticipative planner strictly prefers strategic A_1 over myopic A_0,
+           whereas clairvoyant planner is blind to information gathering.
+    """
+    non_ant = NonAnticipativeBranchEvaluator(num_obs_branches=3, discount_gamma=1.0)
+    clair = ClairvoyantEvaluator(discount_gamma=1.0)
+
+    # B=1, K=2 candidates (0=myopic, 1=strategic), S=2 scenarios (0=left branch, 1=right branch)
+    # Identical immediate stage-1 utility so the difference comes purely from information value
+    stage1_util = torch.tensor([[[0.5, 0.5], [0.5, 0.5]]], dtype=torch.float32)
+
+    # Stage-2 recourse utilities U(A', omega^{(j)}):
+    # Recourse 0 tracks left branch well (1.0 vs 0.0); Recourse 1 tracks right branch well (0.0 vs 1.0)
+    stage2_util = torch.tensor([[[1.0, 0.0], [0.0, 1.0]]], dtype=torch.float32)
+
+    # Observation likelihoods P(o | A, omega^{(j)}) over B_obs = 3 branches {o_left, o_right, o_empty}
+    # A_0 (myopic): both scenarios are occluded -> P(o_empty) = 1.0 (uninformative)
+    # A_1 (strategic): left scenario yields o_left w.p. 0.95; right scenario yields o_right w.p. 0.95
+    obs_likelihoods = torch.tensor(
+        [
+            [
+                # A_0 (myopic)
+                [[0.0, 0.0, 1.0], [0.0, 0.0, 1.0]],
+                # A_1 (strategic vantage point)
+                [[0.95, 0.0, 0.05], [0.0, 0.95, 0.05]],
+            ]
+        ],
+        dtype=torch.float32,
+    )
+
+    _, v_cont = non_ant.compute_branch_values_from_utilities(
+        stage1_util, stage2_util, obs_likelihoods
+    )
+    _, v_clair = clair.compute_clairvoyant_from_utilities(stage1_util, stage2_util)
+
+    # Proposition 4: V_cont(A) <= V_clair(A) everywhere
+    assert torch.all(v_cont <= v_clair + 1e-6)
+    # Strict inequality at myopic position (0.5 < 1.0)
+    assert v_cont[0, 0].item() < v_clair[0, 0].item() - 1e-3
+    # Strategic vantage point strictly beats myopic position under non-anticipative evaluation
+    assert v_cont[0, 1].item() > v_cont[0, 0].item() + 1e-3

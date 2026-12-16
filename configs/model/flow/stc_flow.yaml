@@ -1,0 +1,27 @@
+teacher:
+  name: privileged_scene_teacher
+  num_scene_tokens: 32
+  scene_dim: 128
+  num_heads: 4
+  num_layers: 2
+
+velocity_field:
+  name: coupled_flow_transformer
+  scene_dim: 128
+  traj_dim: 6
+  context_dim: 128
+  hidden_dim: 128
+  num_layers: 3
+  num_heads: 4
+  horizon: 12
+
+ot_cfm:
+  name: ot_cfm_coupled_flow
+  num_scene_tokens: 32
+  scene_dim: 128
+  horizon: 12
+  traj_dim: 6
+  sigma: 0.0
+  scene_loss_weight: 1.0
+  traj_loss_weight: 1.0
+  solver: heun
