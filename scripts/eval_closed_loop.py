@@ -179,6 +179,7 @@ def build_env(cfg: DictConfig, device: torch.device) -> BaseTrackingEnv:
         collision_radius=float(cfg.eval.collision_radius),
         occluded_threshold=float(cfg.eval.occluded_threshold),
         scenario_types=scenarios,
+        use_privileged_safety_filter=bool(cfg.eval.get("use_privileged_safety_filter", False)),
         device=str(device),
     )
 
@@ -218,7 +219,7 @@ def evaluate_config(cfg: DictConfig) -> Dict[str, object]:
 
     try:
         for ep in range(num_episodes):
-            history, info = env.reset(seed=int(cfg.seed) + ep)
+            history, info = env.reset(seed=int(cfg.seed) + int(cfg.eval.get("seed_offset", 10000)) + ep)
             if hasattr(pipeline, "reset"):
                 pipeline.reset()
             sc_name = (

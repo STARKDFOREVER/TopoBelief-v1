@@ -52,6 +52,7 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
         collision_radius: float = 0.35,
         occluded_threshold: float = 0.05,
         scenario_types: Sequence[str] = SCENARIO_TYPES,
+        use_privileged_safety_filter: bool = True,
         device: str = "cpu",
     ) -> None:
         self.history_len = history_len
@@ -63,7 +64,11 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
         self.occluded_threshold = occluded_threshold
         self.scenario_types = tuple(scenario_types)
         self.device = torch.device(device)
+        self.use_privileged_safety_filter = bool(use_privileged_safety_filter)
         self.safety_exec = DeterministicSafetyExecutor(safety_margin=collision_radius + 0.10)
+        self.last_safety_intervened: bool = False
+        self._last_yaw: float = 0.0
+        self._cmd_yaw: Optional[float] = None
 
         self.K_np = np.array(
             [
@@ -127,7 +132,21 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
         )
         p_obs_np = self._p_obs[0].detach().cpu().numpy()
         p_tgt_np = self._p_tgt[0].detach().cpu().numpy()
-        T_WC_np, yaw = look_at_camera_pose(p_obs_np, p_tgt_np)
+
+        # Evaluate true geometric LOS visibility FIRST so occluded frames NEVER leak target bearing/position
+        los_ctrl = torch.stack([self._p_obs, self._p_tgt], dim=1).unsqueeze(1)  # [1, 1, 2, 3]
+        gt_m, _ = compute_curve_min_clearance(los_ctrl, self._obstacles, num_samples=32)
+        gt_m_val = float(gt_m.item())
+        is_vis = bool(gt_m_val > self.occluded_threshold)
+
+        if is_vis:
+            T_WC_np, yaw = look_at_camera_pose(p_obs_np, p_tgt_np)
+            self._last_yaw = float(yaw)
+        else:
+            # Strict zero-leakage under occlusion: orient camera using commanded/last visible yaw only
+            yaw = float(self._cmd_yaw if self._cmd_yaw is not None else self._last_yaw)
+            look_pt = p_obs_np + np.array([np.cos(yaw), np.sin(yaw), 0.0], dtype=np.float32) * 3.0
+            T_WC_np, yaw = look_at_camera_pose(p_obs_np, look_pt)
         T_WC = torch.from_numpy(T_WC_np).to(self.device)
 
         depth_frame = render_depth_sphere_tracing(
@@ -144,11 +163,6 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
             dim=0,
         )
 
-        los_ctrl = torch.stack([self._p_obs, self._p_tgt], dim=1).unsqueeze(1)  # [1, 1, 2, 3]
-        gt_m, _ = compute_curve_min_clearance(los_ctrl, self._obstacles, num_samples=32)
-        gt_m_val = float(gt_m.item())
-        is_vis = bool(gt_m_val > self.occluded_threshold)
-
         mask_np = (
             project_target_dynamic_mask(
                 p_tgt_np, T_WC_np, self.K_np, self.img_height, self.img_width
@@ -156,9 +170,13 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
             if is_vis
             else np.zeros((1, self.img_height, self.img_width), dtype=np.float32)
         )
-        tgt_state = torch.cat(
-            [self._p_tgt[0], self._v_tgt[0], torch.tensor([yaw], device=self.device)], dim=0
-        )
+        # Zero out target_hist on occluded frames so NO downstream module can leak occluded GT coords
+        if is_vis:
+            tgt_state = torch.cat(
+                [self._p_tgt[0], self._v_tgt[0], torch.tensor([yaw], device=self.device)], dim=0
+            )
+        else:
+            tgt_state = torch.zeros(7, device=self.device, dtype=self._p_tgt.dtype)
 
         entry = (
             rgb_frame,
@@ -228,6 +246,8 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
         v0 = self._scenario.target_velocity_fn(0, self._scenario.init_tgt_pos, self.dt)
         self._v_tgt = torch.from_numpy(v0).unsqueeze(0).to(self.device)
         self._bufs = tuple(deque(maxlen=self.history_len) for _ in range(6))
+        self._cmd_yaw = None
+        self.last_safety_intervened = False
         return self._observe()
 
     def step(self, decision: StrategicDecision) -> Tuple[ObservationHistory, StepInfo]:
@@ -252,9 +272,17 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
         self._v_tgt = torch.from_numpy(v_tgt_np).unsqueeze(0).to(self.device)
         self._p_tgt = self._p_tgt + self._v_tgt * self.dt
 
-        # Execute proposed strategic maneuver through DeterministicSafetyExecutor
+        # Track commanded yaw for leak-free camera orientation during occlusion
+        if decision.best_yaw is not None and decision.best_yaw.numel() > 0:
+            self._cmd_yaw = float(decision.best_yaw[0, 0].item())
+
         proposed_p = decision.best_trajectory[:, 0, :].to(self.device)
-        safe_p = self.safety_exec.filter_action(self._p_obs, proposed_p, self._obstacles)
+        if self.use_privileged_safety_filter:
+            safe_p = self.safety_exec.filter_action(self._p_obs, proposed_p, self._obstacles)
+            self.last_safety_intervened = bool(torch.linalg.norm(safe_p - proposed_p).item() > 1e-3)
+        else:
+            safe_p = proposed_p
+            self.last_safety_intervened = False
         self._v_obs = (safe_p - self._p_obs) / self.dt
         self._p_obs = safe_p
 

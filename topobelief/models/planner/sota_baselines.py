@@ -45,6 +45,36 @@ def _yaw_toward_target(obs_traj: torch.Tensor, tgt_traj: torch.Tensor) -> torch.
     return torch.atan2(rel[..., 1], rel[..., 0])
 
 
+def _last_valid_target_state(
+    history: ObservationHistory,
+    scenarios: CoupledScenarios,
+    dt: float,
+    device: torch.device,
+) -> Tuple[torch.Tensor, torch.Tensor]:
+    """Return last visible target position & velocity using ONLY `target_valid == True` frames."""
+    B, T, _ = history.target_hist.shape
+    th = history.target_hist.to(device)
+    tv = history.target_valid.to(device) > 0.5
+    fallback = scenarios.target_trajs[:, :, 0, :3].mean(dim=1).to(device)
+    pos_list, vel_list = [], []
+    for b in range(B):
+        valid_idx = torch.nonzero(tv[b], as_tuple=False).flatten()
+        if valid_idx.numel() == 0:
+            pos_list.append(fallback[b])
+            vel_list.append(torch.zeros(3, device=device, dtype=th.dtype))
+        elif valid_idx.numel() == 1:
+            idx0 = int(valid_idx[-1].item())
+            pos_list.append(th[b, idx0, :3])
+            vel_list.append(torch.zeros(3, device=device, dtype=th.dtype))
+        else:
+            i_last = int(valid_idx[-1].item())
+            i_prev = int(valid_idx[-2].item())
+            pos_list.append(th[b, i_last, :3])
+            step_gap = max(1, i_last - i_prev)
+            vel_list.append((th[b, i_last, :3] - th[b, i_prev, :3]) / (step_gap * max(dt, 1e-3)))
+    return torch.stack(pos_list, dim=0), torch.stack(vel_list, dim=0).clamp(-3.0, 3.0)
+
+
 def _extract_proprio_features(
     history: Optional[ObservationHistory],
     scenarios: CoupledScenarios,
@@ -64,11 +94,7 @@ def _extract_proprio_features(
         raw_obs = history.observer_state.to(device)
         obs_state = raw_obs[:, :7] if raw_obs.shape[-1] >= 7 else F.pad(raw_obs, (0, 7 - raw_obs.shape[-1]))
         obs_pos = obs_state[:, :3]
-        tgt_last = history.target_hist[:, -1, :3].to(device)
-        if history.target_hist.shape[1] >= 2:
-            tgt_vel = (history.target_hist[:, -1, :3] - history.target_hist[:, -2, :3]).to(device) / 0.2
-        else:
-            tgt_vel = torch.zeros_like(tgt_last)
+        tgt_last, tgt_vel = _last_valid_target_state(history, scenarios, 0.2, device)
         vis_flag = history.target_valid[:, -1:].float().to(device)  # [B, 1]
     else:
         obs_pos = torch.zeros(B, 3, device=device)
@@ -152,10 +178,8 @@ class ElasticTrackerCorridorBaseline(BaseStrategicEvaluator):
         - 输出：`torch.Tensor` 类型结果。
         - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
-        if history is not None and history.target_hist.shape[1] >= 2:
-            p0 = history.target_hist[:, -1, :3].to(device)
-            vel = (history.target_hist[:, -1, :3] - history.target_hist[:, -2, :3]).to(device) / max(self.dt, 1e-3)
-            vel = vel.clamp(-3.0, 3.0)
+        if history is not None and history.target_hist.shape[1] >= 1:
+            p0, vel = _last_valid_target_state(history, scenarios, self.dt, device)
         else:
             p0 = scenarios.target_trajs[:, :, 0, :3].mean(dim=1).to(device)
             vel = torch.zeros_like(p0)

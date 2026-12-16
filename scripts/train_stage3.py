@@ -16,10 +16,10 @@ from pathlib import Path
 
 import hydra
 from omegaconf import DictConfig
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader
 
 import topobelief.models  # noqa: F401 - populate registries
-from topobelief.data.dataset import TopoBeliefDataset, collate_topobelief_batch
+from topobelief.data.dataset import TopoBeliefDataset, collate_topobelief_batch, split_dataset_by_episode
 from topobelief.data.query_sampler import TopoQuerySampler
 from topobelief.engine.trainer_stage3 import Stage3ProbeCalibrationTrainer
 from topobelief.models.probe.topo_losses import TopoLoss
@@ -47,9 +47,9 @@ def main(cfg: DictConfig) -> None:
         max_boxes=int(cfg.data.max_boxes),
         max_cylinders=int(cfg.data.max_cylinders),
     )
-    val_len = max(1, int(0.15 * len(full_ds)))
-    train_len = max(1, len(full_ds) - val_len)
-    train_ds, val_ds = random_split(full_ds, [train_len, len(full_ds) - train_len])
+    train_ds, val_ds = split_dataset_by_episode(
+        full_ds, val_ratio=0.15, seed=int(cfg.seed)
+    )
 
     train_loader = DataLoader(
         train_ds,

@@ -10,7 +10,7 @@ from typing import Dict, List, Tuple
 
 import numpy as np
 import torch
-from torch.utils.data import Dataset
+from torch.utils.data import Dataset, Subset
 
 from topobelief.core.types import ObservationHistory, ObstaclePrimitives
 
@@ -198,3 +198,32 @@ def collate_topobelief_batch(batch: List[Dict[str, object]]) -> Dict[str, object
         "delta_t": torch.stack([b["delta_t"] for b in batch], dim=0),
         "gt_target_trajs": torch.stack([b["gt_target_trajs"] for b in batch], dim=0),
     }
+
+
+def split_dataset_by_episode(
+    dataset: TopoBeliefDataset,
+    val_ratio: float = 0.15,
+    seed: int = 42,
+) -> Tuple[Subset, Subset]:
+    """Split a TopoBeliefDataset strictly by episode ID to prevent temporal window leakage.
+
+    中文说明：
+    - 作用：按完整轨迹（episode）划分训练集与验证集，杜绝同一轨迹相邻滑动窗口跨越训练/验证集的时间与场景几何泄漏。
+    - 输入：`dataset` (`TopoBeliefDataset`)、`val_ratio` (float)、`seed` (int)。
+    - 输出：`(train_subset, val_subset)`，两者对应的 episode 集合严格不交。
+    """
+    num_eps = len(dataset.episodes)
+    if num_eps <= 1:
+        # Degenerate 1-episode dataset: split temporally with a gap buffer
+        n = len(dataset)
+        split = max(1, int((1.0 - val_ratio) * n))
+        return Subset(dataset, list(range(0, split))), Subset(dataset, list(range(split, n)))
+
+    rng = np.random.default_rng(int(seed))
+    ep_perm = rng.permutation(num_eps).tolist()
+    num_val_eps = max(1, min(num_eps - 1, int(round(val_ratio * num_eps))))
+    val_eps = set(ep_perm[:num_val_eps])
+
+    train_indices = [i for i, (ep_idx, _) in enumerate(dataset.index) if ep_idx not in val_eps]
+    val_indices = [i for i, (ep_idx, _) in enumerate(dataset.index) if ep_idx in val_eps]
+    return Subset(dataset, train_indices), Subset(dataset, val_indices)

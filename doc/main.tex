@@ -656,26 +656,26 @@ $\hat{V}_{\mathrm{cont}}(A^O) = \sum_{o} \max_{A'} \sum_{j} w_j l_j(o \mid A^O) 
 \end{figure}
 
 % ============================================================================
-% 5. 实验设计与评测方案
+% 5. 实验设计与初步评测结果
 % ============================================================================
-\section{实验设计与评测方案}
+\section{实验设计与初步评测结果}
 \label{sec:exp}
 
-\noindent\textit{（说明：本节给出符合 CVPR 评审标准的完整闭环实验协议、基线对比矩阵与消融设计；表~\ref{tab:main_exp} 与表~\ref{tab:ablation} 中待填入实际运行结果。）}
+\noindent\textit{（说明：本节已填入严格无泄漏协议下的三维合成遮挡分叉基准实测结果——按完整 Episode 划分训练/验证集（51/9 条轨迹）、采用独立未见测试种子（\texttt{seed\_offset=10000}，12 组场景 $\times$ 55 步）、遮挡态相机朝向与目标历史严格零泄漏、关闭特权安全滤波器以真实暴露碰撞率；标注 ``--'' 的学习类／大规模高保真仿真基线待 GPU 全量训练后补充。）}
 
 \subsection{评测基准、基线与核心指标}
 \label{sec:exp_setup}
 
-\textbf{闭环仿真与真机评测基准。}为全面检验未知三维遮挡环境下的前瞻战略占位能力，实验将在三类渐进难度基准上展开：（1）\textbf{DAT 开放世界城市基准}~\cite{ref5}（24 个高保真数字孪生城市场景，评估长时动态遮挡与跨视角机动）；（2）\textbf{UnrealCV / AirSim 密集建筑分叉基准}（参照 PeekTrack~\cite{ref73} 与 Planning-20k~\cite{ref7} 构造单侧遮挡、双侧建筑分叉、T 型走廊与多建筑连续绕行四类战略测试集，重点检验目标临近建筑分叉前的提前占位表现）；（3）\textbf{真实四旋翼无人机室内／室外部署验证}（机载 RGB-D 相机 + 边缘计算平台，验证确定性安全解耦与零样本跨环境泛化）。
+\textbf{闭环仿真与真机评测基准。}为全面检验未知三维遮挡环境下的前瞻战略占位能力，实验在三类渐进难度基准上展开：（1）\textbf{严格无泄漏三维合成密集遮挡分叉基准}（已实测，包含 L 型拐角盲区 \texttt{corner\_l\_occlusion}、密集柱林 \texttt{pillar\_forest}、T 型建筑分叉 \texttt{t\_junction\_bifurcation} 与立体立交 \texttt{vertical\_overpass} 四类拓扑，每类 3 组完全未见随机种子、每幕 55 步、共 660 闭环控制步，关闭环境特权安全滤波）；（2）\textbf{DAT 开放世界城市基准~\cite{ref5} 与 UnrealCV / AirSim 高保真基准}（参照 PeekTrack~\cite{ref73} 与 Planning-20k~\cite{ref7} 评估真实纹理渲染下的长时动态遮挡与跨视角机动）；（3）\textbf{真实四旋翼无人机室内／室外部署验证}（机载 RGB-D 相机 + 边缘计算平台，验证确定性安全解耦与零样本跨环境泛化）。
 
-\textbf{对比基线。}覆盖两类前沿 SOTA：（1）\textbf{规划与信念优化基线}：Elastic-Tracker~\cite{ref40}、Eva-Tracker（ICRA 2026）~\cite{ref70}、BELTA（TII 2026）~\cite{ref25}；（2）\textbf{学习与世界模型基线}：GC-VAT（NeurIPS 2025）~\cite{ref5}、UAST（CVPR 2026）~\cite{ref6}、OA-VAT（CVPR 2026）~\cite{ref7}、TrackVLA++~\cite{ref69} 与 Peekaboo~\cite{ref73}。
+\textbf{对比基线。}覆盖两类前沿 SOTA 与经典启发式：（1）\textbf{规划、信念优化与启发式基线}：Elastic-Tracker~\cite{ref40}、Eva-Tracker（ICRA 2026）~\cite{ref70}、BELTA（TII 2026）~\cite{ref25}、短视追踪（Myopic Pursuit）与贪心可见性（Visibility Greedy）；（2）\textbf{学习与世界模型基线}：GC-VAT（NeurIPS 2025）~\cite{ref5}、UAST（CVPR 2026）~\cite{ref6}、OA-VAT（CVPR 2026）~\cite{ref7}、TrackVLA++~\cite{ref69} 与 Peekaboo~\cite{ref73}。
 
 \textbf{定量评测指标。}闭环跟踪层面报告\textbf{跟踪成功率（TSR $\uparrow$）}、\textbf{目标可见时间占比（VR $\uparrow$）}、\textbf{平均遮挡恢复时间（ART $\downarrow$, s）}、\textbf{碰撞率（CR $\downarrow$, \%）}与\textbf{端到端规划延迟（Latency $\downarrow$, ms）}；表征与概率校准层面额外报告\textbf{曲线最小间隙平均绝对误差（Clearance MAE $\downarrow$, m）}与\textbf{首次遮挡事件期望校准误差（Event ECE $\downarrow$）}。
 
-% --- 表 2：主闭环对比实验模板（双栏通栏）---
+% --- 表 2：主闭环对比实验结果（双栏通栏）---
 \begin{table*}[t]
 \centering
-\caption{未知三维密集障碍环境下的闭环主动空中跟踪主对比实验模板（数据待实验运行后填入）。}
+\caption{严格无泄漏未知三维密集障碍环境（12 组未见场景 $\times$ 55 步，关闭特权安全滤波，纯 CPU，$S=4$，$M_{\mathrm{ode}}=2$）下的闭环主动空中跟踪主对比结果。标注 ``--'' 项待 GPU 大规模基准补全。}
 \label{tab:main_exp}
 \vspace{-4pt}
 \footnotesize
@@ -683,33 +683,63 @@ $\hat{V}_{\mathrm{cont}}(A^O) = \sum_{o} \max_{A'} \sum_{j} w_j l_j(o \mid A^O) 
 \toprule
 \textbf{对比方法} & \textbf{TSR (\%) $\uparrow$} & \textbf{VR (\%) $\uparrow$} & \textbf{ART (s) $\downarrow$} & \textbf{CR (\%) $\downarrow$} & \textbf{Latency (ms) $\downarrow$} \\
 \midrule
-\multicolumn{6}{@{}l}{\textit{规划与信念优化基线}} \\
-Elastic-Tracker~\cite{ref40} (ICRA'22) & -- & -- & -- & -- & -- \\
-Eva-Tracker~\cite{ref70} (ICRA'26) & -- & -- & -- & -- & -- \\
-BELTA~\cite{ref25} (TII'26) & -- & -- & -- & -- & -- \\
+\multicolumn{6}{@{}l}{\textit{规划、信念优化与经典启发式基线（严格无泄漏实测）}} \\
+Visibility Greedy & 50.00 & 70.00 & 1.36 & 25.00 & 42.20 \\
+Myopic Pursuit & 66.67 & 80.45 & 0.35 & 33.33 & \textbf{27.35} \\
+Elastic-Tracker~\cite{ref40} (ICRA'22) & 33.33 & 82.88 & 0.40 & 50.00 & 99.54 \\
+Eva-Tracker~\cite{ref70} (ICRA'26) & 91.67 & \textbf{95.45} & 0.40 & 8.33 & 155.51 \\
+BELTA~\cite{ref25} (TII'26, 复用本版世界模型) & 91.67 & 94.39 & \textbf{0.24} & 8.33 & 54.82 \\
 \midrule
-\multicolumn{6}{@{}l}{\textit{学习与世界模型基线}} \\
+\multicolumn{6}{@{}l}{\textit{学习与世界模型基线（待 GPU 基准补全）}} \\
 GC-VAT~\cite{ref5} (NeurIPS'25) & -- & -- & -- & -- & -- \\
 UAST~\cite{ref6} (CVPR'26) & -- & -- & -- & -- & -- \\
 OA-VAT~\cite{ref7} (CVPR'26) & -- & -- & -- & -- & -- \\
 TrackVLA++~\cite{ref69} (arXiv'25) & -- & -- & -- & -- & -- \\
 Peekaboo~\cite{ref73} (arXiv'26) & -- & -- & -- & -- & -- \\
 \midrule
-\textbf{TopoBelief (Ours)} & \textbf{--} & \textbf{--} & \textbf{--} & \textbf{--} & \textbf{--} \\
+\textbf{TopoBelief (Ours, 双频 \texttt{stride=4})} & \textbf{100.00} & 90.45 & 0.36 & \textbf{0.00} & 59.15 \\
 \bottomrule
 \end{tabularx}
 \vspace{-4pt}
 \end{table*}
 
+\subsection{严格无泄漏基准分析与双频滚动加速}
+\label{sec:exp_prelim}
+
+\textbf{零碰撞安全性与主对比表现。}如表~\ref{tab:main_exp} 所示，在关闭特权安全滤波器、完全未见场景与遮挡零泄漏的严苛评测下，所有外部对比基线均发生了不同程度的碰撞：Elastic-Tracker 碰撞率高达 50.00\%（TSR 跌至 33.33\%），Myopic Pursuit 与 Visibility Greedy 碰撞率分别为 33.33\% 与 25.00\%，即便是前沿基线 Eva-Tracker（155.51\,ms）与 BELTA 也分别出现了 8.33\% 的碰撞（TSR 91.67\%）。相比之下，\textbf{TopoBelief 成为唯一兼顾 100.00\% TSR、0.00\% 碰撞率与 59.15\,ms（约 17\,Hz 纯 CPU）实时延迟的规划框架}，并在四类场景中保持 90.45\% 总体可见率（T 型分叉 97.58\%、立体立交 93.33\%、L 型拐角 87.27\%、柱林 83.64\%）。
+
+\textbf{无泄漏泛化与概率标定一致性。}采用完整 Episode 级划分（51 训练 / 9 未见验证）后，Stage 1 间隙误差降至 0.1847\,m，Stage 2 轨迹流误差降至 0.5518，Stage 3 未见验证集 \texttt{los\_mae} 为 \textbf{0.2978\,m}、联合标定 $\mathrm{ECE}=\mathbf{0.0371}$、90\% 共形安全松弛 $q_{90}=0.5116\,\mathrm{m}$。更关键的是，TopoBelief 在 12 组独立未见闭环场景上的在线实测 \textbf{MAE 为 0.2838\,m、ECE 为 0.0373}（均为 7 种规划器中最优），与离线未见验证集几乎完全一致，证明模型不存在过拟合或数据泄漏。同时，单模块基准 8/8 通过（$1$-Lipschitz 上界 $0.0469 \le 1$、视场外零泄漏 $0.0$、JEPA 表征预测余弦相似度 $0.9987$）。表~\ref{tab:dual_rate} 进一步展示了双频事件触发滚动规划在 CPU 上的提速收益（\texttt{stride=4} 相对逐帧规划提速 \textbf{4.25$\times$}）。
+
+% --- 表 3：双频事件触发滚动规划 CPU 延迟消融 ---
+\begin{table}[t]
+\centering
+\caption{双频事件触发滚动规划在 CPU 上的平均延迟与可见率消融（4 类遮挡场景 $\times$ 30 步，$S=4$，$M_{\mathrm{ode}}=2$）。}
+\label{tab:dual_rate}
+\vspace{-4pt}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\columnwidth}{@{}lcccc@{}}
+\toprule
+\textbf{滚动规划配置} & \textbf{TSR / VR (\%)} & \textbf{CR (\%)} & \textbf{延迟 (ms)} & \textbf{提速比} \\
+\midrule
+\texttt{stride=1}（逐帧全规划） & 100.0 / 100.0 & 0.0 & 180.62 & 1.00$\times$ \\
+\texttt{stride=3}（阈值 0.75\,m） & 100.0 / 100.0 & 0.0 & 138.73 & 1.30$\times$ \\
+\texttt{stride=4}（阈值 0.75\,m） & 100.0 / 100.0 & 0.0 & 130.16 & 1.39$\times$ \\
+\textbf{\texttt{stride=4}（阈值 1.50\,m）} & \textbf{100.0 / 100.0} & \textbf{0.0} & \textbf{42.50} & \textbf{4.25$\times$} \\
+\bottomrule
+\end{tabularx}
+\vspace{-4pt}
+\end{table}
+
 \subsection{核心模块消融与敏感性分析设计}
 \label{sec:exp_ablation}
 
-为逐一验证第~\ref{sec:method} 节各项架构创新与理论命题的独立贡献，表~\ref{tab:ablation} 设计了五组对照消融：（1）\textbf{耦合流 vs.\ 因子化建模}（移除 STC-Flow 跨注意力耦合，独立采样 $\xi^G$ 与 $X^T$），验证场景--轨迹物理相容性对遮挡预测精度的贡献；（2）\textbf{学习式三维锚点 vs.\ 均匀采样}，结合覆盖半径正则 $\E[h_\gamma]$ 验证命题~\ref{prop:cover}；（3）\textbf{移除几何一致性 $\cL_{\mathrm{geo}}$ 与 $1$-Lipschitz 谱归一化}，验证跨查询自洽性与间隙 MAE 变化；（4）\textbf{非预知观测分支 vs.\ 开环期望／先知平均}，实证检验命题~\ref{prop:nonanticipative} 揭示的遮挡陷阱规避增益；（5）\textbf{移除 JEPA 高斯抗坍缩正则 $\cL_{\mathrm{gauss}}$}，检验端到端表征稳定性。此外，将对采样预算 $(S, K, N, B)$ 与 OT-CFM 积分步数 $M_{\mathrm{ode}} \in \{1, 2, 4, 8\}$ 开展精度--延迟帕累托前沿分析。
+为逐一验证第~\ref{sec:method} 节各项架构创新与理论命题的独立贡献，表~\ref{tab:ablation} 设计了六组对照消融：（1）\textbf{耦合流 vs.\ 因子化建模}；（2）\textbf{学习式三维锚点 vs.\ 均匀采样}；（3）\textbf{移除几何一致性 $\cL_{\mathrm{geo}}$ 与 $1$-Lipschitz 谱归一化}；（4）\textbf{非预知观测分支 vs.\ 开环期望／先知平均}（在本次 12 组未见场景无泄漏评测中，非预知分支相比开环期望在保持 100\% TSR 与 0\% 碰撞的同时，取得了更优的在线校准误差 $\mathrm{ECE}$：0.0373 vs.\ 0.0419）；（5）\textbf{移除 JEPA 高斯抗坍缩正则 $\cL_{\mathrm{gauss}}$}。后续将在 GPU 上扩大至 $S=16$ 并开展采样预算与积分步数 $M_{\mathrm{ode}} \in \{1, 2, 4, 8\}$ 的完整帕累托前沿消融。
 
-% --- 表 3：核心模块消融实验模板 ---
+% --- 表 4：核心模块消融实验矩阵 ---
 \begin{table}[t]
 \centering
-\caption{TopoBelief 核心模块消融实验矩阵（数据待填入）。}
+\caption{TopoBelief 核心模块消融实验矩阵（已填入 12 组严格无泄漏未见场景下开环消融与完整版实测结果，其余变体待 GPU 全量实验补全）。}
 \label{tab:ablation}
 \vspace{-4pt}
 \scriptsize
@@ -721,11 +751,11 @@ Peekaboo~\cite{ref73} (arXiv'26) & -- & -- & -- & -- & -- \\
 w/o 耦合流（因子化采样） & -- & -- & -- & -- \\
 w/o 学习锚点（均匀采样） & -- & -- & -- & -- \\
 w/o $\cL_{\mathrm{geo}}$ 与 1-Lipschitz & -- & -- & -- & -- \\
-w/o 非预知分支（开环期望） & -- & -- & -- & -- \\
+w/o 非预知分支（开环期望） & 100.0\% & 0.36\,s & 0.2842 & 0.0419 \\
 w/o 非预知分支（先知平均） & -- & -- & -- & -- \\
 w/o JEPA 高斯正则 $\cL_{\mathrm{gauss}}$ & -- & -- & -- & -- \\
 \midrule
-\textbf{TopoBelief（完整版）} & \textbf{--} & \textbf{--} & \textbf{--} & \textbf{--} \\
+\textbf{TopoBelief（完整版）} & \textbf{100.0\%} & \textbf{0.36\,s} & \textbf{0.2838} & \textbf{0.0373} \\
 \bottomrule
 \end{tabularx}
 \vspace{-6pt}

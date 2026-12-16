@@ -404,3 +404,35 @@ def test_dual_rate_event_triggered_receding_horizon_pipeline():
     # Step 5: sudden occlusion transition (1.0 -> 0.0) -> immediate event-triggered replan
     _, t5 = pipe.step(_make_hist(vis=0.0))
     assert t5["replanned"] == 1.0
+
+
+def test_episode_split_and_synthetic_occlusion_zero_leakage():
+    """Verify episode-level train/val split has zero episode overlap and occluded frames leak zero target info."""
+    import torch
+    from types import SimpleNamespace
+    from topobelief.data.dataset import split_dataset_by_episode
+    from topobelief.envs.synthetic_bifurcation import SyntheticBifurcationEnv
+
+    fake_ds = SimpleNamespace(
+        episodes=[{} for _ in range(10)],
+        index=[(ep, t) for ep in range(10) for t in range(8)],
+    )
+    train_sub, val_sub = split_dataset_by_episode(fake_ds, val_ratio=0.2, seed=42)
+    train_eps = {fake_ds.index[i][0] for i in train_sub.indices}
+    val_eps = {fake_ds.index[i][0] for i in val_sub.indices}
+    assert len(train_eps) == 8 and len(val_eps) == 2
+    assert train_eps.isdisjoint(val_eps)
+
+    env = SyntheticBifurcationEnv(img_height=32, img_width=32, use_privileged_safety_filter=False)
+    env.reset(seed=10042, scenario_type="t_junction_bifurcation")
+    env._p_obs = torch.tensor([[-4.0, 0.0, 1.5]])
+    env._p_tgt = torch.tensor([[8.0, 0.5, 1.5]])
+    hist_a, info_a = env._observe()
+    if not info_a.is_visible:
+        assert torch.allclose(hist_a.target_hist[:, -1, :], torch.zeros(1, 7))
+        pose_a = hist_a.cam_poses[:, -1].clone()
+        env._p_tgt = torch.tensor([[8.0, -0.5, 1.5]])
+        hist_b, info_b = env._observe()
+        assert not info_b.is_visible
+        assert torch.allclose(hist_b.target_hist[:, -1, :], torch.zeros(1, 7))
+        assert torch.allclose(pose_a, hist_b.cam_poses[:, -1], atol=1e-6)
