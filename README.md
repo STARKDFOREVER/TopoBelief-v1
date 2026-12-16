@@ -1,5 +1,7 @@
 # TopoBelief
 
+**English** | [中文](README.zh-CN.md)
+
 **TopoBelief: Predictive Topological World Models for Strategic Active Aerial Tracking in Unknown 3D Environments**
 
 TopoBelief is a self-contained research codebase implementing a predictive *topological* world model for
