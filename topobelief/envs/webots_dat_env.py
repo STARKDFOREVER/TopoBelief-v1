@@ -169,8 +169,6 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
         self.reward_cfg = DATRewardConfig()
 
         self._sock: Optional[socket.socket] = None
-        if self.mode == "tcp":
-            self._connect()
 
         self._step_idx = 0
         self._scenario: Optional[ScenarioSpec] = None
@@ -184,9 +182,20 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
         self._bufs: Optional[Tuple[deque, ...]] = None
 
     def _connect(self) -> None:
-        self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self._sock.settimeout(self.socket_timeout_s)
-        self._sock.connect((self.host, self.port))
+        if self._sock is not None:
+            return
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(self.socket_timeout_s)
+        try:
+            sock.connect((self.host, self.port))
+        except OSError as exc:
+            sock.close()
+            raise ConnectionError(
+                f"Failed to connect to Webots DAT Supervisor at {self.host}:{self.port} ({exc}). "
+                "Start sim/webots/worlds/topobelief_dat_urban.wbt first, or run offline with "
+                "`eval.env_type=synthetic` or `eval.webots_dat.mode=mock`."
+            ) from exc
+        self._sock = sock
 
     @property
     def current_scenario(self) -> Optional[ScenarioSpec]:
@@ -347,6 +356,8 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
                 rgb_np, depth_np, T_WC_np, self._p_obs, self._v_obs, self._p_tgt, self._v_tgt, yaw, collided=False
             )
 
+        if self._sock is None:
+            self._connect()
         assert self._sock is not None
         _send_packet(
             self._sock,

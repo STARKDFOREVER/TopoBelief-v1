@@ -1,0 +1,22 @@
+# Python caches & build artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+dist/
+build/
+
+# Training / evaluation runtime outputs
+data/
+checkpoints/*.pt
+logs/
+results/
+outputs/20*/
+
+# OS / Windows NTFS transfer markers
+*:Zone.Identifier
+.DS_Store
+Thumbs.db
+
+# Runtime logs
+*.log

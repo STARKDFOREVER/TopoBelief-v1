@@ -6,6 +6,13 @@ exports CSV + JSON summaries, and prints a publication-ready Markdown comparison
 
 from __future__ import annotations
 
+import sys
+from pathlib import Path as _Path
+
+_REPO_ROOT = str(_Path(__file__).resolve().parents[1])
+if _REPO_ROOT not in sys.path:
+    sys.path.insert(0, _REPO_ROOT)
+
 import argparse
 import csv
 import json
@@ -95,7 +102,9 @@ def main() -> None:
                 .replace("^", "")
             )
             env_overrides = []
-            if args.env_type == "airsim":
+            if args.env_type == "synthetic":
+                env_overrides.append("eval.env_type=synthetic")
+            elif args.env_type == "airsim":
                 env_overrides.append("eval=airsim_bifurcation")
             elif args.env_type == "webots_dat":
                 env_overrides.append("eval=dat_bench")
@@ -108,7 +117,7 @@ def main() -> None:
                     f"eval.output_mat={out_dir / (slug + '.mat')}",
                 ]
                 if args.export_mat
-                else []
+                else ["eval.output_mat=null"]
             )
             overrides = [
                 *env_overrides,

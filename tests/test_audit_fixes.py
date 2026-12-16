@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from pathlib import Path
 
 import torch
 
@@ -274,3 +275,67 @@ def test_tristate_evidence_out_of_fov_zero_ctx_leak() -> None:
     # In-FOV anchor: must include non-zero visual context
     in_fov_diff = (ev_with_fmap[..., 1, :] - ev_no_fmap[..., 1, :]).abs().max().item()
     assert in_fov_diff > 1e-3, f"In-FOV anchor missing visual context: {in_fov_diff}"
+
+
+def test_webots_dat_lazy_tcp_connect_and_actionable_error() -> None:
+    """WebotsDATTrackingEnv(mode='tcp') must defer TCP connect until reset() and emit actionable error."""
+    import pytest
+    from topobelief.envs.webots_dat_env import WebotsDATTrackingEnv
+
+    # Constructing in TCP mode against an unused port must NOT raise in __init__
+    env = WebotsDATTrackingEnv(host="127.0.0.1", port=19999, mode="tcp", socket_timeout_s=0.2)
+    with pytest.raises(ConnectionError, match="eval.env_type=synthetic"):
+        env.reset(seed=0)
+
+
+def test_branch_evaluator_los_eval_stride_reduces_queries() -> None:
+    """los_eval_stride=2 evaluates fewer LOS rays while preserving exact output shapes and simplex."""
+    B, K, S, H = 1, 4, 2, 12
+    queried_counts = []
+
+    def counting_probe(sc_bs, query: CurveQuery, z_bs, hist_bs) -> ClearanceOutput:
+        queried_counts.append(query.ctrl_points.shape[1])
+        BS, Q = query.ctrl_points.shape[0], query.ctrl_points.shape[1]
+        return ClearanceOutput(
+            min_clearance=torch.ones(BS, 1, Q) * 0.5,
+            anchor_s=torch.zeros(BS, 1, Q, 1),
+            anchor_pts=query.ctrl_points[:, None, :, :1, :],
+            cover_radius=torch.zeros(BS, 1, Q),
+        )
+
+    cands = CandidateManeuverSet(
+        trajectories=torch.randn(B, K, H, 3),
+        velocities=torch.zeros(B, K, H, 3),
+        yaws=torch.zeros(B, K, H),
+        effort_costs=torch.zeros(B, K),
+    )
+    sc = CoupledScenarios(scene_codes=torch.zeros(B, S, 4, 16), target_trajs=torch.randn(B, S, H, 6))
+
+    ev_full = NonAnticipativeBranchEvaluator(split_step=4, corridor_weight=0.0, los_eval_stride=1)
+    ev_fast = NonAnticipativeBranchEvaluator(split_step=4, corridor_weight=0.0, los_eval_stride=2)
+
+    dec_full = ev_full.evaluate(cands, sc, counting_probe)
+    dec_fast = ev_fast.evaluate(cands, sc, counting_probe)
+    assert dec_fast.scores.shape == dec_full.scores.shape == (B, K)
+    assert queried_counts[1] < queried_counts[0], f"Expected fewer queries: {queried_counts}"
+    obs_lik = dec_fast.diagnostics["obs_likelihoods"]
+    assert torch.allclose(obs_lik.sum(dim=-1), torch.ones_like(obs_lik.sum(dim=-1)), atol=1e-5)
+
+
+def test_scripts_run_without_pythonpath() -> None:
+    """scripts/run_benchmark_suite.py must import cleanly with empty PYTHONPATH."""
+    import os
+    import subprocess
+    import sys
+
+    repo_root = str(Path(__file__).resolve().parents[1])
+    env = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"}
+    res = subprocess.run(
+        [sys.executable, "scripts/run_benchmark_suite.py", "--help"],
+        cwd=repo_root,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, f"stderr: {res.stderr}"

@@ -7,6 +7,11 @@ defaults:
   - eval: dat_bench
   - _self_
 
+hydra:
+  output_subdir: null
+  run:
+    dir: .
+
 seed: 42
 device: cuda
 

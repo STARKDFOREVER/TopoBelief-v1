@@ -73,6 +73,7 @@ def _compute_stage_utilities(
     visibility_temp: float,
     corridor_weight: float,
     effort_weight: float,
+    los_eval_stride: int = 1,
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Fully vectorized single-pass batch evaluation of LOS & multi-homotopy corridors under locked xi^{G,(j)}.
 
@@ -90,14 +91,31 @@ def _compute_stage_utilities(
     z_bs = _expand_context_for_scenarios(z_t, S)
     hist_bs = _expand_history_for_scenarios(history, S)
 
-    obs_exp = candidates.trajectories[:, None].expand(B, S, K, H, 3)
-    tgt_exp = scenarios.target_trajs[:, :, None, :H, :3].expand(B, S, K, H, 3)
-    los_ctrl = torch.stack([obs_exp, tgt_exp], dim=-2).reshape(BS, K * H, 2, 3)
+    stride = max(int(los_eval_stride), 1)
+    if stride > 1 and H > 2:
+        step_idx = min(split_step - 1, H - 1)
+        idx_set = sorted(set(list(range(0, H, stride)) + [step_idx, H - 1]))
+        h_idx = torch.tensor(idx_set, device=candidates.trajectories.device, dtype=torch.long)
+        H_sub = len(idx_set)
+        obs_sub = candidates.trajectories[:, :, h_idx, :][:, None].expand(B, S, K, H_sub, 3)
+        tgt_sub = scenarios.target_trajs[:, :, None, :H, :3][:, :, :, h_idx, :].expand(B, S, K, H_sub, 3)
+        los_ctrl = torch.stack([obs_sub, tgt_sub], dim=-2).reshape(BS, K * H_sub, 2, 3)
+        out_los = probe_fn(sc_flat, CurveQuery(los_ctrl, "los"), z_bs, hist_bs)
+        los_sub = out_los.min_clearance.reshape(B, S, K, H_sub)
+        full_map = torch.tensor(
+            [min(range(H_sub), key=lambda i: abs(idx_set[i] - t)) for t in range(H)],
+            device=los_sub.device,
+            dtype=torch.long,
+        )
+        los_clear = los_sub[..., full_map]
+    else:
+        obs_exp = candidates.trajectories[:, None].expand(B, S, K, H, 3)
+        tgt_exp = scenarios.target_trajs[:, :, None, :H, :3].expand(B, S, K, H, 3)
+        los_ctrl = torch.stack([obs_exp, tgt_exp], dim=-2).reshape(BS, K * H, 2, 3)
+        out_los = probe_fn(sc_flat, CurveQuery(los_ctrl, "los"), z_bs, hist_bs)
+        los_clear = out_los.min_clearance.reshape(B, S, K, H)
 
-    out_los = probe_fn(sc_flat, CurveQuery(los_ctrl, "los"), z_bs, hist_bs)
-    los_clear = out_los.min_clearance.reshape(B, S, K, H)
     vis_prob = torch.sigmoid(visibility_temp * los_clear)
-
     u_s1 = vis_prob[..., :split_step].mean(dim=-1).transpose(1, 2)  # [B, K, S]
     u_s2 = vis_prob[..., split_step:].mean(dim=-1).transpose(1, 2)  # [B, K, S]
 
@@ -170,6 +188,7 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
         switch_weight: float = 1.0,
         discount_gamma: float = 0.95,
         jepa_pred_top_m: int = 4,
+        los_eval_stride: int = 1,
     ) -> None:
         self.num_obs_branches = max(int(num_obs_branches), 2)
         self.split_step = split_step
@@ -182,6 +201,7 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
         self.switch_weight = switch_weight
         self.discount_gamma = discount_gamma
         self.jepa_pred_top_m = max(int(jepa_pred_top_m), 1)
+        self.los_eval_stride = max(int(los_eval_stride), 1)
 
     def apply_calibration(self, T_temp: float, rho_det: float) -> None:
         """Load Stage 3 post-hoc calibrated temperature T_temp and detection reliability rho_det."""
@@ -358,6 +378,7 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
             visibility_temp=self.visibility_temp,
             corridor_weight=self.corridor_weight,
             effort_weight=self.effort_weight,
+            los_eval_stride=self.los_eval_stride,
         )
         prescreen_scores = (u_s1 + self.discount_gamma * u_s2).mean(dim=-1)
         rho_view = self._predict_viewpoint_reliability(
