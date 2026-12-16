@@ -229,6 +229,8 @@ class CoupledFlowTransformer(BaseCoupledVelocityField):
         self.time_embed = SinusoidalTimeEmbedding(hidden_dim)
         self.target_hist_enc = TargetHistoryEncoder(hidden_dim)
         self.horizon_pe = nn.Parameter(torch.randn(1, horizon, hidden_dim) * 0.02)
+        # Learnable slot positional embedding matching PrivilegedSceneTeacher's ordered latent queries
+        self.scene_pe = nn.Parameter(torch.randn(1, 64, hidden_dim) * 0.02)
 
         self.layers = nn.ModuleList(
             [BidirectionalCouplingLayer(hidden_dim, num_heads) for _ in range(num_layers)]
@@ -258,10 +260,20 @@ class CoupledFlowTransformer(BaseCoupledVelocityField):
         - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
         """
         B, H, _ = traj_s.shape
-        h_scene = self.scene_in(scene_s)
+        N_g = scene_s.shape[1]
+        h_scene = self.scene_in(scene_s) + self.scene_pe[:, :N_g, :]
         h_traj = self.traj_in(traj_s) + self.horizon_pe[:, :H, :]
 
-        ctx_kv = self.ctx_in(torch.cat([z_t.tokens, z_t.spatial_coords], dim=-1))
+        # Canonicalize JEPA 3D ray coordinates relative to target anchor (or context centroid)
+        # so STC-Flow is strictly translation-invariant across arbitrary global map coordinates.
+        if target_hist is not None:
+            coord_anchor = TargetHistoryEncoder._last_valid_anchor(target_hist, target_valid)  # [B, 1, 3]
+        else:
+            coord_anchor = z_t.spatial_coords.mean(dim=1, keepdim=True)
+        rel_coords = z_t.spatial_coords - coord_anchor.to(
+            device=z_t.spatial_coords.device, dtype=z_t.spatial_coords.dtype
+        )
+        ctx_kv = self.ctx_in(torch.cat([z_t.tokens, rel_coords], dim=-1))
         tgt_cond = self.target_hist_enc(target_hist, target_valid, B, traj_s.device, traj_s.dtype)
         cond = self.time_embed(s) + ctx_kv.mean(dim=1) + tgt_cond
 

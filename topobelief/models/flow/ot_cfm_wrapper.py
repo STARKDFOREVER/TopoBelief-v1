@@ -47,7 +47,8 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         matcher_type: str = "ot_cfm",
         scene_loss_weight: float = 1.0,
         traj_loss_weight: float = 1.0,
-        solver: str = "heun",
+        solver: str = "midpoint",
+        time_sampling: str = "logit_normal",
     ) -> None:
         super().__init__()
         self.velocity_field = velocity_field
@@ -59,6 +60,7 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         self.scene_loss_weight = scene_loss_weight
         self.traj_loss_weight = traj_loss_weight
         self.solver = solver
+        self.time_sampling = time_sampling
 
         self.cfm = None
         if matcher_type == "ot_cfm" and ExactOptimalTransportConditionalFlowMatcher is not None:
@@ -144,6 +146,11 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
             ),
         )
 
+    def _sample_time(self, B: int, device: torch.device, dtype: torch.dtype) -> torch.Tensor:
+        if self.time_sampling == "logit_normal":
+            return torch.sigmoid(torch.randn(B, device=device, dtype=dtype)).clamp(1e-4, 1.0 - 1e-4)
+        return torch.rand(B, device=device, dtype=dtype)
+
     def _sample_conditional_flow(
         self,
         u0: torch.Tensor,
@@ -185,7 +192,7 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
                 i_t = torch.as_tensor(i_idx, device=device, dtype=torch.long)
                 j_t = torch.as_tensor(j_idx, device=device, dtype=torch.long)
                 u0_p, u1_p = u0[i_t], u1[j_t]
-                t = torch.rand(B, device=device, dtype=u1.dtype)
+                t = self._sample_time(B, device, u1.dtype)
                 mu_t = self.cfm.compute_mu_t(u0_p, u1_p, t)
                 sigma_t = self.cfm.compute_sigma_t(t)
                 ut = mu_t + (sigma_t * torch.randn_like(u1_p) if self.sigma > 0.0 else 0.0)
@@ -202,7 +209,7 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
             t, ut, target_v = self.cfm.sample_location_and_conditional_flow(u0, u1)
             return t, ut, target_v, z_t, target_hist, target_valid
 
-        t = torch.rand(B, device=device, dtype=u1.dtype)
+        t = self._sample_time(B, device, u1.dtype)
         ut = (1.0 - t.unsqueeze(-1)) * u0 + t.unsqueeze(-1) * u1
         return t, ut, u1 - u0, z_t, target_hist, target_valid
 
@@ -297,8 +304,15 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         for step in range(ode_steps):
             s_cur = torch.full((BS,), step * dt, device=device, dtype=dtype)
             vs1, vt1 = self.velocity_field(scene, traj, s_cur, z_exp, th_exp, tv_exp)
-            if self.solver == "heun" and step < ode_steps - 1:
-                s_next = torch.full((BS,), (step + 1) * dt, device=device, dtype=dtype)
+            if self.solver == "midpoint":
+                s_mid = torch.full((BS,), (step + 0.5) * dt, device=device, dtype=dtype)
+                vs_mid, vt_mid = self.velocity_field(
+                    scene + 0.5 * dt * vs1, traj + 0.5 * dt * vt1, s_mid, z_exp, th_exp, tv_exp
+                )
+                scene = scene + dt * vs_mid
+                traj = traj + dt * vt_mid
+            elif self.solver == "heun":
+                s_next = torch.full((BS,), min((step + 1) * dt, 1.0), device=device, dtype=dtype)
                 vs2, vt2 = self.velocity_field(
                     scene + dt * vs1, traj + dt * vt1, s_next, z_exp, th_exp, tv_exp
                 )

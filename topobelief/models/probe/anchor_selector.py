@@ -84,7 +84,10 @@ class LearnedAnchorSelector(BaseAnchorSelector):
         s_guide = torch.linspace(0.0, 1.0, M, device=device, dtype=dtype)
         s_exp = s_guide.view(1, 1, M).expand(B, Q, M)
         guide_pts = evaluate_curve(query.ctrl_points, s_exp)  # [B, Q, M, 3]
-        guide_in = torch.cat([guide_pts, s_exp.unsqueeze(-1)], dim=-1)  # [B, Q, M, 4]
+        # Canonicalize guide & JEPA coordinates relative to query centroid for global translation invariance
+        query_center = query.ctrl_points.mean(dim=(1, 2), keepdim=True)  # [B, 1, 1, 3]
+        rel_guide_pts = guide_pts - query_center
+        guide_in = torch.cat([rel_guide_pts, s_exp.unsqueeze(-1)], dim=-1)  # [B, Q, M, 4]
         q_tok = self.guide_proj(guide_in)[:, None].expand(B, S, Q, M, -1)  # [B, S, Q, M, H]
 
         # Cross-attend curve guide points to scene codes xi^G per (B, S)
@@ -95,7 +98,8 @@ class LearnedAnchorSelector(BaseAnchorSelector):
         h = self.norm_scene(q_flat + attn_s)
 
         if z_t is not None:
-            ctx_with_xyz = torch.cat([z_t.tokens, z_t.spatial_coords], dim=-1)
+            rel_ctx_xyz = z_t.spatial_coords - query_center.squeeze(1)  # [B, N_tok, 3]
+            ctx_with_xyz = torch.cat([z_t.tokens, rel_ctx_xyz], dim=-1)
             kv_ctx = (
                 self.ctx_kv(ctx_with_xyz)[:, None]
                 .expand(B, S, -1, -1)
