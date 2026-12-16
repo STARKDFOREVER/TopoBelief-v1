@@ -1,4 +1,7 @@
-"""Live ROS1 environment adapter wrapping Elastic-Tracker via TopoBeliefROSNode."""
+"""Live ROS1 environment adapter wrapping Elastic-Tracker via TopoBeliefROSNode.
+
+Elastic-Tracker ROS1 硬件在环环境封装，将 Python 策略规划器接入 C++ 确定性安全执行器。
+"""
 
 from __future__ import annotations
 
@@ -19,9 +22,11 @@ from topobelief.ros_bridge.ros_node import HAS_ROSPY, TopoBeliefROSNode
 class ElasticTrackerROSEnv(BaseTrackingEnv):
     """Live ZJU-FAST-Lab/Elastic-Tracker environment conforming to BaseTrackingEnv.
 
-    Allows scripts/eval_closed_loop.py to evaluate TopoBelief directly against the live
-    C++ Elastic-Tracker simulator (local_sensing + mapping + MINCO/SFC safety bridge)
-    with zero changes to the evaluation loop.
+        Allows scripts/eval_closed_loop.py to evaluate TopoBelief directly against the live
+        C++ Elastic-Tracker simulator (local_sensing + mapping + MINCO/SFC safety bridge)
+        with zero changes to the evaluation loop.
+
+    中文说明：`ElasticTrackerROSEnv` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -52,6 +57,10 @@ class ElasticTrackerROSEnv(BaseTrackingEnv):
         self._step_idx = 0
 
     def _wait_for_observation(self) -> Tuple[ObservationHistory, StepInfo]:
+        """Execute `_wait_for_observation`.
+
+        中文：实现 `ElasticTrackerROSEnv._wait_for_observation` 核心逻辑。
+        """
         t0 = time.monotonic()
         while time.monotonic() - t0 < self.wait_timeout_s:
             if (
@@ -84,11 +93,19 @@ class ElasticTrackerROSEnv(BaseTrackingEnv):
         )
 
     def reset(self, seed: Optional[int] = None) -> Tuple[ObservationHistory, StepInfo]:
+        """Execute `reset`.
+
+        中文：重置 `ElasticTrackerROSEnv.` 内部状态/环境并返回初始观测。
+        """
         del seed
         self._step_idx = 0
         return self._wait_for_observation()
 
     def step(self, decision: StrategicDecision) -> Tuple[ObservationHistory, StepInfo]:
+        """Execute `step`.
+
+        中文：推进 `ElasticTrackerROSEnv.` 单步交互/规划更新并返回最新状态与指标。
+        """
         self._step_idx += 1
         goal = strategic_goal_to_dict(decision)
         waypoints = strategic_traj_to_waypoints(decision)

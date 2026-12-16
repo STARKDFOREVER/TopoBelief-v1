@@ -1,4 +1,7 @@
-"""Bidirectional cross-attention conditional velocity field v_phi conditioned on Z_t and target_hist."""
+"""Bidirectional cross-attention conditional velocity field v_phi conditioned on Z_t and target_hist.
+
+基于 PyTorch SDPA 加速的场景-轨迹耦合流速度场 Transformer 网络。
+"""
 
 from __future__ import annotations
 
@@ -14,12 +17,20 @@ from topobelief.models.flow.base import BaseCoupledVelocityField
 
 
 class SinusoidalTimeEmbedding(nn.Module):
+    """SinusoidalTimeEmbedding implementation.
+
+    中文说明：`SinusoidalTimeEmbedding` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
     def __init__(self, dim: int) -> None:
         super().__init__()
         self.dim = dim
         self.mlp = nn.Sequential(nn.Linear(dim, dim), nn.SiLU(), nn.Linear(dim, dim))
 
     def forward(self, s: torch.Tensor) -> torch.Tensor:
+        """Execute `forward`.
+
+        中文：执行 `SinusoidalTimeEmbedding.forward` 前向计算并返回对应特征或预测张量。
+        """
         half = self.dim // 2
         freqs = torch.exp(
             -math.log(10000.0) * torch.arange(half, device=s.device, dtype=s.dtype) / max(half, 1)
@@ -34,8 +45,10 @@ class SinusoidalTimeEmbedding(nn.Module):
 class TargetHistoryEncoder(nn.Module):
     """Encodes translation-invariant target kinematic history [B, T, 7] with missing-detection tokens.
 
-    Subtracts the last valid observed target 3D position p^T_{last_valid} before linear projection
-    so the kinematic encoder generalizes identically across arbitrary global map coordinates.
+        Subtracts the last valid observed target 3D position p^T_{last_valid} before linear projection
+        so the kinematic encoder generalizes identically across arbitrary global map coordinates.
+
+    中文说明：`TargetHistoryEncoder` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(self, hidden_dim: int) -> None:
@@ -50,6 +63,10 @@ class TargetHistoryEncoder(nn.Module):
         target_hist: torch.Tensor,
         target_valid: Optional[torch.Tensor],
     ) -> torch.Tensor:
+        """Execute `_last_valid_anchor`.
+
+        中文：实现 `TargetHistoryEncoder._last_valid_anchor` 核心逻辑。
+        """
         B, T, _ = target_hist.shape
         if target_valid is None:
             return target_hist[:, -1:, :3]
@@ -70,6 +87,10 @@ class TargetHistoryEncoder(nn.Module):
         device: torch.device,
         dtype: torch.dtype,
     ) -> torch.Tensor:
+        """Execute `forward`.
+
+        中文：执行 `TargetHistoryEncoder.forward` 前向计算并返回对应特征或预测张量。
+        """
         if target_hist is None:
             return torch.zeros(batch_size, self.missing_token.shape[-1], device=device, dtype=dtype)
         anchor = self._last_valid_anchor(target_hist, target_valid)
@@ -84,6 +105,10 @@ class TargetHistoryEncoder(nn.Module):
 
 
 class AdaLNZeroBlock(nn.Module):
+    """AdaLNZeroBlock implementation.
+
+    中文说明：`AdaLNZeroBlock` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
     def __init__(self, dim: int, num_heads: int) -> None:
         super().__init__()
         self.norm1 = nn.LayerNorm(dim, elementwise_affine=False)
@@ -97,6 +122,10 @@ class AdaLNZeroBlock(nn.Module):
         nn.init.zeros_(self.ada_mlp[-1].bias)
 
     def forward(self, x: torch.Tensor, ctx_kv: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
+        """Execute `forward`.
+
+        中文：执行 `AdaLNZeroBlock.forward` 前向计算并返回对应特征或预测张量。
+        """
         s1, sc1, g1, s2, sc2, g2, s3, sc3, g3 = self.ada_mlp(cond).chunk(9, dim=-1)
         h1 = self.norm1(x) * (1.0 + sc1.unsqueeze(1)) + s1.unsqueeze(1)
         x = x + g1.unsqueeze(1) * self.self_attn(h1, h1, h1, need_weights=False)[0]
@@ -107,6 +136,10 @@ class AdaLNZeroBlock(nn.Module):
 
 
 class BidirectionalCouplingLayer(nn.Module):
+    """BidirectionalCouplingLayer implementation.
+
+    中文说明：`BidirectionalCouplingLayer` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
     def __init__(self, dim: int, num_heads: int) -> None:
         super().__init__()
         self.scene_block = AdaLNZeroBlock(dim, num_heads)
@@ -126,6 +159,10 @@ class BidirectionalCouplingLayer(nn.Module):
         ctx_kv: torch.Tensor,
         cond: torch.Tensor,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Execute `forward`.
+
+        中文：执行 `BidirectionalCouplingLayer.forward` 前向计算并返回对应特征或预测张量。
+        """
         h_scene = self.scene_block(h_scene, ctx_kv, cond)
         h_traj = self.traj_block(h_traj, ctx_kv, cond)
         gate_s, gate_t = self.gate_mlp(cond).chunk(2, dim=-1)
@@ -140,7 +177,10 @@ class BidirectionalCouplingLayer(nn.Module):
 
 @VELOCITY_FIELD_REGISTRY.register("coupled_flow_transformer")
 class CoupledFlowTransformer(BaseCoupledVelocityField):
-    """Section 4.2 joint scene-trajectory conditional velocity field v_phi."""
+    """Section 4.2 joint scene-trajectory conditional velocity field v_phi.
+
+    中文说明：`CoupledFlowTransformer` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(
         self,
@@ -179,6 +219,10 @@ class CoupledFlowTransformer(BaseCoupledVelocityField):
         target_hist: Optional[torch.Tensor] = None,
         target_valid: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Execute `forward`.
+
+        中文：执行 `CoupledFlowTransformer.forward` 前向计算并返回对应特征或预测张量。
+        """
         B, H, _ = traj_s.shape
         h_scene = self.scene_in(scene_s)
         h_traj = self.traj_in(traj_s) + self.horizon_pe[:, :H, :]

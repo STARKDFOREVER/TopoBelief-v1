@@ -3,6 +3,8 @@
 Demonstrates why TopoBelief omits an online pixel/voxel reconstruction decoder: decoding a full
 3D voxel grid (32^3 or 64^3) wastes >90% compute on query-irrelevant space and suffers voxel
 quantization artifacts at grazing occlusion boundaries.
+
+Table 3 消融基线：稠密 32³ 三维体素占据网格解码器探针替代方案。
 """
 
 from __future__ import annotations
@@ -21,7 +23,10 @@ from topobelief.models.probe.base import BaseClearanceProbe
 
 @CLEARANCE_PROBE_REGISTRY.register("dense_voxel_decoder")
 class DenseVoxelDecoderProbe(BaseClearanceProbe):
-    """Decodes scene_codes xi^G into a dense 3D signed-distance voxel grid and samples curves via grid_sample."""
+    """Decodes scene_codes xi^G into a dense 3D signed-distance voxel grid and samples curves via grid_sample.
+
+    中文说明：`DenseVoxelDecoderProbe` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(
         self,
@@ -68,6 +73,10 @@ class DenseVoxelDecoderProbe(BaseClearanceProbe):
         history: Optional[ObservationHistory] = None,
     ) -> ClearanceOutput:
         # scene_codes: [B, S, N_g, d_g]
+        """Execute `forward`.
+
+        中文：执行 `DenseVoxelDecoderProbe.forward` 前向计算并返回对应特征或预测张量。
+        """
         B, S, _, d_g = scene_codes.shape
         Q = query.ctrl_points.shape[1]
         device, dtype = scene_codes.device, scene_codes.dtype

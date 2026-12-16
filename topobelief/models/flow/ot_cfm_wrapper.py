@@ -1,4 +1,7 @@
-"""OT-CFM wrapper faithfully calling torchcfm matchers with target-anchored residual trajectories."""
+"""OT-CFM wrapper faithfully calling torchcfm matchers with target-anchored residual trajectories.
+
+§4.2 目标条件化场景-轨迹耦合流（STC-Flow），集成平移不变锚点与 torchcfm OT/SB/I-CFM 求解器。
+"""
 
 from __future__ import annotations
 
@@ -26,7 +29,9 @@ except ImportError:  # pragma: no cover
 @FLOW_MODEL_REGISTRY.register("ot_cfm_coupled_flow")
 class OTCFMCoupledFlow(BaseCoupledFlow):
     """Wraps `torchcfm` flow matchers (OT-CFM / I-CFM / SB-CFM) and models future target
-    trajectories as residuals anchored at the last valid observed target position p^T_{last_valid}.
+        trajectories as residuals anchored at the last valid observed target position p^T_{last_valid}.
+
+    中文说明：`OTCFMCoupledFlow` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -62,10 +67,18 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
             self.cfm = ConditionalFlowMatcher(sigma=sigma)
 
     def _pack(self, scene: torch.Tensor, traj: torch.Tensor) -> torch.Tensor:
+        """Execute `_pack`.
+
+        中文：实现 `OTCFMCoupledFlow._pack` 核心逻辑。
+        """
         B = scene.shape[0]
         return torch.cat([scene.reshape(B, -1), traj.reshape(B, -1)], dim=-1)
 
     def _unpack(self, u: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Execute `_unpack`.
+
+        中文：实现 `OTCFMCoupledFlow._unpack` 核心逻辑。
+        """
         B = u.shape[0]
         s_size = self.num_scene_tokens * self.scene_dim
         scene = u[:, :s_size].reshape(B, self.num_scene_tokens, self.scene_dim)
@@ -80,7 +93,10 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         B: int,
         target_valid: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
-        """Return last valid observed target 3D position [B, 1, 3] for target-anchored residual modeling."""
+        """Return last valid observed target 3D position [B, 1, 3] for target-anchored residual modeling.
+
+        中文：实现 `OTCFMCoupledFlow._anchor_origin` 核心逻辑。
+        """
         if target_hist is None:
             return torch.zeros(B, 1, 3, device=device, dtype=dtype)
         if target_valid is None:
@@ -97,6 +113,10 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
 
     @staticmethod
     def _index_context(z_t: LatentContext, idx: torch.Tensor) -> LatentContext:
+        """Execute `_index_context`.
+
+        中文：实现 `OTCFMCoupledFlow._index_context` 核心逻辑。
+        """
         return LatentContext(
             tokens=z_t.tokens[idx],
             spatial_coords=z_t.spatial_coords[idx],
@@ -114,6 +134,10 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         target_hist: Optional[torch.Tensor],
         target_valid: Optional[torch.Tensor],
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, LatentContext, Optional[torch.Tensor], Optional[torch.Tensor]]:
+        """Execute `_sample_conditional_flow`.
+
+        中文：实现 `OTCFMCoupledFlow._sample_conditional_flow` 核心逻辑。
+        """
         B = u1.shape[0]
         device = u1.device
 
@@ -168,6 +192,10 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         target_hist: Optional[torch.Tensor] = None,
         target_valid: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
+        """Execute `compute_loss`.
+
+        中文：计算或获取 `compute_loss` 对应的几何/张量/统计结果。
+        """
         B = gt_scene_codes.shape[0]
         anchor = self._anchor_origin(
             target_hist, gt_target_trajs.device, gt_target_trajs.dtype, B, target_valid=target_valid
@@ -203,6 +231,10 @@ class OTCFMCoupledFlow(BaseCoupledFlow):
         target_hist: Optional[torch.Tensor] = None,
         target_valid: Optional[torch.Tensor] = None,
     ) -> CoupledScenarios:
+        """Execute `sample`.
+
+        中文：基于 `OTCFMCoupledFlow.` 执行多模态条件采样生成候选输出。
+        """
         B = z_t.tokens.shape[0]
         device = z_t.tokens.device
         dtype = z_t.tokens.dtype

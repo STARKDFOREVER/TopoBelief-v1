@@ -9,12 +9,9 @@ Stage 1/2/3 checkpoints), reporting:
   - Module-specific functional, mathematical, and physical effectiveness metrics
 
 Usage:
-    PYTHONPATH=. python3 scripts/benchmark_modules.py \
-        --device cpu \
-        --stage1-ckpt checkpoints/mini_v4_stage1.pt \
-        --stage2-ckpt checkpoints/mini_v4_stage2.pt \
-        --stage3-ckpt checkpoints/mini_v4_stage3.pt \
-        --output-json outputs/module_benchmark.json
+    PYTHONPATH=. python3 scripts/benchmark_modules.py         --device cpu         --stage1-ckpt checkpoints/mini_v4_stage1.pt         --stage2-ckpt checkpoints/mini_v4_stage2.pt         --stage3-ckpt checkpoints/mini_v4_stage3.pt         --output-json outputs/module_benchmark.json
+
+逐模块独立基准测试脚本（8 大模块输入输出契约、参数量、CPU/GPU 延迟与数值有限性验证）。
 """
 
 from __future__ import annotations
@@ -46,6 +43,10 @@ from topobelief.models.world_model import TopoBeliefWorldModel
 
 
 def _sync(device: torch.device) -> None:
+    """Execute `_sync`.
+
+    中文：实现 `_sync` 核心逻辑。
+    """
     if device.type == "cuda":
         torch.cuda.synchronize(device)
 
@@ -56,6 +57,10 @@ def _time_fn(
     warmup: int = 1,
     runs: int = 5,
 ) -> Tuple[Any, Dict[str, float]]:
+    """Execute `_time_fn`.
+
+    中文：实现 `_time_fn` 核心逻辑。
+    """
     out = None
     for _ in range(max(warmup, 0)):
         out = fn()
@@ -76,6 +81,10 @@ def _time_fn(
 
 
 def _count_params(module: Optional[torch.nn.Module]) -> Dict[str, int]:
+    """Execute `_count_params`.
+
+    中文：实现 `_count_params` 核心逻辑。
+    """
     if module is None:
         return {"total": 0, "trainable": 0}
     total = sum(p.numel() for p in module.parameters())
@@ -84,10 +93,18 @@ def _count_params(module: Optional[torch.nn.Module]) -> Dict[str, int]:
 
 
 def _is_finite(t: Optional[torch.Tensor]) -> bool:
+    """Execute `_is_finite`.
+
+    中文：实现 `_is_finite` 核心逻辑。
+    """
     return True if t is None else bool(torch.isfinite(t).all().item())
 
 
 def _shape(t: Optional[torch.Tensor]) -> Optional[List[int]]:
+    """Execute `_shape`.
+
+    中文：实现 `_shape` 核心逻辑。
+    """
     return None if t is None else list(t.shape)
 
 
@@ -98,6 +115,10 @@ def _load_optional_checkpoints(
     stage3_ckpt: Optional[str],
     device: torch.device,
 ) -> List[str]:
+    """Execute `_load_optional_checkpoints`.
+
+    中文：实现 `_load_optional_checkpoints` 核心逻辑。
+    """
     loaded: List[str] = []
     for path in [stage1_ckpt, stage2_ckpt, stage3_ckpt]:
         if path and os.path.exists(path):
@@ -119,7 +140,10 @@ def _collect_sample_pair(
     device: torch.device,
     seed: int = 7,
 ) -> Tuple[ObservationHistory, ObservationHistory, Any]:
-    """Roll out 2 consecutive simulator observations (t and t+2) plus ground-truth obstacles."""
+    """Roll out 2 consecutive simulator observations (t and t+2) plus ground-truth obstacles.
+
+    中文：实现 `_collect_sample_pair` 核心逻辑。
+    """
     from topobelief.core.types import StrategicDecision
 
     env = SyntheticBifurcationEnv()
@@ -150,6 +174,10 @@ def bench_jepa(
     warmup: int,
     runs: int,
 ) -> Tuple[Dict[str, Any], Any]:
+    """Execute `bench_jepa`.
+
+    中文：实现 `bench_jepa` 核心逻辑。
+    """
     with torch.no_grad():
         z_t, enc_timing = _time_fn(lambda: wm.encode_scene(hist_t), device, warmup, runs)
         z_fut = wm.jepa.target_encoder(hist_fut)
@@ -200,6 +228,10 @@ def bench_teacher(
     warmup: int,
     runs: int,
 ) -> Tuple[Dict[str, Any], Optional[torch.Tensor]]:
+    """Execute `bench_teacher`.
+
+    中文：实现 `bench_teacher` 核心逻辑。
+    """
     if wm.teacher is None:
         return {"module": "PrivilegedSceneTeacher", "status": "SKIP", "reason": "teacher=None"}, None
 
@@ -248,6 +280,10 @@ def bench_stc_flow(
     warmup: int,
     runs: int,
 ) -> Tuple[Dict[str, Any], Any]:
+    """Execute `bench_stc_flow`.
+
+    中文：实现 `bench_stc_flow` 核心逻辑。
+    """
     with torch.no_grad():
         scenarios, timing = _time_fn(
             lambda: wm.imagine_coupled_scenarios(
@@ -309,6 +345,10 @@ def bench_evidence(
     warmup: int,
     runs: int,
 ) -> Dict[str, Any]:
+    """Execute `bench_evidence`.
+
+    中文：实现 `bench_evidence` 核心逻辑。
+    """
     agg = getattr(wm.probe, "evidence_aggregator", None)
     if agg is None:
         return {"module": "TriStateEvidenceAggregator", "status": "SKIP", "reason": "evidence_aggregator=None"}
@@ -353,6 +393,10 @@ def bench_probe(
     warmup: int,
     runs: int,
 ) -> Dict[str, Any]:
+    """Execute `bench_probe`.
+
+    中文：实现 `bench_probe` 核心逻辑。
+    """
     B = hist_t.rgb.shape[0]
     p_obs = hist_t.observer_state[:, :3]
     p_tgt = hist_t.target_hist[:, -1, :3]
@@ -434,6 +478,10 @@ def bench_candidates(
     warmup: int,
     runs: int,
 ) -> Tuple[Dict[str, Any], Any]:
+    """Execute `bench_candidates`.
+
+    中文：实现 `bench_candidates` 核心逻辑。
+    """
     with torch.no_grad():
         cands, timing = _time_fn(
             lambda: wm.generate_candidates(hist_t.observer_state, scenarios, z_t=z_t),
@@ -482,6 +530,10 @@ def bench_planner(
     warmup: int,
     runs: int,
 ) -> Tuple[Dict[str, Any], Any]:
+    """Execute `bench_planner`.
+
+    中文：实现 `bench_planner` 核心逻辑。
+    """
     eval_kwargs: Dict[str, Any] = dict(
         candidates=candidates,
         scenarios=scenarios,
@@ -536,6 +588,10 @@ def bench_executor(
     runs: int,
 ) -> Dict[str, Any]:
     # Mode A: Standard RGB-D history
+    """Execute `bench_executor`.
+
+    中文：实现 `bench_executor` 核心逻辑。
+    """
     (dec_rgbd, diag_rgbd), timing_rgbd = _time_fn(
         lambda: wm.executor.refine(
             decision=decision, history=hist_t, scenarios=scenarios, probe_fn=wm.probe, z_t=z_t
@@ -603,6 +659,10 @@ def run_module_benchmarks(
     runs: int = 3,
     selected_modules: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
+    """Execute `run_module_benchmarks`.
+
+    中文：实现 `run_module_benchmarks` 核心逻辑。
+    """
     device = torch.device(device_str if (device_str == "cpu" or torch.cuda.is_available()) else "cpu")
     config_dir = str((Path(__file__).resolve().parent.parent / "configs").resolve())
     with initialize_config_dir(config_dir=config_dir, version_base=None):
@@ -683,6 +743,10 @@ def run_module_benchmarks(
 
 
 def _print_summary(report: Dict[str, Any]) -> None:
+    """Execute `_print_summary`.
+
+    中文：实现 `_print_summary` 核心逻辑。
+    """
     print(f"\n=== TopoBelief v2 Per-Module Benchmark (device={report['device']}) ===")
     print(f"Loaded checkpoints: {report['loaded_checkpoints'] or ['(random init)']}")
     header = f"{'Module':<52} | {'Status':<6} | {'Params':>9} | {'Median ms':>12} | Key Metrics"
@@ -706,6 +770,10 @@ def _print_summary(report: Dict[str, Any]) -> None:
 
 
 def main() -> None:
+    """Execute `main`.
+
+    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    """
     parser = argparse.ArgumentParser(description="Benchmark individual TopoBelief v2 modules.")
     parser.add_argument("--device", default="cpu", help="cpu or cuda")
     parser.add_argument("--planner", default="topo_unique")

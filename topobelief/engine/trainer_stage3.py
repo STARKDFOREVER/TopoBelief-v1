@@ -1,4 +1,7 @@
-"""Stage 3 Trainer: Freeze JEPA & STC-Flow (remove T_eta); fine-tune probe + calibrate T_temp/rho_det."""
+"""Stage 3 Trainer: Freeze JEPA & STC-Flow (remove T_eta); fine-tune probe + calibrate T_temp/rho_det.
+
+Stage 3 训练器：冻结 JEPA 与 STC-Flow，对齐微调三态视觉证据聚合器、拓扑探针与置信度校准。
+"""
 
 from __future__ import annotations
 
@@ -22,7 +25,10 @@ from topobelief.utils.checkpoint import save_checkpoint
 
 
 class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
-    """Fine-tunes S_omega & F_psi on STC-Flow scenarios with full L_topo and calibrates (T_temp, rho_det)."""
+    """Fine-tunes S_omega & F_psi on STC-Flow scenarios with full L_topo and calibrates (T_temp, rho_det).
+
+    中文说明：`Stage3ProbeCalibrationTrainer` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     stage_name = "stage3_probe"
 
@@ -59,6 +65,10 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
         self.optimizer = torch.optim.AdamW(self.params, lr=lr, weight_decay=weight_decay)
 
     def _forward_batch(self, batch: Dict) -> tuple[torch.Tensor, Dict[str, float]]:
+        """Execute `_forward_batch`.
+
+        中文：实现 `Stage3ProbeCalibrationTrainer._forward_batch` 核心逻辑。
+        """
         history_ctx = batch["history_ctx"].to(self.device)
         obstacles = batch["obstacles"].to(self.device)
         gt_target_trajs = batch["gt_target_trajs"].to(self.device)
@@ -165,6 +175,10 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
         return loss, out_metrics
 
     def train_step(self, batch: Dict) -> Dict[str, float]:
+        """Execute `train_step`.
+
+        中文：实现 `Stage3ProbeCalibrationTrainer.train_step` 核心逻辑。
+        """
         self.probe.train()
         loss, metrics = self._forward_batch(batch)
         metrics["grad_norm"] = self._step_optimizer(loss, self.optimizer, self.params)
@@ -172,14 +186,26 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
 
     @torch.no_grad()
     def val_step(self, batch: Dict) -> Dict[str, float]:
+        """Execute `val_step`.
+
+        中文：实现 `Stage3ProbeCalibrationTrainer.val_step` 核心逻辑。
+        """
         self.probe.eval()
         _, metrics = self._forward_batch(batch)
         return metrics
 
     def build_checkpoint_payload(self) -> Dict:
+        """Execute `build_checkpoint_payload`.
+
+        中文：根据配置或参数构建 `build_checkpoint_payload` 对应的模块/场景/对象实例。
+        """
         return {"probe": self.probe.state_dict()}
 
     def calibrate_on_validation(self, val_loader: DataLoader, steps: int = 50) -> Dict[str, float]:
+        """Execute `calibrate_on_validation`.
+
+        中文：实现 `Stage3ProbeCalibrationTrainer.calibrate_on_validation` 核心逻辑。
+        """
         self.probe.eval()
         cal_opt = torch.optim.Adam([self.log_temp, self.logit_rho], lr=5e-2)
 
@@ -234,6 +260,10 @@ class Stage3ProbeCalibrationTrainer(BaseStageTrainer):
         save_path: str | Path,
         calibration_steps: int = 50,
     ) -> Dict[str, float]:
+        """Execute `fit`.
+
+        中文：执行 `Stage3ProbeCalibrationTrainer.fit` 训练循环并返回本轮训练指标。
+        """
         self.fit_loop(
             train_loader=train_loader,
             val_loader=val_loader,

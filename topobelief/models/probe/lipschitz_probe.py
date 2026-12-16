@@ -1,4 +1,7 @@
-"""Spectral-normalized 1-Lipschitz continuous curve clearance probe F_psi (Proposition 2)."""
+"""Spectral-normalized 1-Lipschitz continuous curve clearance probe F_psi (Proposition 2).
+
+§4.3 结构化 1-Lipschitz 拓扑曲线探针（GroupSort-2 + 谱归一化），满足 Proposition 2–3 保守安全下界。
+"""
 
 from __future__ import annotations
 
@@ -22,14 +25,25 @@ from topobelief.models.probe.tristate_evidence import TriStateEvidenceAggregator
 
 
 class GroupSort2(nn.Module):
-    """Exact 1-Lipschitz gradient-norm-preserving activation (2-element GroupSort)."""
+    """Exact 1-Lipschitz gradient-norm-preserving activation (2-element GroupSort).
+
+    中文说明：`GroupSort2` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Execute `forward`.
+
+        中文：执行 `GroupSort2.forward` 前向计算并返回对应特征或预测张量。
+        """
         a, b = x.chunk(2, dim=-1)
         return torch.cat([torch.minimum(a, b), torch.maximum(a, b)], dim=-1)
 
 
 def _maybe_sn(layer: nn.Linear, use_spectral_norm: bool) -> nn.Module:
+    """Execute `_maybe_sn`.
+
+    中文：实现 `_maybe_sn` 核心逻辑。
+    """
     nn.init.orthogonal_(layer.weight)
     if layer.bias is not None:
         nn.init.zeros_(layer.bias)
@@ -40,17 +54,19 @@ def _maybe_sn(layer: nn.Linear, use_spectral_norm: bool) -> nn.Module:
 class LipschitzCurveProbe(BaseClearanceProbe):
     """Section 4.3 spectral-normalized 1-Lipschitz clearance probe F_psi.
 
-    Guarantees ||grad_q F_psi(q; xi, e)||_2 <= 1 w.r.t. 3D query coordinates q when
-    `use_spectral_norm=True` (Proposition 2):
-        - Every linear layer in the 5-block coordinate trunk is orthogonally initialized
-          and spectral-normalized (||W_l||_2 <= 1).
-        - Every activation is GroupSort2 (Lipschitz constant = 1) inside 1-Lipschitz
-          convex residual blocks: h_{l+1} = 0.5 * h_l + 0.5 * GroupSort2(W_l h_l + b_l),
-          boosting non-convex multi-obstacle SDF capacity while strictly preserving Lip(F_psi) <= 1.
-        - Per-anchor spatial cross-attention over scene tokens xi^G, 3D-ray-aligned live JEPA
-          tokens (Z_t.tokens + Z_t.spatial_coords), along-curve anchor self-attention, and
-          tri-state RGB-D evidence all use detached anchor coordinates, entering strictly as
-          additive bias shifts so Proposition 2 holds exactly.
+        Guarantees ||grad_q F_psi(q; xi, e)||_2 <= 1 w.r.t. 3D query coordinates q when
+        `use_spectral_norm=True` (Proposition 2):
+            - Every linear layer in the 5-block coordinate trunk is orthogonally initialized
+              and spectral-normalized (||W_l||_2 <= 1).
+            - Every activation is GroupSort2 (Lipschitz constant = 1) inside 1-Lipschitz
+              convex residual blocks: h_{l+1} = 0.5 * h_l + 0.5 * GroupSort2(W_l h_l + b_l),
+              boosting non-convex multi-obstacle SDF capacity while strictly preserving Lip(F_psi) <= 1.
+            - Per-anchor spatial cross-attention over scene tokens xi^G, 3D-ray-aligned live JEPA
+              tokens (Z_t.tokens + Z_t.spatial_coords), along-curve anchor self-attention, and
+              tri-state RGB-D evidence all use detached anchor coordinates, entering strictly as
+              additive bias shifts so Proposition 2 holds exactly.
+
+    中文说明：`LipschitzCurveProbe` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -129,7 +145,10 @@ class LipschitzCurveProbe(BaseClearanceProbe):
         pts_detached: torch.Tensor,
         scene_codes: torch.Tensor,
     ) -> torch.Tensor:
-        """Cross-attend detached 3D points [B, S, Q, N, 3] over scene tokens [B, S, N_g, d_g]."""
+        """Cross-attend detached 3D points [B, S, Q, N, 3] over scene tokens [B, S, N_g, d_g].
+
+        中文：实现 `LipschitzCurveProbe._attend_scene_tokens` 核心逻辑。
+        """
         B, S, Q, N, _ = pts_detached.shape
         N_g = scene_codes.shape[2]
         d = self.scene_dim
@@ -149,7 +168,10 @@ class LipschitzCurveProbe(BaseClearanceProbe):
         jepa_tokens: torch.Tensor,
         jepa_coords: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
-        """Cross-attend detached 3D points [B, S, Q, N, 3] over 3D-ray-aligned JEPA tokens."""
+        """Cross-attend detached 3D points [B, S, Q, N, 3] over 3D-ray-aligned JEPA tokens.
+
+        中文：实现 `LipschitzCurveProbe._attend_jepa_tokens` 核心逻辑。
+        """
         B, S, Q, N, _ = pts_detached.shape
         d = self.scene_dim
         q_feat = self.pt_query_proj(pts_detached).reshape(B, S * Q * N, d)
@@ -177,6 +199,10 @@ class LipschitzCurveProbe(BaseClearanceProbe):
         history: Optional[ObservationHistory],
         z_t: Optional[LatentContext],
     ) -> torch.Tensor:
+        """Execute `_build_cond_raw`.
+
+        中文：实现 `LipschitzCurveProbe._build_cond_raw` 核心逻辑。
+        """
         pts_det = pts.detach()
         scene_ctx = self._attend_scene_tokens(pts_det, scene_codes)
         if z_t is not None and getattr(z_t, "tokens", None) is not None:
@@ -212,7 +238,10 @@ class LipschitzCurveProbe(BaseClearanceProbe):
         anchor_pts: torch.Tensor,
         cond_bias: torch.Tensor,
     ) -> torch.Tensor:
-        """Evaluate strictly 1-Lipschitz signed clearance at 3D points anchor_pts [..., 3]."""
+        """Evaluate strictly 1-Lipschitz signed clearance at 3D points anchor_pts [..., 3].
+
+        中文：实现 `LipschitzCurveProbe.predict_point_clearance` 核心逻辑。
+        """
         h_dim = self.q_in.out_features
         if cond_bias.shape[-1] == 5 * h_dim:
             b0, b1, b2, b3, b4 = cond_bias.chunk(5, dim=-1)
@@ -237,7 +266,10 @@ class LipschitzCurveProbe(BaseClearanceProbe):
         z_t: Optional[LatentContext] = None,
         history: Optional[ObservationHistory] = None,
     ) -> torch.Tensor:
-        """Evaluate pointwise clearance F_psi(p*; xi) at explicit 3D points [B, Q, 3]."""
+        """Evaluate pointwise clearance F_psi(p*; xi) at explicit 3D points [B, Q, 3].
+
+        中文：实现 `LipschitzCurveProbe.query_single_point` 核心逻辑。
+        """
         B, S, _, _ = scene_codes.shape
         Q = point_3d.shape[1]
         pts = point_3d[:, None, :, None, :].expand(B, S, Q, 1, 3)
@@ -252,6 +284,10 @@ class LipschitzCurveProbe(BaseClearanceProbe):
         z_t: Optional[LatentContext] = None,
         history: Optional[ObservationHistory] = None,
     ) -> ClearanceOutput:
+        """Execute `forward`.
+
+        中文：执行 `LipschitzCurveProbe.forward` 前向计算并返回对应特征或预测张量。
+        """
         B, S, _, _ = scene_codes.shape
         Q = query.ctrl_points.shape[1]
 

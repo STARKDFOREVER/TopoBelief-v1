@@ -6,6 +6,8 @@ Reinforced online temporal logic:
      forward by 1 step to penalize inter-frame branch chattering).
   3. Receding-Horizon Warm-Start passed directly into `TemporalCascadedMPCExecutor.refine(...)`.
   4. Consecutive Occlusion Duration Tracking for closed-loop diagnostics & adaptive robustness.
+
+Algorithm 1 有状态滚动时域在线规划流水线（20–30 Hz），串联 JEPA、STC-Flow、拓扑探针与级联 MPC。
 """
 
 from __future__ import annotations
@@ -22,7 +24,10 @@ from topobelief.models.world_model import TopoBeliefWorldModel
 
 
 class TopoBeliefOnlinePipeline:
-    """Stateful Algorithm 1 receding-horizon inference loop (privileged teacher removed)."""
+    """Stateful Algorithm 1 receding-horizon inference loop (privileged teacher removed).
+
+    中文说明：`TopoBeliefOnlinePipeline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(
         self,
@@ -50,7 +55,10 @@ class TopoBeliefOnlinePipeline:
         self._occluded_steps: int = 0
 
     def reset(self) -> None:
-        """Reset all online temporal memory buffers at episode boundaries."""
+        """Reset all online temporal memory buffers at episode boundaries.
+
+        中文：重置 `TopoBeliefOnlinePipeline.` 内部状态/环境并返回初始观测。
+        """
         self._prev_z_tokens = None
         self._prev_z_fmap = None
         self._prev_best_traj = None
@@ -58,7 +66,10 @@ class TopoBeliefOnlinePipeline:
 
     @staticmethod
     def _shift_trajectory(prev_traj: torch.Tensor) -> torch.Tensor:
-        """Shift previous [B, H, 3] trajectory forward by 1 step with linear terminal extrapolation."""
+        """Shift previous [B, H, 3] trajectory forward by 1 step with linear terminal extrapolation.
+
+        中文：实现 `TopoBeliefOnlinePipeline._shift_trajectory` 核心逻辑。
+        """
         if prev_traj.shape[1] <= 1:
             return prev_traj
         tail_delta = prev_traj[:, -1:, :] - prev_traj[:, -2:-1, :]
@@ -66,7 +77,10 @@ class TopoBeliefOnlinePipeline:
         return torch.cat([prev_traj[:, 1:, :], last_extrap], dim=1)
 
     def _fuse_temporal_latent(self, z_t: LatentContext) -> LatentContext:
-        """Apply synchronized EMA memory over BOTH JEPA tokens AND feature_map."""
+        """Apply synchronized EMA memory over BOTH JEPA tokens AND feature_map.
+
+        中文：实现 `TopoBeliefOnlinePipeline._fuse_temporal_latent` 核心逻辑。
+        """
         tokens = z_t.tokens
         a = self.latent_ema_alpha
         if (
@@ -92,7 +106,10 @@ class TopoBeliefOnlinePipeline:
 
     @torch.no_grad()
     def step(self, history: ObservationHistory) -> Tuple[StrategicDecision, Dict[str, float]]:
-        """Run one stateful receding-horizon strategic decision + execution cycle."""
+        """Run one stateful receding-horizon strategic decision + execution cycle.
+
+        中文：推进 `TopoBeliefOnlinePipeline.` 单步交互/规划更新并返回最新状态与指标。
+        """
         t0 = time.perf_counter()
         hist = history.to(self.device)
 

@@ -11,6 +11,8 @@ Implements 5 directly task-relevant SOTA baselines from `main.tex` Table 1:
                           Transformer policy.
   5. `peekaboo_wm`      : Peekaboo (arXiv'26) active occlusion-peeking world model with next-step
                           visual imagination & peeking information-gain MPC.
+
+Table 2 对比 SOTA 基线实现（第二部分：BELTA Belief MPC、Peekaboo WM、GC-VAT、TrackVLA++）。
 """
 
 from __future__ import annotations
@@ -47,10 +49,12 @@ from topobelief.models.planner.sota_baselines import (
 class EvaTrackerBaseline(BaseStrategicEvaluator):
     """Eva-Tracker (ICRA'26) style proactive view-angle anticipation & occlusion-field MPC.
 
-    Extends reactive visibility tracking by:
-      - Estimating target angular velocity around the observer;
-      - Anticipating occlusion-edge entry via finite-difference LOS clearance gradient;
-      - Optimizing a smooth trajectory that pre-rotates around occluder edges.
+        Extends reactive visibility tracking by:
+          - Estimating target angular velocity around the observer;
+          - Anticipating occlusion-edge entry via finite-difference LOS clearance gradient;
+          - Optimizing a smooth trajectory that pre-rotates around occluder edges.
+
+    中文说明：`EvaTrackerBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -84,6 +88,10 @@ class EvaTrackerBaseline(BaseStrategicEvaluator):
         z_t: Optional[LatentContext] = None,
         history: Optional[ObservationHistory] = None,
     ) -> StrategicDecision:
+        """Execute `evaluate`.
+
+        中文：执行 `EvaTrackerBaseline.evaluate` 验证/评测流程并汇总指标。
+        """
         trajs = candidates.trajectories  # [B, K, H, 3]
         B, K, H, _ = trajs.shape
         device = trajs.device
@@ -176,9 +184,11 @@ class EvaTrackerBaseline(BaseStrategicEvaluator):
 class BELTABeliefMPCBaseline(BaseStrategicEvaluator):
     """BELTA (IEEE TII'26) style belief-space target-aware tracking planner.
 
-    Models target future uncertainty via multi-hypothesis Gaussian modes (without coupled
-    scene-target flow or non-anticipative observation branching) and evaluates chance-
-    constrained open-loop belief visibility + obstacle clearance.
+        Models target future uncertainty via multi-hypothesis Gaussian modes (without coupled
+        scene-target flow or non-anticipative observation branching) and evaluates chance-
+        constrained open-loop belief visibility + obstacle clearance.
+
+    中文说明：`BELTABeliefMPCBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -202,6 +212,10 @@ class BELTABeliefMPCBaseline(BaseStrategicEvaluator):
         z_t: Optional[LatentContext] = None,
         history: Optional[ObservationHistory] = None,
     ) -> StrategicDecision:
+        """Execute `evaluate`.
+
+        中文：执行 `BELTABeliefMPCBaseline.evaluate` 验证/评测流程并汇总指标。
+        """
         trajs = candidates.trajectories  # [B, K, H, 3]
         B, K, H, _ = trajs.shape
         S = scenarios.target_trajs.shape[1]
@@ -258,8 +272,10 @@ class BELTABeliefMPCBaseline(BaseStrategicEvaluator):
 class GCVATPolicyBaseline(nn.Module, BaseStrategicEvaluator):
     """GC-VAT (NeurIPS'25) style Goal-Conditioned Visual Active Tracking Transformer policy.
 
-    Encodes history tokens with self-attention conditioned on target goal embedding,
-    predicting continuous velocity actions and value estimates.
+        Encodes history tokens with self-attention conditioned on target goal embedding,
+        predicting continuous velocity actions and value estimates.
+
+    中文说明：`GCVATPolicyBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -296,7 +312,10 @@ class GCVATPolicyBaseline(nn.Module, BaseStrategicEvaluator):
     def forward_actor_critic(
         self, obs_seq: torch.Tensor
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-        """obs_seq: [B, T, obs_dim] -> (act_mean, act_std, value)."""
+        """obs_seq: [B, T, obs_dim] -> (act_mean, act_std, value).
+
+        中文：实现 `GCVATPolicyBaseline.forward_actor_critic` 核心逻辑。
+        """
         goal_in = torch.cat([obs_seq[:, -1, 7:10], obs_seq[:, -1, 14:15]], dim=-1)  # [B, 4]
         goal_tok = self.goal_proj(goal_in).unsqueeze(1)  # [B, 1, D]
         seq_tok = self.token_proj(obs_seq)  # [B, T, D]
@@ -315,6 +334,10 @@ class GCVATPolicyBaseline(nn.Module, BaseStrategicEvaluator):
         z_t: Optional[LatentContext] = None,
         history: Optional[ObservationHistory] = None,
     ) -> StrategicDecision:
+        """Execute `evaluate`.
+
+        中文：执行 `GCVATPolicyBaseline.evaluate` 验证/评测流程并汇总指标。
+        """
         del probe_fn
         B, K, H, _ = candidates.trajectories.shape
         device = candidates.trajectories.device
@@ -353,8 +376,10 @@ class GCVATPolicyBaseline(nn.Module, BaseStrategicEvaluator):
 class TrackVLAPPBaseline(nn.Module, BaseStrategicEvaluator):
     """TrackVLA++ (arXiv'25) style autoregressive visual-proprioceptive action-chunking policy.
 
-    Predicts a full H-step future displacement chunk directly from history tokens without
-    explicit 3D geometric probing or safety-cascaded MPC.
+        Predicts a full H-step future displacement chunk directly from history tokens without
+        explicit 3D geometric probing or safety-cascaded MPC.
+
+    中文说明：`TrackVLAPPBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -394,7 +419,10 @@ class TrackVLAPPBaseline(nn.Module, BaseStrategicEvaluator):
             self.load_state_dict(ckpt.get("model", ckpt), strict=False)
 
     def forward_chunk(self, obs_seq: torch.Tensor) -> torch.Tensor:
-        """Predict H-step normalized velocity chunk [B, H, 3]."""
+        """Predict H-step normalized velocity chunk [B, H, 3].
+
+        中文：实现 `TrackVLAPPBaseline.forward_chunk` 核心逻辑。
+        """
         mem = self.ctx_encoder(obs_seq)  # [B, T, D]
         q = self.action_queries.expand(obs_seq.shape[0], -1, -1)
         out = self.decoder(q, mem)
@@ -409,6 +437,10 @@ class TrackVLAPPBaseline(nn.Module, BaseStrategicEvaluator):
         z_t: Optional[LatentContext] = None,
         history: Optional[ObservationHistory] = None,
     ) -> StrategicDecision:
+        """Execute `evaluate`.
+
+        中文：执行 `TrackVLAPPBaseline.evaluate` 验证/评测流程并汇总指标。
+        """
         del probe_fn
         B, K, H, _ = candidates.trajectories.shape
         device = candidates.trajectories.device
@@ -445,9 +477,11 @@ class TrackVLAPPBaseline(nn.Module, BaseStrategicEvaluator):
 class PeekabooWorldModelBaseline(BaseStrategicEvaluator):
     """Peekaboo (arXiv'26) style active occlusion-peeking world model baseline.
 
-    Scores candidate maneuvers by expected visibility gain + peeking lateral offset
-    around the current occlusion ray, without topological recovery-corridor duality
-    or non-anticipative observation-branching trees.
+        Scores candidate maneuvers by expected visibility gain + peeking lateral offset
+        around the current occlusion ray, without topological recovery-corridor duality
+        or non-anticipative observation-branching trees.
+
+    中文说明：`PeekabooWorldModelBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -471,6 +505,10 @@ class PeekabooWorldModelBaseline(BaseStrategicEvaluator):
         z_t: Optional[LatentContext] = None,
         history: Optional[ObservationHistory] = None,
     ) -> StrategicDecision:
+        """Execute `evaluate`.
+
+        中文：执行 `PeekabooWorldModelBaseline.evaluate` 验证/评测流程并汇总指标。
+        """
         trajs = candidates.trajectories  # [B, K, H, 3]
         B, K, H, _ = trajs.shape
         device = trajs.device

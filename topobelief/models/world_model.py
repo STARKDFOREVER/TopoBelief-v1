@@ -1,4 +1,7 @@
-"""Unified TopoBeliefWorldModel spine unifying Sections 4.1 -> 4.2 -> 4.3 -> 4.4 (+ Topo-UNIQUE)."""
+"""Unified TopoBeliefWorldModel spine unifying Sections 4.1 -> 4.2 -> 4.3 -> 4.4 (+ Topo-UNIQUE).
+
+统一的 TopoBeliefWorldModel 主干，负责按 Stage 1–3 冻结协议编排 JEPA、STC-Flow、探针与规划器。
+"""
 
 from __future__ import annotations
 
@@ -41,9 +44,11 @@ from topobelief.models.probe.tristate_evidence import TriStateEvidenceAggregator
 class TopoBeliefWorldModel(nn.Module):
     """Single coherent architectural spine for TopoBelief / Topo-UNIQUE across all stages & online loop.
 
-    Guarantees identical tensor contracts, coordinate frames, and upstream backbone wiring
-    across Stage 1 (Privileged Teacher), Stage 2 (JEPA + STC-Flow), Stage 3 (Probe + Calibration),
-    and Algorithm 1 (20-30 Hz Online Strategic Planning with optional Action Expert & UNIQUE Executor).
+        Guarantees identical tensor contracts, coordinate frames, and upstream backbone wiring
+        across Stage 1 (Privileged Teacher), Stage 2 (JEPA + STC-Flow), Stage 3 (Probe + Calibration),
+        and Algorithm 1 (20-30 Hz Online Strategic Planning with optional Action Expert & UNIQUE Executor).
+
+    中文说明：`TopoBeliefWorldModel` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -74,7 +79,10 @@ class TopoBeliefWorldModel(nn.Module):
         include_teacher: bool = False,
         include_evidence: bool = True,
     ) -> "TopoBeliefWorldModel":
-        """Construct the complete unified world model from a Hydra DictConfig."""
+        """Construct the complete unified world model from a Hydra DictConfig.
+
+        中文：实现 `TopoBeliefWorldModel.from_config` 核心逻辑。
+        """
         encoder = SCENE_ENCODER_REGISTRY.build(cfg.model.jepa.encoder)
         upstream_pred = getattr(getattr(encoder, "backbone_hub", None), "predictor_ext", None)
         predictor = LATENT_PREDICTOR_REGISTRY.build(
@@ -153,7 +161,10 @@ class TopoBeliefWorldModel(nn.Module):
         )
 
     def configure_stage(self, stage: str | int) -> None:
-        """Enforce exact module freeze/remove protocol across training stages & online inference."""
+        """Enforce exact module freeze/remove protocol across training stages & online inference.
+
+        中文：实现 `TopoBeliefWorldModel.configure_stage` 核心逻辑。
+        """
         stage_s = str(stage).lower()
         if stage_s == "1":
             self._set_grad(self.teacher, True)
@@ -183,6 +194,10 @@ class TopoBeliefWorldModel(nn.Module):
 
     @staticmethod
     def _set_grad(module: Optional[nn.Module], flag: bool) -> None:
+        """Execute `_set_grad`.
+
+        中文：实现 `TopoBeliefWorldModel._set_grad` 核心逻辑。
+        """
         if module is None:
             return
         module.train(flag)
@@ -190,6 +205,10 @@ class TopoBeliefWorldModel(nn.Module):
             p.requires_grad = flag
 
     def encode_scene(self, history: ObservationHistory) -> LatentContext:
+        """Execute `encode_scene`.
+
+        中文：实现 `TopoBeliefWorldModel.encode_scene` 核心逻辑。
+        """
         return self.jepa.encode_context(history)
 
     def imagine_coupled_scenarios(
@@ -199,6 +218,10 @@ class TopoBeliefWorldModel(nn.Module):
         num_scenarios: int = 16,
         ode_steps: int = 4,
     ) -> CoupledScenarios:
+        """Execute `imagine_coupled_scenarios`.
+
+        中文：实现 `TopoBeliefWorldModel.imagine_coupled_scenarios` 核心逻辑。
+        """
         return self.flow.sample(
             z_t=z_t,
             num_scenarios=num_scenarios,
@@ -214,6 +237,10 @@ class TopoBeliefWorldModel(nn.Module):
         z_t: Optional[LatentContext] = None,
         history: Optional[ObservationHistory] = None,
     ) -> ClearanceOutput:
+        """Execute `query_topology`.
+
+        中文：实现 `TopoBeliefWorldModel.query_topology` 核心逻辑。
+        """
         return self.probe(scenarios.scene_codes, query, z_t=z_t, history=history)
 
     def generate_candidates(
@@ -222,6 +249,10 @@ class TopoBeliefWorldModel(nn.Module):
         scenarios: CoupledScenarios,
         z_t: Optional[LatentContext] = None,
     ):
+        """Execute `generate_candidates`.
+
+        中文：实现 `TopoBeliefWorldModel.generate_candidates` 核心逻辑。
+        """
         if isinstance(self.candidate_gen, HybridProposalGenerator):
             return self.candidate_gen.generate(observer_state, scenarios, z_t=z_t)
         return self.candidate_gen.generate(observer_state, scenarios)
@@ -233,6 +264,10 @@ class TopoBeliefWorldModel(nn.Module):
         num_scenarios: int = 16,
         ode_steps: int = 4,
     ) -> Tuple[StrategicDecision, CoupledScenarios, LatentContext]:
+        """Execute `plan_strategic_maneuver`.
+
+        中文：实现 `TopoBeliefWorldModel.plan_strategic_maneuver` 核心逻辑。
+        """
         z_t = self.encode_scene(history)
         scenarios = self.imagine_coupled_scenarios(z_t, history, num_scenarios, ode_steps)
         candidates = self.generate_candidates(history.observer_state, scenarios, z_t=z_t)

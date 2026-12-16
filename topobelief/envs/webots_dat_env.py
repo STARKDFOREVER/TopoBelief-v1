@@ -10,6 +10,8 @@ Distractor-Aware Active Tracking):
    (`sim/webots/controllers/topobelief_dat_supervisor/topobelief_dat_supervisor.py`)
    so PyTorch GPU training/eval runs cleanly outside Webots's embedded Python,
    plus an exact offline `mode="mock"` mirror for unit testing & dry-runs.
+
+Webots DAT 主动跟踪环境封装，支持首次 reset() 延迟 TCP 连接（端口 5556）、DAT 奖励与离线 Mock 模式。
 """
 
 from __future__ import annotations
@@ -43,7 +45,10 @@ from topobelief.ros_bridge.msg_converter import project_target_dynamic_mask
 
 @dataclass
 class DATRewardConfig:
-    """DAT-style active tracking reward parameters."""
+    """DAT-style active tracking reward parameters.
+
+    中文说明：`DATRewardConfig` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     ideal_distance: float = 3.2
     max_distance: float = 10.0
@@ -60,7 +65,10 @@ def compute_dat_tracking_reward(
     collided: bool,
     cfg: DATRewardConfig = DATRewardConfig(),
 ) -> float:
-    """Compute DAT-style dense active tracking reward (distance + azimuth alignment + visibility)."""
+    """Compute DAT-style dense active tracking reward (distance + azimuth alignment + visibility).
+
+    中文：计算或获取 `compute_dat_tracking_reward` 对应的几何/张量/统计结果。
+    """
     if collided:
         return cfg.collision_penalty
     rel = p_tgt - p_obs
@@ -76,11 +84,19 @@ def compute_dat_tracking_reward(
 
 
 def _send_packet(sock: socket.socket, payload: Dict[str, Any]) -> None:
+    """Execute `_send_packet`.
+
+    中文：实现 `_send_packet` 核心逻辑。
+    """
     raw = json.dumps(payload).encode("utf-8")
     sock.sendall(struct.pack("!I", len(raw)) + raw)
 
 
 def _recv_exact(sock: socket.socket, nbytes: int) -> bytes:
+    """Execute `_recv_exact`.
+
+    中文：实现 `_recv_exact` 核心逻辑。
+    """
     buf = bytearray()
     while len(buf) < nbytes:
         chunk = sock.recv(nbytes - len(buf))
@@ -91,7 +107,10 @@ def _recv_exact(sock: socket.socket, nbytes: int) -> bytes:
 
 
 def _recv_packet(sock: socket.socket) -> Tuple[Dict[str, Any], Optional[np.ndarray], Optional[np.ndarray]]:
-    """Receive JSON header followed by optional raw float32 RGB & Depth binary blobs."""
+    """Receive JSON header followed by optional raw float32 RGB & Depth binary blobs.
+
+    中文：实现 `_recv_packet` 核心逻辑。
+    """
     hdr_len = struct.unpack("!I", _recv_exact(sock, 4))[0]
     header = json.loads(_recv_exact(sock, hdr_len).decode("utf-8"))
 
@@ -113,11 +132,13 @@ def _recv_packet(sock: socket.socket) -> Tuple[Dict[str, Any], Optional[np.ndarr
 class WebotsDATTrackingEnv(BaseTrackingEnv):
     """DAT-inspired Webots active tracking environment.
 
-    Supports:
-    - `mode="tcp"`: Connects to the live Webots Supervisor controller
-      (`sim/webots/controllers/topobelief_dat_supervisor/topobelief_dat_supervisor.py`).
-    - `mode="mock"`: Deterministic in-process mirror of the DAT Webots world with
-      moving distractors, obstacle primitives, and analytical LOS clearance.
+        Supports:
+        - `mode="tcp"`: Connects to the live Webots Supervisor controller
+          (`sim/webots/controllers/topobelief_dat_supervisor/topobelief_dat_supervisor.py`).
+        - `mode="mock"`: Deterministic in-process mirror of the DAT Webots world with
+          moving distractors, obstacle primitives, and analytical LOS clearance.
+
+    中文说明：`WebotsDATTrackingEnv` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -182,6 +203,10 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
         self._bufs: Optional[Tuple[deque, ...]] = None
 
     def _connect(self) -> None:
+        """Execute `_connect`.
+
+        中文：实现 `WebotsDATTrackingEnv._connect` 核心逻辑。
+        """
         if self._sock is not None:
             return
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -199,21 +224,41 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
 
     @property
     def current_scenario(self) -> Optional[ScenarioSpec]:
+        """Execute `current_scenario`.
+
+        中文：实现 `WebotsDATTrackingEnv.current_scenario` 核心逻辑。
+        """
         return self._scenario
 
     @property
     def current_obstacles(self) -> Optional[ObstaclePrimitives]:
+        """Execute `current_obstacles`.
+
+        中文：实现 `WebotsDATTrackingEnv.current_obstacles` 核心逻辑。
+        """
         return self._obstacles
 
     @property
     def distractor_positions(self) -> np.ndarray:
+        """Execute `distractor_positions`.
+
+        中文：实现 `WebotsDATTrackingEnv.distractor_positions` 核心逻辑。
+        """
         return self._distractor_positions
 
     @property
     def last_dat_reward(self) -> float:
+        """Execute `last_dat_reward`.
+
+        中文：实现 `WebotsDATTrackingEnv.last_dat_reward` 核心逻辑。
+        """
         return self._last_dat_reward
 
     def _build_obstacle_primitives(self, boxes: np.ndarray, cylinders: np.ndarray) -> ObstaclePrimitives:
+        """Execute `_build_obstacle_primitives`.
+
+        中文：实现 `WebotsDATTrackingEnv._build_obstacle_primitives` 核心逻辑。
+        """
         if len(boxes) > 0:
             b_arr = np.asarray(boxes, dtype=np.float32)
             if b_arr.shape[-1] == 6:
@@ -240,6 +285,10 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
         )
 
     def _update_mock_distractors(self, t_sec: float, seed_val: int) -> None:
+        """Execute `_update_mock_distractors`.
+
+        中文：实现 `WebotsDATTrackingEnv._update_mock_distractors` 核心逻辑。
+        """
         if self._p_tgt is None or self.num_distractors <= 0:
             return
         pos = []
@@ -270,6 +319,10 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
         collided: bool,
         sim_visible: Optional[bool] = None,
     ) -> Tuple[ObservationHistory, StepInfo]:
+        """Execute `_package_observation`.
+
+        中文：实现 `WebotsDATTrackingEnv._package_observation` 核心逻辑。
+        """
         assert self._obstacles is not None and self._bufs is not None
 
         p_obs_t = torch.from_numpy(p_obs_np).unsqueeze(0).to(self.device)
@@ -334,6 +387,10 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
     def reset(
         self, seed: Optional[int] = None, scenario_type: Optional[str] = None
     ) -> Tuple[ObservationHistory, StepInfo]:
+        """Execute `reset`.
+
+        中文：重置 `WebotsDATTrackingEnv.` 内部状态/环境并返回初始观测。
+        """
         seed_val = 0 if seed is None else int(seed)
         sc_name = scenario_type or self.scenario_types[seed_val % len(self.scenario_types)]
         self._scenario = build_scenario(sc_name, seed_val)
@@ -404,6 +461,10 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
         )
 
     def step(self, decision: StrategicDecision) -> Tuple[ObservationHistory, StepInfo]:
+        """Execute `step`.
+
+        中文：推进 `WebotsDATTrackingEnv.` 单步交互/规划更新并返回最新状态与指标。
+        """
         assert self._p_obs is not None and self._scenario is not None and self._obstacles is not None
         self._step_idx += 1
 
@@ -478,6 +539,10 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
         )
 
     def close(self) -> None:
+        """Execute `close`.
+
+        中文：实现 `WebotsDATTrackingEnv.close` 核心逻辑。
+        """
         if self._sock is not None:
             try:
                 _send_packet(self._sock, {"cmd": "close"})

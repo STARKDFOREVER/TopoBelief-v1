@@ -1,4 +1,7 @@
-"""Unit tests verifying all 6 audited architectural, mathematical, and performance fixes."""
+"""Unit tests verifying all 6 audited architectural, mathematical, and performance fixes.
+
+针对全部代码审计与 README 缺陷修复的回归单元测试集。
+"""
 
 from __future__ import annotations
 
@@ -27,6 +30,10 @@ from topobelief.models.probe.tristate_evidence import TriStateEvidenceAggregator
 
 
 def _make_optical_pose(pos: list[float], yaw: float) -> torch.Tensor:
+    """Execute `_make_optical_pose`.
+
+    中文：实现 `_make_optical_pose` 核心逻辑。
+    """
     T = torch.eye(4)
     c, s = math.cos(yaw), math.sin(yaw)
     T[:3, 0] = torch.tensor([s, -c, 0.0])     # right
@@ -37,6 +44,10 @@ def _make_optical_pose(pos: list[float], yaw: float) -> torch.Tensor:
 
 
 def _make_dummy_history(B: int = 1, T: int = 3, H: int = 16, W: int = 16, depth_val: float = 0.0) -> ObservationHistory:
+    """Execute `_make_dummy_history`.
+
+    中文：实现 `_make_dummy_history` 核心逻辑。
+    """
     K = torch.tensor([[16.0, 0.0, 8.0], [0.0, 16.0, 8.0], [0.0, 0.0, 1.0]])
     poses = _make_optical_pose([0.0, 0.0, 1.5], 0.0).view(1, 1, 4, 4).repeat(B, T, 1, 1)
     return ObservationHistory(
@@ -52,7 +63,10 @@ def _make_dummy_history(B: int = 1, T: int = 3, H: int = 16, W: int = 16, depth_
 
 
 def test_branch_evaluator_jepa_camera_frame_se3_and_frame_step_dt() -> None:
-    """Fix 1: Online jepa_predictor must receive camera-frame SE(3) delta_pose (with yaw) and frame-step delta_t."""
+    """Fix 1: Online jepa_predictor must receive camera-frame SE(3) delta_pose (with yaw) and frame-step delta_t.
+
+    中文：回归单元测试，验证 `test_branch_evaluator_jepa_camera_frame_se3_and_frame_step_dt` 对应的模块契约与数值/逻辑正确性。
+    """
     captured = {}
 
     class SpyJEPAPredictor:
@@ -105,7 +119,10 @@ def test_branch_evaluator_jepa_camera_frame_se3_and_frame_step_dt() -> None:
 
 
 def test_stc_flow_translation_invariance_and_last_valid_anchor() -> None:
-    """Fix 2: TargetHistoryEncoder is translation-invariant and OTCFM anchors on last valid frame under occlusion."""
+    """Fix 2: TargetHistoryEncoder is translation-invariant and OTCFM anchors on last valid frame under occlusion.
+
+    中文：回归单元测试，验证 `test_stc_flow_translation_invariance_and_last_valid_anchor` 对应的模块契约与数值/逻辑正确性。
+    """
     torch.manual_seed(0)
     enc = TargetHistoryEncoder(hidden_dim=32).eval()
     target_hist = torch.randn(2, 4, 7)
@@ -136,7 +153,10 @@ def test_stc_flow_translation_invariance_and_last_valid_anchor() -> None:
 
 
 def test_curved_corridor_cover_radius_arc_length_upper_bound() -> None:
-    """Fix 3: Curved polyline cover radius (P > 2) must strictly upper-bound Hausdorff distance (Proposition 3)."""
+    """Fix 3: Curved polyline cover radius (P > 2) must strictly upper-bound Hausdorff distance (Proposition 3).
+
+    中文：回归单元测试，验证 `test_curved_corridor_cover_radius_arc_length_upper_bound` 对应的模块契约与数值/逻辑正确性。
+    """
     # 90-degree L-shaped corridor: (0,0,0) -> (2,0,0) -> (2,2,0), total arc length = 4.0
     ctrl = torch.tensor([[[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [2.0, 2.0, 0.0]]])  # [1, 3, 3]
     anchor_s = torch.tensor([[0.0, 1.0]])  # [1, 2]
@@ -172,7 +192,10 @@ def test_curved_corridor_cover_radius_arc_length_upper_bound() -> None:
 
 
 def test_temporal_cascaded_mpc_pure_rgb_rti_safety_fallback() -> None:
-    """Fix 4: Pure-RGB mode (all-zero depth) activates 1-shot RTI single-point SDF safety fallback."""
+    """Fix 4: Pure-RGB mode (all-zero depth) activates 1-shot RTI single-point SDF safety fallback.
+
+    中文：回归单元测试，验证 `test_temporal_cascaded_mpc_pure_rgb_rti_safety_fallback` 对应的模块契约与数值/逻辑正确性。
+    """
     B, S, H = 1, 2, 6
     history = _make_dummy_history(B=B, T=2, depth_val=0.0)  # All-zero depth => pure RGB
     history.observer_state[:, :3] = torch.tensor([[1.2, 0.0, 1.5]])
@@ -226,7 +249,10 @@ def test_temporal_cascaded_mpc_pure_rgb_rti_safety_fallback() -> None:
 
 
 def test_coupled_flow_transformer_sdpa_forward_backward() -> None:
-    """Fix 5: CoupledFlowTransformer runs cleanly with need_weights=False SDPA kernels."""
+    """Fix 5: CoupledFlowTransformer runs cleanly with need_weights=False SDPA kernels.
+
+    中文：回归单元测试，验证 `test_coupled_flow_transformer_sdpa_forward_backward` 对应的模块契约与数值/逻辑正确性。
+    """
     model = CoupledFlowTransformer(
         scene_dim=32, traj_dim=6, context_dim=32, hidden_dim=64, num_layers=2, num_heads=4, horizon=6
     )
@@ -247,7 +273,10 @@ def test_coupled_flow_transformer_sdpa_forward_backward() -> None:
 
 
 def test_tristate_evidence_out_of_fov_zero_ctx_leak() -> None:
-    """Fix 6: Out-of-FOV anchors must receive strictly zero ctx_proj contribution (no bias/LayerNorm leak)."""
+    """Fix 6: Out-of-FOV anchors must receive strictly zero ctx_proj contribution (no bias/LayerNorm leak).
+
+    中文：回归单元测试，验证 `test_tristate_evidence_out_of_fov_zero_ctx_leak` 对应的模块契约与数值/逻辑正确性。
+    """
     agg = TriStateEvidenceAggregator(context_dim=16, evidence_dim=32, use_depth=False).eval()
     # Amplify ctx_proj bias so any leak would be huge
     with torch.no_grad():
@@ -278,7 +307,10 @@ def test_tristate_evidence_out_of_fov_zero_ctx_leak() -> None:
 
 
 def test_webots_dat_lazy_tcp_connect_and_actionable_error() -> None:
-    """WebotsDATTrackingEnv(mode='tcp') must defer TCP connect until reset() and emit actionable error."""
+    """WebotsDATTrackingEnv(mode='tcp') must defer TCP connect until reset() and emit actionable error.
+
+    中文：回归单元测试，验证 `test_webots_dat_lazy_tcp_connect_and_actionable_error` 对应的模块契约与数值/逻辑正确性。
+    """
     import pytest
     from topobelief.envs.webots_dat_env import WebotsDATTrackingEnv
 
@@ -289,7 +321,10 @@ def test_webots_dat_lazy_tcp_connect_and_actionable_error() -> None:
 
 
 def test_branch_evaluator_los_eval_stride_reduces_queries() -> None:
-    """los_eval_stride=2 evaluates fewer LOS rays while preserving exact output shapes and simplex."""
+    """los_eval_stride=2 evaluates fewer LOS rays while preserving exact output shapes and simplex.
+
+    中文：回归单元测试，验证 `test_branch_evaluator_los_eval_stride_reduces_queries` 对应的模块契约与数值/逻辑正确性。
+    """
     B, K, S, H = 1, 4, 2, 12
     queried_counts = []
 
@@ -323,7 +358,10 @@ def test_branch_evaluator_los_eval_stride_reduces_queries() -> None:
 
 
 def test_scripts_run_without_pythonpath() -> None:
-    """scripts/run_benchmark_suite.py must import cleanly with empty PYTHONPATH."""
+    """scripts/run_benchmark_suite.py must import cleanly with empty PYTHONPATH.
+
+    中文：回归单元测试，验证 `test_scripts_run_without_pythonpath` 对应的模块契约与数值/逻辑正确性。
+    """
     import os
     import subprocess
     import sys

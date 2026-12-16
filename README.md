@@ -195,6 +195,10 @@ Stage freeze/remove protocol enforced by `TopoBeliefWorldModel.configure_stage(s
 
 ## 6. Stage 0 — Offline Data Collection
 
+<p align="center">
+  <img src="assets/archetypes_scenarios.png" alt="Four-Archetype 3D Tracking Scenarios" width="100%" />
+</p>
+
 `scripts/collect_data.py` drives an expert "vantage-seeking" exploration policy that produces both occluded
 and clear viewpoints across the four topological archetypes (`t_junction_bifurcation`, `pillar_forest`,
 `corner_l_occlusion`, `vertical_overpass`), cycling scenarios round-robin by episode id.
@@ -303,6 +307,10 @@ Loss terms are namespaced (`topo/*`); each trainer then adds its own aggregates 
 JSONL file always receives every record — plot it directly with `pandas.read_json(..., lines=True)`.
 
 ## 8. Closed-Loop Evaluation
+
+<p align="center">
+  <img src="assets/closed_loop_rollout.png" alt="Closed-Loop Active Tracking Rollout and LOS Clearance" width="100%" />
+</p>
 
 ```bash
 # Built-in simulator (default eval config is dat_bench -> override env_type for the built-in one)
@@ -489,6 +497,10 @@ package `__init__.py` so the registry is populated before `TopoBeliefWorldModel.
 
 ## 13. Tensor Contracts
 
+<p align="center">
+  <img src="assets/topological_probe_theory.png" alt="Theoretical Guarantees: Propositions 2, 3 and 4" width="100%" />
+</p>
+
 `topobelief/core/types.py` is the single source of truth (`B` batch, `T` history, `S` scenarios,
 `K` candidates, `H` horizon, `N` anchors, `Q` queries, `P` control points):
 
@@ -509,6 +521,10 @@ execution. Analytical box/cylinder SDFs, Plücker unprojection, curve evaluation
 in `topobelief/core/geometry.py`.
 
 ## 14. Simulation Backends & ROS Integration
+
+<p align="center">
+  <img src="assets/sim_ros_matlab_stack.png" alt="Unified Simulation, ROS1 and MATLAB Stack" width="100%" />
+</p>
 
 | Backend | Entry | Notes |
 | :--- | :--- | :--- |

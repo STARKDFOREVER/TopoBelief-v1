@@ -1,4 +1,7 @@
-"""Unit tests for Section 4.3 Topological Probe: shapes, 1-Lipschitz bound (Prop. 2), pure-RGB vs depth switch & Stage 1."""
+"""Unit tests for Section 4.3 Topological Probe: shapes, 1-Lipschitz bound (Prop. 2), pure-RGB vs depth switch & Stage 1.
+
+1-Lipschitz 探针形状、单调锚点、Proposition 2 梯度范数与纯 RGB 深度不变性单元测试。
+"""
 
 from __future__ import annotations
 
@@ -13,6 +16,10 @@ from topobelief.models.probe.tristate_evidence import TriStateEvidenceAggregator
 
 
 def test_probe_output_shapes_and_monotonic_anchors() -> None:
+    """Execute `test_probe_output_shapes_and_monotonic_anchors`.
+
+    中文：回归单元测试，验证 `test_probe_output_shapes_and_monotonic_anchors` 对应的模块契约与数值/逻辑正确性。
+    """
     B, S, N_g, d_g = 2, 4, 16, 64
     Q, P, N = 6, 3, 8
 
@@ -39,7 +46,10 @@ def test_probe_output_shapes_and_monotonic_anchors() -> None:
 
 
 def test_probe_1_lipschitz_gradient_norm_proposition2() -> None:
-    """Verify Proposition 2: ||grad_q F_psi(q; xi, e)||_2 <= 1 under spectral normalization."""
+    """Verify Proposition 2: ||grad_q F_psi(q; xi, e)||_2 <= 1 under spectral normalization.
+
+    中文：回归单元测试，验证 `test_probe_1_lipschitz_gradient_norm_proposition2` 对应的模块契约与数值/逻辑正确性。
+    """
     torch.manual_seed(0)
     selector = UniformAnchorSelector(num_anchors=4)
     probe = LipschitzCurveProbe(
@@ -65,6 +75,10 @@ def test_probe_1_lipschitz_gradient_norm_proposition2() -> None:
 
 
 def _make_dummy_history(B: int, T: int, depth_val: float) -> ObservationHistory:
+    """Execute `_make_dummy_history`.
+
+    中文：实现 `_make_dummy_history` 核心逻辑。
+    """
     K = torch.tensor([[32.0, 0.0, 16.0], [0.0, 32.0, 16.0], [0.0, 0.0, 1.0]]).unsqueeze(0).expand(B, 3, 3).clone()
     return ObservationHistory(
         rgb=torch.rand(B, T, 3, 32, 32),
@@ -79,7 +93,10 @@ def _make_dummy_history(B: int, T: int, depth_val: float) -> ObservationHistory:
 
 
 def test_tristate_evidence_decoupled_rgb_vs_depth_switch() -> None:
-    """Verify use_depth=False is strictly depth-invariant while use_depth=True uses metric depth."""
+    """Verify use_depth=False is strictly depth-invariant while use_depth=True uses metric depth.
+
+    中文：回归单元测试，验证 `test_tristate_evidence_decoupled_rgb_vs_depth_switch` 对应的模块契约与数值/逻辑正确性。
+    """
     torch.manual_seed(42)
     B, T, d, Hp, Wp = 1, 2, 32, 8, 8
     # Place anchor points strictly inside camera frustum (z > 0, small x/y)
@@ -118,7 +135,10 @@ def test_tristate_evidence_decoupled_rgb_vs_depth_switch() -> None:
 
 
 def test_pure_rgb_jepa_encoder_depth_invariance() -> None:
-    """Verify native pure-RGB JEPA encoder ignores history.depth completely."""
+    """Verify native pure-RGB JEPA encoder ignores history.depth completely.
+
+    中文：回归单元测试，验证 `test_pure_rgb_jepa_encoder_depth_invariance` 对应的模块契约与数值/逻辑正确性。
+    """
     torch.manual_seed(7)
     enc = RGBDSceneEncoder(embed_dim=64, patch_size=16, num_layers=2, num_heads=4)
     enc.eval()
@@ -141,6 +161,10 @@ def test_pure_rgb_jepa_encoder_depth_invariance() -> None:
 
 
 def test_privileged_teacher_and_probe_stage1_smoke() -> None:
+    """Execute `test_privileged_teacher_and_probe_stage1_smoke`.
+
+    中文：回归单元测试，验证 `test_privileged_teacher_and_probe_stage1_smoke` 对应的模块契约与数值/逻辑正确性。
+    """
     B = 2
     teacher = PrivilegedSceneTeacher(num_scene_tokens=16, scene_dim=64, num_heads=4, num_layers=1)
     selector = LearnedAnchorSelector(num_anchors=6, scene_dim=64, context_dim=64, hidden_dim=64)

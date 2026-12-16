@@ -1,4 +1,7 @@
-"""Developer utilities for reproducibility, structured logging, checkpointing, and debugging."""
+"""Developer utilities for reproducibility, structured logging, checkpointing, and debugging.
+
+通用工程工具子包导出：随机种子、JSONL 日志、原子化权重存取与诊断审计。
+"""
 
 from topobelief.utils.checkpoint import load_checkpoint, save_checkpoint
 from topobelief.utils.diagnostics import (

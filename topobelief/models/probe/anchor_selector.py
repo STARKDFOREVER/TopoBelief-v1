@@ -1,4 +1,7 @@
-"""Learned 3D curve anchor selector S_omega with scene/context cross-attention and uniform ablation."""
+"""Learned 3D curve anchor selector S_omega with scene/context cross-attention and uniform ablation.
+
+可学习单调曲线锚点选择器，自适应在障碍物临界相切点附近加密采样以收紧覆盖半径。
+"""
 
 from __future__ import annotations
 
@@ -18,9 +21,11 @@ from topobelief.models.probe.base import BaseAnchorSelector
 class LearnedAnchorSelector(BaseAnchorSelector):
     """Query-conditioned anchor selector S_omega.
 
-    Samples M coarse guide points along curve gamma, cross-attends them to scene tokens xi^G
-    (and optional JEPA context Z_t) to locate potential grazing/tangency zones, and predicts
-    N+1 positive softplus intervals whose normalized cumsum yields monotonic s_i in (0, 1).
+        Samples M coarse guide points along curve gamma, cross-attends them to scene tokens xi^G
+        (and optional JEPA context Z_t) to locate potential grazing/tangency zones, and predicts
+        N+1 positive softplus intervals whose normalized cumsum yields monotonic s_i in (0, 1).
+
+    中文说明：`LearnedAnchorSelector` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -60,7 +65,10 @@ class LearnedAnchorSelector(BaseAnchorSelector):
         scene_codes: torch.Tensor,
         query: CurveQuery,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
-        """Predict anchor_s [B, S, Q, N] and anchor_pts [B, S, Q, N, 3]."""
+        """Predict anchor_s [B, S, Q, N] and anchor_pts [B, S, Q, N, 3].
+
+        中文：实现 `LearnedAnchorSelector.select` 核心逻辑。
+        """
         B, S, N_g, _ = scene_codes.shape
         Q = query.ctrl_points.shape[1]
         M = self.num_guide_pts
@@ -108,7 +116,10 @@ class LearnedAnchorSelector(BaseAnchorSelector):
 
 @ANCHOR_SELECTOR_REGISTRY.register("uniform_anchor_selector")
 class UniformAnchorSelector(BaseAnchorSelector):
-    """Table 3 ablation `w/o Learned Anchors`: fixed uniform interior sampling on (0, 1)."""
+    """Table 3 ablation `w/o Learned Anchors`: fixed uniform interior sampling on (0, 1).
+
+    中文说明：`UniformAnchorSelector` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(self, num_anchors: int = 8, **kwargs) -> None:
         super().__init__()
@@ -120,6 +131,10 @@ class UniformAnchorSelector(BaseAnchorSelector):
         scene_codes: torch.Tensor,
         query: CurveQuery,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Execute `select`.
+
+        中文：实现 `UniformAnchorSelector.select` 核心逻辑。
+        """
         B, S, _, _ = scene_codes.shape
         Q = query.ctrl_points.shape[1]
         device = scene_codes.device

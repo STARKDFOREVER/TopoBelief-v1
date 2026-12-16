@@ -1,4 +1,7 @@
-"""Stage 1 training entry point: Privileged Scene Teacher T_eta + Base Probe F_psi."""
+"""Stage 1 training entry point: Privileged Scene Teacher T_eta + Base Probe F_psi.
+
+Stage 1（特权教师 + 拓扑探针）Hydra 训练 CLI 入口。
+"""
 
 from __future__ import annotations
 
@@ -24,6 +27,10 @@ from topobelief.utils.seed import seed_everything
 
 @hydra.main(version_base=None, config_path="../configs", config_name="config")
 def main(cfg: DictConfig) -> None:
+    """Execute `main`.
+
+    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    """
     seed_everything(int(cfg.seed))
 
     full_ds = TopoBeliefDataset(

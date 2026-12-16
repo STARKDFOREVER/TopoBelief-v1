@@ -7,6 +7,8 @@ only pure RGB -> JEPA -> STC-Flow runs):
   2. Exact closed 3D obstacle primitives (boxes & cylinders) when provided by simulator,
      supplying complete back-side geometry hidden behind occluders.
   3. Optional external privileged visual tokens (e.g., multi-view DINOv3 / V-JEPA 2).
+
+Stage 1 离线特权场景教师，融合多模态 RGB-D 特征与精确三维障碍物几何编码供 Stage 2 蒸馏。
 """
 
 from __future__ import annotations
@@ -24,6 +26,10 @@ from topobelief.models.flow.base import BasePrivilegedTeacher
 
 
 def _fourier_encode_xyz(xyz: torch.Tensor, num_freqs: int) -> torch.Tensor:
+    """Execute `_fourier_encode_xyz`.
+
+    中文：实现 `_fourier_encode_xyz` 核心逻辑。
+    """
     freqs = 2.0 ** torch.arange(num_freqs, device=xyz.device, dtype=xyz.dtype)
     angles = xyz.unsqueeze(-1) * freqs
     return torch.cat([xyz, torch.sin(angles).flatten(-2), torch.cos(angles).flatten(-2)], dim=-1)
@@ -33,9 +39,11 @@ def _fourier_encode_xyz(xyz: torch.Tensor, num_freqs: int) -> torch.Tensor:
 class PrivilegedSceneTeacher(BasePrivilegedTeacher):
     """Perceiver-style multimodal privileged scene encoder mapping (G, RGB-D) -> xi^G.
 
-    Backward-compatible with primitive-only calls (`encode_gt(obstacles)`) while natively
-    supporting RGB-D unprojected 3D point clouds (`encode_gt(obstacles, history=history_ctx)`
-    or `encode_gt(None, history=history_ctx)`) for arbitrary AirSim / Webots / real scenes.
+        Backward-compatible with primitive-only calls (`encode_gt(obstacles)`) while natively
+        supporting RGB-D unprojected 3D point clouds (`encode_gt(obstacles, history=history_ctx)`
+        or `encode_gt(None, history=history_ctx)`) for arbitrary AirSim / Webots / real scenes.
+
+    中文说明：`PrivilegedSceneTeacher` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -152,7 +160,10 @@ class PrivilegedSceneTeacher(BasePrivilegedTeacher):
         history: ObservationHistory,
         ref_origin: Optional[torch.Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Unproject privileged multi-frame RGB-D into world-frame 3D colored surface tokens."""
+        """Unproject privileged multi-frame RGB-D into world-frame 3D colored surface tokens.
+
+        中文：实现 `PrivilegedSceneTeacher._encode_rgbd_history` 核心逻辑。
+        """
         B, T, _, H_img, W_img = history.rgb.shape
         G = self.rgbd_grid_size
         device = history.rgb.device
@@ -201,7 +212,10 @@ class PrivilegedSceneTeacher(BasePrivilegedTeacher):
         history: Optional[ObservationHistory] = None,
         privileged_visual_tokens: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
-        """Encode privileged obstacle primitives and/or RGB-D point clouds into xi^G [B, N_g, d_g]."""
+        """Encode privileged obstacle primitives and/or RGB-D point clouds into xi^G [B, N_g, d_g].
+
+        中文：实现 `PrivilegedSceneTeacher.encode_gt` 核心逻辑。
+        """
         token_parts: List[torch.Tensor] = []
         mask_parts: List[torch.Tensor] = []
         B: Optional[int] = None

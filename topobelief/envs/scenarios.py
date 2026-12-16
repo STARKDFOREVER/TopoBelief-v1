@@ -7,6 +7,8 @@ cylinders: [cx, cy, cz, radius, half_height]) and multi-modal target kinematics 
   2. pillar_forest          : Dense multi-cylinder clutter with S-curve evasive target
   3. corner_l_occlusion     : Asymmetric 90-deg L-shaped building corner blind turn (collision-free outer wrap)
   4. vertical_overpass      : Elevated skybridge/overpass + piers testing 3D altitude shifts
+
+四类三维主动跟踪与遮挡分叉基准场景定义（T 型分叉、柱林、L 型拐角遮挡、立体立交）。
 """
 
 from __future__ import annotations
@@ -29,7 +31,10 @@ SCENARIO_TYPES = (
 
 @dataclass
 class ScenarioSpec:
-    """Complete parametric specification of one tracking episode."""
+    """Complete parametric specification of one tracking episode.
+
+    中文说明：`ScenarioSpec` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     name: str
     boxes: np.ndarray  # [M_b, 7]: cx, cy, cz, hx, hy, hz, yaw
@@ -40,6 +45,10 @@ class ScenarioSpec:
     target_velocity_fn: Callable[[int, np.ndarray, float], np.ndarray]
 
     def to_obstacle_primitives(self, device: torch.device) -> ObstaclePrimitives:
+        """Execute `to_obstacle_primitives`.
+
+        中文：实现 `ScenarioSpec.to_obstacle_primitives` 核心逻辑。
+        """
         if len(self.boxes) > 0:
             boxes_t = torch.from_numpy(self.boxes.astype(np.float32)).unsqueeze(0).to(device)
             box_valid = torch.ones(1, len(self.boxes), dtype=torch.bool, device=device)
@@ -66,7 +75,10 @@ def build_scenario(
     scenario_type: str,
     seed: int,
 ) -> ScenarioSpec:
-    """Construct a randomized episode of the requested 3D occlusion archetype."""
+    """Construct a randomized episode of the requested 3D occlusion archetype.
+
+    中文：根据配置或参数构建 `build_scenario` 对应的模块/场景/对象实例。
+    """
     rng = np.random.default_rng(seed)
     branch = 1.0 if (seed % 2 == 0) else -1.0
 
@@ -220,7 +232,10 @@ def look_at_camera_pose(
     p_obs: np.ndarray,
     p_tgt: np.ndarray,
 ) -> Tuple[np.ndarray, float]:
-    """Compute world-from-camera SE(3) matrix T_WC (z-forward optical frame) and yaw."""
+    """Compute world-from-camera SE(3) matrix T_WC (z-forward optical frame) and yaw.
+
+    中文：实现 `look_at_camera_pose` 核心逻辑。
+    """
     rel = p_tgt - p_obs
     yaw = float(np.arctan2(rel[1], rel[0]))
     fwd = np.array([np.cos(yaw), np.sin(yaw), 0.0], dtype=np.float32)

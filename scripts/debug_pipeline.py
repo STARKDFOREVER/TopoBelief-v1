@@ -1,4 +1,7 @@
-"""1-Command Developer Diagnostics: audits tensor contracts, stage freezing, Lipschitz bound, and latency."""
+"""1-Command Developer Diagnostics: audits tensor contracts, stage freezing, Lipschitz bound, and latency.
+
+一键开发者诊断审计 CLI：检查各阶段冻结参数量、张量契约、Lipschitz 上界与延迟分解。
+"""
 
 from __future__ import annotations
 
@@ -24,6 +27,10 @@ from topobelief.utils.seed import seed_everything
 
 @hydra.main(version_base=None, config_path="../configs", config_name="config")
 def main(cfg: DictConfig) -> None:
+    """Execute `main`.
+
+    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    """
     seed_everything(int(cfg.seed))
     device = torch.device(str(cfg.device) if torch.cuda.is_available() else "cpu")
     print(f"=== TopoBelief Diagnostic Audit (device={device}) ===")

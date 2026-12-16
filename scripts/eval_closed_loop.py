@@ -2,6 +2,8 @@
 
 Includes per-scenario breakdown, rich trajectory trace dumps, and optional direct
 MATLAB (.mat) export via scripts/export_matlab_dataset.py.
+
+闭环主动跟踪评测 CLI：统计分场景 TSR/VR/CR/延迟指标，支持轨迹 trace 与 MATLAB .mat 导出。
 """
 
 from __future__ import annotations
@@ -40,6 +42,10 @@ from topobelief.utils.seed import seed_everything
 
 
 def compute_ece(probs: np.ndarray, labels: np.ndarray, n_bins: int = 10) -> float:
+    """Execute `compute_ece`.
+
+    中文：计算或获取 `compute_ece` 对应的几何/张量/统计结果。
+    """
     if len(probs) == 0:
         return 0.0
     bins = np.linspace(0.0, 1.0, n_bins + 1)
@@ -53,6 +59,10 @@ def compute_ece(probs: np.ndarray, labels: np.ndarray, n_bins: int = 10) -> floa
 
 
 def build_pipeline(cfg: DictConfig) -> TopoBeliefOnlinePipeline:
+    """Execute `build_pipeline`.
+
+    中文：根据配置或参数构建 `build_pipeline` 对应的模块/场景/对象实例。
+    """
     world_model = TopoBeliefWorldModel.from_config(
         cfg, include_teacher=False, include_evidence=True
     )
@@ -78,6 +88,10 @@ def build_pipeline(cfg: DictConfig) -> TopoBeliefOnlinePipeline:
 
 
 def build_env(cfg: DictConfig, device: torch.device) -> BaseTrackingEnv:
+    """Execute `build_env`.
+
+    中文：根据配置或参数构建 `build_env` 对应的模块/场景/对象实例。
+    """
     env_type = str(cfg.eval.get("env_type", "synthetic")).lower()
     scenarios = tuple(cfg.eval.get("scenario_types", list(SCENARIO_TYPES)))
 
@@ -155,7 +169,10 @@ def build_env(cfg: DictConfig, device: torch.device) -> BaseTrackingEnv:
 
 
 def evaluate_config(cfg: DictConfig) -> Dict[str, object]:
-    """Programmatic entry point shared by eval_closed_loop.py and run_benchmark_suite.py."""
+    """Programmatic entry point shared by eval_closed_loop.py and run_benchmark_suite.py.
+
+    中文：实现 `evaluate_config` 核心逻辑。
+    """
     seed_everything(int(cfg.seed))
     pipeline = build_pipeline(cfg)
     env = build_env(cfg, pipeline.device)
@@ -346,6 +363,10 @@ def evaluate_config(cfg: DictConfig) -> Dict[str, object]:
 
 @hydra.main(version_base=None, config_path="../configs", config_name="config")
 def main(cfg: DictConfig) -> None:
+    """Execute `main`.
+
+    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    """
     results = evaluate_config(cfg)
     print(f"[Eval: {cfg.eval.benchmark_name}] {json.dumps(results, indent=2)}")
 

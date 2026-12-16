@@ -1,4 +1,7 @@
-"""Table 3 planner ablations: Clairvoyant average and Open-Loop expected visibility."""
+"""Table 3 planner ablations: Clairvoyant average and Open-Loop expected visibility.
+
+Table 3 消融规划器变体（如纯 Action Expert、无几何安全约束等）。
+"""
 
 from __future__ import annotations
 
@@ -22,8 +25,10 @@ from topobelief.models.planner.branch_evaluator import _compute_stage_utilities
 class ClairvoyantEvaluator(BaseStrategicEvaluator):
     """Table 3 ablation 4: Clairvoyant average sum_j w_j max_{A'} U(A', omega^{(j)}).
 
-    Assumes the observer magically learns the exact hidden scenario omega^{(j)} before recourse,
-    providing the Proposition 4 upper bound V_clair(A) >= V_cont(A).
+        Assumes the observer magically learns the exact hidden scenario omega^{(j)} before recourse,
+        providing the Proposition 4 upper bound V_clair(A) >= V_cont(A).
+
+    中文说明：`ClairvoyantEvaluator` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -49,7 +54,10 @@ class ClairvoyantEvaluator(BaseStrategicEvaluator):
         stage2_util: torch.Tensor,
         prior_weights: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
-        """Compute V_clair(A) = sum_j w_j max_{A'} U(A', omega^{(j)})."""
+        """Compute V_clair(A) = sum_j w_j max_{A'} U(A', omega^{(j)}).
+
+        中文：计算或获取 `compute_clairvoyant_from_utilities` 对应的几何/张量/统计结果。
+        """
         B, K, S = stage1_util.shape
         if prior_weights is None:
             w_prior = torch.full(
@@ -73,6 +81,10 @@ class ClairvoyantEvaluator(BaseStrategicEvaluator):
         z_t: Optional[LatentContext] = None,
         history: Optional[ObservationHistory] = None,
     ) -> StrategicDecision:
+        """Execute `evaluate`.
+
+        中文：执行 `ClairvoyantEvaluator.evaluate` 验证/评测流程并汇总指标。
+        """
         _, u_s1, u_s2 = _compute_stage_utilities(
             candidates=candidates,
             scenarios=scenarios,
@@ -99,7 +111,10 @@ class ClairvoyantEvaluator(BaseStrategicEvaluator):
 
 @PLANNER_REGISTRY.register("open_loop")
 class OpenLoopExpectedEvaluator(BaseStrategicEvaluator):
-    """Table 3 ablation 5: Open-loop expected visibility without recourse branching."""
+    """Table 3 ablation 5: Open-loop expected visibility without recourse branching.
+
+    中文说明：`OpenLoopExpectedEvaluator` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(
         self,
@@ -126,6 +141,10 @@ class OpenLoopExpectedEvaluator(BaseStrategicEvaluator):
         z_t: Optional[LatentContext] = None,
         history: Optional[ObservationHistory] = None,
     ) -> StrategicDecision:
+        """Execute `evaluate`.
+
+        中文：执行 `OpenLoopExpectedEvaluator.evaluate` 验证/评测流程并汇总指标。
+        """
         _, u_s1, u_s2 = _compute_stage_utilities(
             candidates=candidates,
             scenarios=scenarios,

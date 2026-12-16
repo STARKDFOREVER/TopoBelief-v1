@@ -9,6 +9,8 @@ Tensor dimension conventions:
     N: number of curve anchors
     Q: number of curve queries
     P: number of control points per curve (P=2 for LOS, P>=3 for corridors)
+
+全局张量契约数据类定义（ObservationHistory、LatentContext、CoupledScenarios、CurveQuery、StrategicDecision 等）。
 """
 
 from __future__ import annotations
@@ -21,7 +23,10 @@ import torch
 
 @dataclass
 class ObservationHistory:
-    """Online observation history h_t."""
+    """Online observation history h_t.
+
+    中文说明：`ObservationHistory` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     rgb: torch.Tensor              # [B, T, 3, H_img, W_img]
     depth: torch.Tensor            # [B, T, 1, H_img, W_img] (meters)
@@ -33,6 +38,10 @@ class ObservationHistory:
     dynamic_mask: torch.Tensor     # [B, T, 1, H_img, W_img] dynamic target mask M
 
     def to(self, device: torch.device | str) -> "ObservationHistory":
+        """Execute `to`.
+
+        中文：实现 `ObservationHistory.to` 核心逻辑。
+        """
         return ObservationHistory(
             rgb=self.rgb.to(device),
             depth=self.depth.to(device),
@@ -47,7 +56,10 @@ class ObservationHistory:
 
 @dataclass
 class LatentContext:
-    """Section 4.1 observed static scene latent context Z_t."""
+    """Section 4.1 observed static scene latent context Z_t.
+
+    中文说明：`LatentContext` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     tokens: torch.Tensor                        # [B, N_tok, d]
     spatial_coords: torch.Tensor                # [B, N_tok, 3] 3D ray reference coordinates
@@ -57,7 +69,10 @@ class LatentContext:
 
 @dataclass
 class CoupledScenarios:
-    """Section 4.2 STC-Flow jointly sampled S physical scenarios omega^{(j)}."""
+    """Section 4.2 STC-Flow jointly sampled S physical scenarios omega^{(j)}.
+
+    中文说明：`CoupledScenarios` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     scene_codes: torch.Tensor      # [B, S, N_g, d_g] hidden scene codes xi^{G,(j)}
     target_trajs: torch.Tensor     # [B, S, H, d_x] multimodal future target trajectories X^{T,(j)}
@@ -65,7 +80,10 @@ class CoupledScenarios:
 
 @dataclass
 class CurveQuery:
-    """Section 4.3 unified curve query (line-of-sight L or recovery corridor gamma)."""
+    """Section 4.3 unified curve query (line-of-sight L or recovery corridor gamma).
+
+    中文说明：`CurveQuery` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     ctrl_points: torch.Tensor      # [B, Q, P, 3] (LOS: P=2, corridor: P>=3)
     curve_type: str                # "los" or "corridor"
@@ -73,7 +91,10 @@ class CurveQuery:
 
 @dataclass
 class ClearanceOutput:
-    """Section 4.3 topological probe output."""
+    """Section 4.3 topological probe output.
+
+    中文说明：`ClearanceOutput` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     min_clearance: torch.Tensor    # [B, S, Q] minimum signed clearance m_hat_psi
     anchor_s: torch.Tensor         # [B, S, Q, N] anchor parameters s_i in (0, 1)
@@ -87,8 +108,10 @@ class ClearanceOutput:
 class ObstaclePrimitives:
     """Closed collision body primitives for analytical SDF & privileged teacher T_eta.
 
-    Boxes are parameterized as [cx, cy, cz, hx, hy, hz, yaw].
-    Cylinders are parameterized as [cx, cy, cz, radius, half_height].
+        Boxes are parameterized as [cx, cy, cz, hx, hy, hz, yaw].
+        Cylinders are parameterized as [cx, cy, cz, radius, half_height].
+
+    中文说明：`ObstaclePrimitives` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     boxes: torch.Tensor            # [B, M_box, 7]
@@ -97,6 +120,10 @@ class ObstaclePrimitives:
     cyl_valid: torch.Tensor        # [B, M_cyl] bool
 
     def to(self, device: torch.device | str) -> "ObstaclePrimitives":
+        """Execute `to`.
+
+        中文：实现 `ObstaclePrimitives.to` 核心逻辑。
+        """
         return ObstaclePrimitives(
             boxes=self.boxes.to(device),
             box_valid=self.box_valid.to(device),
@@ -107,7 +134,10 @@ class ObstaclePrimitives:
 
 @dataclass
 class CandidateManeuverSet:
-    """Section 4.4 candidate observer maneuvers A_t^{cand} and multi-homotopy recovery corridors."""
+    """Section 4.4 candidate observer maneuvers A_t^{cand} and multi-homotopy recovery corridors.
+
+    中文说明：`CandidateManeuverSet` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     trajectories: torch.Tensor                    # [B, K, H, 3] observer 3D positions
     velocities: torch.Tensor                      # [B, K, H, 3] observer 3D velocities
@@ -119,7 +149,10 @@ class CandidateManeuverSet:
 
 @dataclass
 class StrategicDecision:
-    """Output of the strategic branch evaluator for online execution."""
+    """Output of the strategic branch evaluator for online execution.
+
+    中文说明：`StrategicDecision` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     best_idx: torch.Tensor         # [B] index of optimal maneuver A_t^{O*}
     scores: torch.Tensor           # [B, K] strategic value score per candidate

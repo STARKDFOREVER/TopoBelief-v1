@@ -1,4 +1,7 @@
-"""Training stages (1-3) and Algorithm 1 online inference engine."""
+"""Training stages (1-3) and Algorithm 1 online inference engine.
+
+训练与在线推理引擎子包导出：通用训练基类、三阶段训练器与 20–30 Hz 有状态在线流水线。
+"""
 
 from topobelief.engine.base_trainer import BaseStageTrainer
 from topobelief.engine.online_pipeline import TopoBeliefOnlinePipeline

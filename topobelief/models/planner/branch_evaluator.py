@@ -1,4 +1,7 @@
-"""Section 4.4: Vectorized non-anticipative observation-branch strategic evaluator (Eqs. 20-21)."""
+"""Section 4.4: Vectorized non-anticipative observation-branch strategic evaluator (Eqs. 20-21).
+
+§4.4 非预知分支策略评估器（Proposition 4），支持在线 JEPA 相对位姿预测与 los_eval_stride 提速。
+"""
 
 from __future__ import annotations
 
@@ -24,6 +27,10 @@ def _expand_context_for_scenarios(
     z_t: Optional[LatentContext],
     S: int,
 ) -> Optional[LatentContext]:
+    """Execute `_expand_context_for_scenarios`.
+
+    中文：实现 `_expand_context_for_scenarios` 核心逻辑。
+    """
     if z_t is None:
         return None
     B = z_t.tokens.shape[0]
@@ -42,6 +49,10 @@ def _expand_history_for_scenarios(
     history: Optional[ObservationHistory],
     S: int,
 ) -> Optional[ObservationHistory]:
+    """Execute `_expand_history_for_scenarios`.
+
+    中文：实现 `_expand_history_for_scenarios` 核心逻辑。
+    """
     if history is None:
         return None
     B = history.rgb.shape[0]
@@ -77,10 +88,12 @@ def _compute_stage_utilities(
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Fully vectorized single-pass batch evaluation of LOS & multi-homotopy corridors under locked xi^{G,(j)}.
 
-    Returns:
-        los_clear: [B, S, K, H] signed LOS clearance m_hat_j(tau)
-        stage1_util: [B, K, S] immediate visibility utility over [0, split_step)
-        stage2_util: [B, K, S] recourse/continuation utility over [split_step, H)
+        Returns:
+            los_clear: [B, S, K, H] signed LOS clearance m_hat_j(tau)
+            stage1_util: [B, K, S] immediate visibility utility over [0, split_step)
+            stage2_util: [B, K, S] recourse/continuation utility over [split_step, H)
+
+    中文：实现 `_compute_stage_utilities` 核心逻辑。
     """
     B, K, H, _ = candidates.trajectories.shape
     S = scenarios.scene_codes.shape[1]
@@ -145,7 +158,10 @@ def _compute_stage_utilities(
 
 
 def _kmeans_1d_or_nd(points: torch.Tensor, num_clusters: int, iters: int = 5) -> torch.Tensor:
-    """Deterministic batched Lloyd k-means over [B, S, D] returning cluster centers [B, C, D]."""
+    """Deterministic batched Lloyd k-means over [B, S, D] returning cluster centers [B, C, D].
+
+    中文：实现 `_kmeans_1d_or_nd` 核心逻辑。
+    """
     B, S, D = points.shape
     C = min(num_clusters, max(S, 1))
     # Deterministic spread initialization using quantile indices along first coordinate
@@ -171,7 +187,10 @@ def _kmeans_1d_or_nd(points: torch.Tensor, num_clusters: int, iters: int = 5) ->
 
 @PLANNER_REGISTRY.register("non_anticipative")
 class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
-    """Non-anticipative observation-branch strategic evaluator (Eqs. 20-21)."""
+    """Non-anticipative observation-branch strategic evaluator (Eqs. 20-21).
+
+    中文说明：`NonAnticipativeBranchEvaluator` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     supports_jepa_predictor: bool = True
 
@@ -204,7 +223,10 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
         self.los_eval_stride = max(int(los_eval_stride), 1)
 
     def apply_calibration(self, T_temp: float, rho_det: float) -> None:
-        """Load Stage 3 post-hoc calibrated temperature T_temp and detection reliability rho_det."""
+        """Load Stage 3 post-hoc calibrated temperature T_temp and detection reliability rho_det.
+
+        中文：实现 `NonAnticipativeBranchEvaluator.apply_calibration` 核心逻辑。
+        """
         self.obs_temp = float(T_temp)
         self.rho_det = float(rho_det)
 
@@ -218,12 +240,14 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """Exact Eq. (20)-(21) non-anticipative evaluation (unit-tested for Proposition 4).
 
-        Args:
-            stage1_util: [B, K, S] immediate utility of first-stage maneuver A
-            stage2_util: [B, K, S] continuation utility of recourse maneuver A'
-            obs_likelihoods: [B, K, S, B_obs] P(o | A, omega^{(j)})
-            prior_weights: optional [B, S] scenario weights w_j
-            transition_cost: optional [B, K, K] kinematic switching cost C(A -> A')
+                Args:
+                    stage1_util: [B, K, S] immediate utility of first-stage maneuver A
+                    stage2_util: [B, K, S] continuation utility of recourse maneuver A'
+                    obs_likelihoods: [B, K, S, B_obs] P(o | A, omega^{(j)})
+                    prior_weights: optional [B, S] scenario weights w_j
+                    transition_cost: optional [B, K, K] kinematic switching cost C(A -> A')
+
+        中文：计算或获取 `compute_branch_values_from_utilities` 对应的几何/张量/统计结果。
         """
         B, K, S = stage1_util.shape
         if prior_weights is None:
@@ -258,10 +282,12 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
     ) -> torch.Tensor:
         """Construct OpenCV optical-frame camera poses T_WC [B, M, 4, 4] from ENU positions and yaws.
 
-        Matches the simulator camera convention (+X right, +Y down, +Z forward in ENU world):
-            fwd = [cos(yaw), sin(yaw), 0]
-            right = [sin(yaw), -cos(yaw), 0]
-            down = [0, 0, -1]
+                Matches the simulator camera convention (+X right, +Y down, +Z forward in ENU world):
+                    fwd = [cos(yaw), sin(yaw), 0]
+                    right = [sin(yaw), -cos(yaw), 0]
+                    down = [0, 0, -1]
+
+        中文：实现 `NonAnticipativeBranchEvaluator._build_candidate_optical_poses` 核心逻辑。
         """
         B, M, _ = positions.shape
         device, dtype = positions.device, positions.dtype
@@ -291,8 +317,10 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
     ) -> Optional[torch.Tensor]:
         """Evaluate trained view-conditioned JEPA predictor ONLY on Top-M pre-screened candidates [B, K, 1].
 
-        Computes exact camera-frame SE(3) relative pose T_{C_t}^{-1} @ T_{C_cand} (including yaw
-        rotation) and frame-step delta_t to match Stage 2 JEPA training distribution.
+                Computes exact camera-frame SE(3) relative pose T_{C_t}^{-1} @ T_{C_cand} (including yaw
+                rotation) and frame-step delta_t to match Stage 2 JEPA training distribution.
+
+        中文：实现 `NonAnticipativeBranchEvaluator._predict_viewpoint_reliability` 核心逻辑。
         """
         if jepa_predictor is None or z_t is None or history is None:
             return None
@@ -339,7 +367,10 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
         target_trajs: torch.Tensor,
         rho_view: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
-        """Partition observations at split_step via k-means into B_obs-1 detection branches + o_empty."""
+        """Partition observations at split_step via k-means into B_obs-1 detection branches + o_empty.
+
+        中文：实现 `NonAnticipativeBranchEvaluator._build_observation_likelihoods` 核心逻辑。
+        """
         B, S, K, H = los_clear.shape
         n_det = self.num_obs_branches - 1
         step_idx = min(self.split_step - 1, H - 1)
@@ -367,6 +398,10 @@ class NonAnticipativeBranchEvaluator(BaseStrategicEvaluator):
         history: Optional[ObservationHistory] = None,
         jepa_predictor=None,
     ) -> StrategicDecision:
+        """Execute `evaluate`.
+
+        中文：执行 `NonAnticipativeBranchEvaluator.evaluate` 验证/评测流程并汇总指标。
+        """
         los_clear, u_s1, u_s2 = _compute_stage_utilities(
             candidates=candidates,
             scenarios=scenarios,

@@ -1,4 +1,7 @@
-"""Section 4.2: Scene-Trajectory Coupled Conditional Flow Matching (STC-Flow)."""
+"""Section 4.2: Scene-Trajectory Coupled Conditional Flow Matching (STC-Flow).
+
+§4.2 未来场景-轨迹耦合流子包导出：OT-CFM 流封装、耦合 Transformer、特权教师与因子分解基线。
+"""
 
 from topobelief.models.flow.base import (
     BaseCoupledFlow,

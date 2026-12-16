@@ -12,6 +12,8 @@ Produces a clean, MATLAB-native struct hierarchy loadable via `load('eval_*.mat'
       dat_reward [T x 1], total_ms [T x 1], encode_ms [T x 1],
       flow_ms [T x 1], plan_ms [T x 1]
   - `calibration`: reliability diagram bin centers, accuracies, confidences, counts
+
+评测摘要 JSON 与轨迹 trace 转结构化 MATLAB .mat 数据包的导出工具。
 """
 
 from __future__ import annotations
@@ -33,6 +35,10 @@ from scipy.io import savemat
 
 
 def _safe_float(val: Any, default: float = np.nan) -> float:
+    """Execute `_safe_float`.
+
+    中文：实现 `_safe_float` 核心逻辑。
+    """
     if val is None:
         return float(default)
     return float(val)
@@ -44,7 +50,10 @@ def build_matlab_payload(
     method_name: str = "TopoBelief_v2",
     env_type: str = "synthetic",
 ) -> Dict[str, Any]:
-    """Pack evaluation summary and episode traces into a MATLAB-compatible dict."""
+    """Pack evaluation summary and episode traces into a MATLAB-compatible dict.
+
+    中文：根据配置或参数构建 `build_matlab_payload` 对应的模块/场景/对象实例。
+    """
     mat_summary: Dict[str, Any] = {
         "method_name": str(method_name),
         "env_type": str(env_type),
@@ -190,6 +199,10 @@ def save_matlab_dataset(
     method_name: str = "TopoBelief_v2",
     env_type: str = "synthetic",
 ) -> Path:
+    """Execute `save_matlab_dataset`.
+
+    中文：执行 `save_matlab_dataset` 对应的数据/权重/报表读写与导出操作。
+    """
     out_path = Path(output_mat_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     payload = build_matlab_payload(summary, traces, method_name=method_name, env_type=env_type)
@@ -198,6 +211,10 @@ def save_matlab_dataset(
 
 
 def main() -> None:
+    """Execute `main`.
+
+    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    """
     parser = argparse.ArgumentParser(description="Convert TopoBelief evaluation JSON + traces into MATLAB .mat.")
     parser.add_argument("--summary-json", type=str, required=True, help="Path to eval summary JSON.")
     parser.add_argument("--traces-json", type=str, default=None, help="Optional path to *_traces.json.")

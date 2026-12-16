@@ -1,4 +1,7 @@
-"""Table 3 ablation: Factorized independent flow removing bidirectional cross-attention."""
+"""Table 3 ablation: Factorized independent flow removing bidirectional cross-attention.
+
+Table 3 消融基线：解耦（非联合）的场景与目标轨迹因子分解流模型。
+"""
 
 from __future__ import annotations
 
@@ -19,7 +22,10 @@ from topobelief.models.flow.coupled_transformer import (
 
 @VELOCITY_FIELD_REGISTRY.register("factorized_flow_baseline")
 class FactorizedFlowBaseline(BaseCoupledVelocityField):
-    """Ablation variant `w/o Coupled Flow`: predicts v_scene and v_traj without cross-attention."""
+    """Ablation variant `w/o Coupled Flow`: predicts v_scene and v_traj without cross-attention.
+
+    中文说明：`FactorizedFlowBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(
         self,
@@ -57,6 +63,10 @@ class FactorizedFlowBaseline(BaseCoupledVelocityField):
         target_hist: Optional[torch.Tensor] = None,
         target_valid: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Execute `forward`.
+
+        中文：执行 `FactorizedFlowBaseline.forward` 前向计算并返回对应特征或预测张量。
+        """
         B, H, _ = traj_s.shape
         h_scene = self.scene_in(scene_s)
         h_traj = self.traj_in(traj_s) + self.horizon_pe[:, :H, :]

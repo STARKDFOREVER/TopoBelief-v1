@@ -9,6 +9,8 @@ Attach this controller to `DEF TRACKER_UAV` (`supervisor TRUE`) in
   - `step`: Advances tracker UAV pose, target trajectory, and weaving DAT
     distractor agents, steps Webots physics, checks collision, and streams
     back RGB-D frames + kinematics.
+
+Webots DAT 城市环境 Supervisor TCP 服务端控制器（端口 5556），驱动无人机/目标/干扰物并回传观测。
 """
 
 from __future__ import annotations
@@ -32,6 +34,10 @@ except ImportError as exc:
 
 
 def _recv_exact(conn: socket.socket, nbytes: int) -> bytes:
+    """Execute `_recv_exact`.
+
+    中文：实现 `_recv_exact` 核心逻辑。
+    """
     buf = bytearray()
     while len(buf) < nbytes:
         chunk = conn.recv(nbytes - len(buf))
@@ -42,6 +48,10 @@ def _recv_exact(conn: socket.socket, nbytes: int) -> bytes:
 
 
 def _recv_json(conn: socket.socket) -> Dict[str, Any]:
+    """Execute `_recv_json`.
+
+    中文：实现 `_recv_json` 核心逻辑。
+    """
     hdr_len = struct.unpack("!I", _recv_exact(conn, 4))[0]
     return json.loads(_recv_exact(conn, hdr_len).decode("utf-8"))
 
@@ -52,6 +62,10 @@ def _send_frame(
     rgb_bytes: bytes,
     depth_bytes: bytes,
 ) -> None:
+    """Execute `_send_frame`.
+
+    中文：实现 `_send_frame` 核心逻辑。
+    """
     header["rgb_bytes"] = len(rgb_bytes)
     header["depth_bytes"] = len(depth_bytes)
     raw_hdr = json.dumps(header).encode("utf-8")
@@ -59,7 +73,10 @@ def _send_frame(
 
 
 def _build_T_WC(pos: np.ndarray, yaw: float) -> np.ndarray:
-    """Construct 4x4 T_WC in ENU with OpenCV optical axes (+Z forward, +X right, +Y down)."""
+    """Construct 4x4 T_WC in ENU with OpenCV optical axes (+Z forward, +X right, +Y down).
+
+    中文：实现 `_build_T_WC` 核心逻辑。
+    """
     fwd = np.array([math.cos(yaw), math.sin(yaw), 0.0], dtype=np.float32)
     right = np.array([math.sin(yaw), -math.cos(yaw), 0.0], dtype=np.float32)
     down = np.array([0.0, 0.0, -1.0], dtype=np.float32)
@@ -72,6 +89,10 @@ def _build_T_WC(pos: np.ndarray, yaw: float) -> np.ndarray:
 
 
 class TopoBeliefDATSupervisor:
+    """TopoBeliefDATSupervisor implementation.
+
+    中文说明：`TopoBeliefDATSupervisor` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
     def __init__(self, host: str = "127.0.0.1", port: int = 5556) -> None:
         self.supervisor = Supervisor()
         self.timestep = int(self.supervisor.getBasicTimeStep())
@@ -112,6 +133,10 @@ class TopoBeliefDATSupervisor:
         print(f"[Webots DAT Supervisor] Listening on {host}:{port} (timestep={self.timestep}ms)")
 
     def _rebuild_obstacles(self, boxes: List[List[float]], cylinders: List[List[float]]) -> None:
+        """Execute `_rebuild_obstacles`.
+
+        中文：实现 `TopoBeliefDATSupervisor._rebuild_obstacles` 核心逻辑。
+        """
         self.boxes = boxes
         self.cylinders = cylinders
         if self.obs_children is None:
@@ -140,6 +165,10 @@ class TopoBeliefDATSupervisor:
             self.obs_children.importMFNodeFromString(-1, vrml)
 
     def _update_distractors(self, tgt_pos: np.ndarray) -> List[List[float]]:
+        """Execute `_update_distractors`.
+
+        中文：实现 `TopoBeliefDATSupervisor._update_distractors` 核心逻辑。
+        """
         out: List[List[float]] = []
         for idx, field in enumerate(self.distractor_fields):
             phase = 0.7 * idx + 0.13 * self.seed
@@ -153,6 +182,10 @@ class TopoBeliefDATSupervisor:
         return out
 
     def _check_collision(self, p_obs: np.ndarray, radius: float = 0.35) -> bool:
+        """Execute `_check_collision`.
+
+        中文：实现 `TopoBeliefDATSupervisor._check_collision` 核心逻辑。
+        """
         for b in self.boxes:
             c = np.array(b[:3], dtype=np.float32)
             he = np.array(b[3:6], dtype=np.float32)
@@ -170,6 +203,10 @@ class TopoBeliefDATSupervisor:
         return False
 
     def _capture_rgb_depth(self) -> Tuple[bytes, bytes, int, int]:
+        """Execute `_capture_rgb_depth`.
+
+        中文：实现 `TopoBeliefDATSupervisor._capture_rgb_depth` 核心逻辑。
+        """
         w = self.camera.getWidth()
         h = self.camera.getHeight()
         bgra = np.frombuffer(self.camera.getImage(), dtype=np.uint8).reshape(h, w, 4)
@@ -181,6 +218,10 @@ class TopoBeliefDATSupervisor:
         return rgb.tobytes(), np.ascontiguousarray(depth).tobytes(), h, w
 
     def _step_sim(self, dt: float) -> None:
+        """Execute `_step_sim`.
+
+        中文：实现 `TopoBeliefDATSupervisor._step_sim` 核心逻辑。
+        """
         n_sub = max(1, int(round(dt * 1000.0 / max(self.timestep, 1))))
         for _ in range(n_sub):
             if self.supervisor.step(self.timestep) == -1:
@@ -188,6 +229,10 @@ class TopoBeliefDATSupervisor:
         self.sim_time += n_sub * (self.timestep / 1000.0)
 
     def serve_forever(self) -> None:
+        """Execute `serve_forever`.
+
+        中文：实现 `TopoBeliefDATSupervisor.serve_forever` 核心逻辑。
+        """
         while self.supervisor.step(self.timestep) != -1:
             self.server.settimeout(0.05)
             try:

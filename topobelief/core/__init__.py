@@ -1,4 +1,7 @@
-"""Core data structures, registry, and geometry utilities."""
+"""Core data structures, registry, and geometry utilities.
+
+核心基础子包导出：张量契约数据类型、SE(3) 几何解析工具与组件注册表。
+"""
 
 from topobelief.core.types import (
     CandidateManeuverSet,

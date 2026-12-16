@@ -1,4 +1,7 @@
-"""Stage 2 Trainer: Freeze T_eta; train Anti-Collapse Dense JEPA + STC-Flow (+ optional Action Expert)."""
+"""Stage 2 Trainer: Freeze T_eta; train Anti-Collapse Dense JEPA + STC-Flow (+ optional Action Expert).
+
+Stage 2 训练器：冻结特权教师，训练纯 RGB Plücker JEPA、场景-轨迹耦合流（STC-Flow）与 Action Expert。
+"""
 
 from __future__ import annotations
 
@@ -17,7 +20,10 @@ from topobelief.models.planner.action_expert import FlowMatchingActionExpert
 
 
 class Stage2WorldFlowTrainer(BaseStageTrainer):
-    """Freezes privileged teacher T_eta and jointly optimizes DenseRGBDJEPA + STC-Flow + Action Expert."""
+    """Freezes privileged teacher T_eta and jointly optimizes DenseRGBDJEPA + STC-Flow + Action Expert.
+
+    中文说明：`Stage2WorldFlowTrainer` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     stage_name = "stage2_world_flow"
 
@@ -59,7 +65,10 @@ class Stage2WorldFlowTrainer(BaseStageTrainer):
         obstacles=None,
         desired_dist: float = 4.0,
     ) -> torch.Tensor:
-        """Compute obstacle- & LOS-clearance-verified strategic endpoint [d_fwd, d_lat, d_up, v_fwd, v_lat, v_up]."""
+        """Compute obstacle- & LOS-clearance-verified strategic endpoint [d_fwd, d_lat, d_up, v_fwd, v_lat, v_up].
+
+        中文：实现 `Stage2WorldFlowTrainer._build_oracle_los_action` 核心逻辑。
+        """
         B = obs_state.shape[0]
         device, dtype = obs_state.device, obs_state.dtype
         p0 = obs_state[:, :3]
@@ -116,6 +125,10 @@ class Stage2WorldFlowTrainer(BaseStageTrainer):
         return torch.cat([d_fwd, d_lat, d_up, v_fwd, v_lat, v_up], dim=-1)
 
     def _forward_batch(self, batch: Dict) -> tuple[torch.Tensor, Dict[str, float]]:
+        """Execute `_forward_batch`.
+
+        中文：实现 `Stage2WorldFlowTrainer._forward_batch` 核心逻辑。
+        """
         history_ctx = batch["history_ctx"].to(self.device)
         history_fut = batch["history_fut"].to(self.device)
         obstacles = batch["obstacles"].to(self.device)
@@ -162,6 +175,10 @@ class Stage2WorldFlowTrainer(BaseStageTrainer):
         return loss, metrics
 
     def train_step(self, batch: Dict) -> Dict[str, float]:
+        """Execute `train_step`.
+
+        中文：实现 `Stage2WorldFlowTrainer.train_step` 核心逻辑。
+        """
         self.jepa.train()
         self.flow.train()
         if self.action_expert is not None:
@@ -173,6 +190,10 @@ class Stage2WorldFlowTrainer(BaseStageTrainer):
 
     @torch.no_grad()
     def val_step(self, batch: Dict) -> Dict[str, float]:
+        """Execute `val_step`.
+
+        中文：实现 `Stage2WorldFlowTrainer.val_step` 核心逻辑。
+        """
         self.jepa.eval()
         self.flow.eval()
         if self.action_expert is not None:
@@ -181,6 +202,10 @@ class Stage2WorldFlowTrainer(BaseStageTrainer):
         return metrics
 
     def build_checkpoint_payload(self) -> Dict:
+        """Execute `build_checkpoint_payload`.
+
+        中文：根据配置或参数构建 `build_checkpoint_payload` 对应的模块/场景/对象实例。
+        """
         payload = {
             "jepa": self.jepa.state_dict(),
             "flow": self.flow.state_dict(),
@@ -196,6 +221,10 @@ class Stage2WorldFlowTrainer(BaseStageTrainer):
         save_path: str | Path,
         val_loader: Optional[DataLoader] = None,
     ) -> Dict[str, float]:
+        """Execute `fit`.
+
+        中文：执行 `Stage2WorldFlowTrainer.fit` 训练循环并返回本轮训练指标。
+        """
         return self.fit_loop(
             train_loader=dataloader,
             val_loader=val_loader,

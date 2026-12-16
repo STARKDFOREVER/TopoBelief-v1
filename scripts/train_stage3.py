@@ -1,4 +1,7 @@
-"""Stage 3 training entry point: Warm-start probe from Stage 1, fine-tune on STC-Flow, calibrate T_temp & rho_det."""
+"""Stage 3 training entry point: Warm-start probe from Stage 1, fine-tune on STC-Flow, calibrate T_temp & rho_det.
+
+Stage 3（三态证据 + 拓扑探针微调与校准）Hydra 训练 CLI 入口。
+"""
 
 from __future__ import annotations
 
@@ -27,6 +30,10 @@ from topobelief.utils.seed import seed_everything
 
 @hydra.main(version_base=None, config_path="../configs", config_name="config")
 def main(cfg: DictConfig) -> None:
+    """Execute `main`.
+
+    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    """
     seed_everything(int(cfg.seed))
 
     full_ds = TopoBeliefDataset(

@@ -1,4 +1,7 @@
-"""Section 4.4: Non-anticipative observation-branch planner, Action Expert, UNIQUE Executor, and SOTA baselines."""
+"""Section 4.4: Non-anticipative observation-branch planner, Action Expert, UNIQUE Executor, and SOTA baselines.
+
+§4.4 策略规划器与执行器子包导出：非预知分支评估、Action Expert、级联 MPC、SOTA 基线与消融模块。
+"""
 
 from topobelief.models.planner.ablations import (
     ClairvoyantEvaluator,

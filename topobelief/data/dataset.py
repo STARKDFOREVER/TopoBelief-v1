@@ -1,4 +1,7 @@
-"""Offline episode PyTorch Dataset and batch collation for Stages 1-3."""
+"""Offline episode PyTorch Dataset and batch collation for Stages 1-3.
+
+面向 Stage 1–3 解耦训练的离线轨迹滑动窗口 PyTorch Dataset 封装。
+"""
 
 from __future__ import annotations
 
@@ -13,6 +16,10 @@ from topobelief.core.types import ObservationHistory, ObstaclePrimitives
 
 
 def _pad_primitives(arr: np.ndarray, max_count: int, feat_dim: int) -> Tuple[torch.Tensor, torch.Tensor]:
+    """Execute `_pad_primitives`.
+
+    中文：实现 `_pad_primitives` 核心逻辑。
+    """
     padded = np.zeros((max_count, feat_dim), dtype=np.float32)
     valid = np.zeros((max_count,), dtype=np.bool_)
     n = min(arr.shape[0], max_count)
@@ -23,7 +30,10 @@ def _pad_primitives(arr: np.ndarray, max_count: int, feat_dim: int) -> Tuple[tor
 
 
 class TopoBeliefDataset(Dataset):
-    """Sliding-window dataset returning context/future ObservationHistory, GT obstacles, and future target trajectories."""
+    """Sliding-window dataset returning context/future ObservationHistory, GT obstacles, and future target trajectories.
+
+    中文说明：`TopoBeliefDataset` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(
         self,
@@ -69,6 +79,10 @@ class TopoBeliefDataset(Dataset):
         return len(self.index)
 
     def _slice_history(self, ep: Dict[str, np.ndarray], end_t: int) -> ObservationHistory:
+        """Execute `_slice_history`.
+
+        中文：实现 `TopoBeliefDataset._slice_history` 核心逻辑。
+        """
         start_t = end_t - self.history_len + 1
         sl = slice(start_t, end_t + 1)
         return ObservationHistory(
@@ -120,6 +134,10 @@ class TopoBeliefDataset(Dataset):
 
 
 def _stack_histories(items: List[ObservationHistory]) -> ObservationHistory:
+    """Execute `_stack_histories`.
+
+    中文：实现 `_stack_histories` 核心逻辑。
+    """
     return ObservationHistory(
         rgb=torch.stack([x.rgb for x in items], dim=0),
         depth=torch.stack([x.depth for x in items], dim=0),
@@ -133,6 +151,10 @@ def _stack_histories(items: List[ObservationHistory]) -> ObservationHistory:
 
 
 def _stack_obstacles(items: List[ObstaclePrimitives]) -> ObstaclePrimitives:
+    """Execute `_stack_obstacles`.
+
+    中文：实现 `_stack_obstacles` 核心逻辑。
+    """
     return ObstaclePrimitives(
         boxes=torch.stack([x.boxes for x in items], dim=0),
         box_valid=torch.stack([x.box_valid for x in items], dim=0),
@@ -142,7 +164,10 @@ def _stack_obstacles(items: List[ObstaclePrimitives]) -> ObstaclePrimitives:
 
 
 def collate_topobelief_batch(batch: List[Dict[str, object]]) -> Dict[str, object]:
-    """Collates a list of TopoBeliefDataset items into batched dataclass & tensor containers."""
+    """Collates a list of TopoBeliefDataset items into batched dataclass & tensor containers.
+
+    中文：实现 `collate_topobelief_batch` 核心逻辑。
+    """
     return {
         "history_ctx": _stack_histories([b["history_ctx"] for b in batch]),
         "history_fut": _stack_histories([b["history_fut"] for b in batch]),

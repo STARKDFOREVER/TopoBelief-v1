@@ -1,4 +1,7 @@
-"""Converters between ROS topics and TopoBelief ObservationHistory / StrategicDecision."""
+"""Converters between ROS topics and TopoBelief ObservationHistory / StrategicDecision.
+
+ROS1 图像/深度/里程计消息与 TopoBelief PyTorch 张量之间的双向转换与 NaN/Inf 清洗工具。
+"""
 
 from __future__ import annotations
 
@@ -12,6 +15,10 @@ from topobelief.core.types import ObservationHistory, StrategicDecision
 
 
 def quat_to_rot_matrix(qx: float, qy: float, qz: float, qw: float) -> np.ndarray:
+    """Execute `quat_to_rot_matrix`.
+
+    中文：实现 `quat_to_rot_matrix` 核心逻辑。
+    """
     n = np.sqrt(qx * qx + qy * qy + qz * qz + qw * qw) + 1e-12
     x, y, z, w = qx / n, qy / n, qz / n, qw / n
     return np.array(
@@ -25,6 +32,10 @@ def quat_to_rot_matrix(qx: float, qy: float, qz: float, qw: float) -> np.ndarray
 
 
 def quat_to_euler(qx: float, qy: float, qz: float, qw: float) -> np.ndarray:
+    """Execute `quat_to_euler`.
+
+    中文：实现 `quat_to_euler` 核心逻辑。
+    """
     sinr_cosp = 2.0 * (qw * qx + qy * qz)
     cosr_cosp = 1.0 - 2.0 * (qx * qx + qy * qy)
     roll = np.arctan2(sinr_cosp, cosr_cosp)
@@ -39,6 +50,10 @@ def quat_to_euler(qx: float, qy: float, qz: float, qw: float) -> np.ndarray:
 
 
 def odom_to_se3(pos: np.ndarray, quat_xyzw: np.ndarray) -> np.ndarray:
+    """Execute `odom_to_se3`.
+
+    中文：实现 `odom_to_se3` 核心逻辑。
+    """
     T = np.eye(4, dtype=np.float32)
     T[:3, :3] = quat_to_rot_matrix(*quat_xyzw)
     T[:3, 3] = np.asarray(pos, dtype=np.float32)
@@ -53,7 +68,10 @@ def project_target_dynamic_mask(
     img_w: int,
     target_radius_m: float = 0.6,
 ) -> np.ndarray:
-    """Project 3D target bounding sphere into image plane to build binary dynamic mask M [1, H, W]."""
+    """Project 3D target bounding sphere into image plane to build binary dynamic mask M [1, H, W].
+
+    中文：实现 `project_target_dynamic_mask` 核心逻辑。
+    """
     mask = np.zeros((1, img_h, img_w), dtype=np.float32)
     R_wc = cam_pose_wc[:3, :3]
     t_wc = cam_pose_wc[:3, 3]
@@ -78,7 +96,10 @@ def project_target_dynamic_mask(
 
 
 class HistoryRingBuffer:
-    """Fixed-length rolling buffer assembling ROS frames into a batched ObservationHistory (B=1)."""
+    """Fixed-length rolling buffer assembling ROS frames into a batched ObservationHistory (B=1).
+
+    中文说明：`HistoryRingBuffer` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(self, history_len: int, cam_intrinsics: np.ndarray) -> None:
         self.history_len = history_len
@@ -101,6 +122,10 @@ class HistoryRingBuffer:
         target_valid: bool,
         dynamic_mask: Optional[np.ndarray] = None,
     ) -> None:
+        """Execute `push`.
+
+        中文：实现 `HistoryRingBuffer.push` 核心逻辑。
+        """
         H_img, W_img = depth.shape[-2], depth.shape[-1]
         if dynamic_mask is None:
             if target_valid:
@@ -124,9 +149,17 @@ class HistoryRingBuffer:
 
     @property
     def ready(self) -> bool:
+        """Execute `ready`.
+
+        中文：实现 `HistoryRingBuffer.ready` 核心逻辑。
+        """
         return len(self._rgb) == self.history_len and self._last_observer_state is not None
 
     def to_observation_history(self) -> ObservationHistory:
+        """Execute `to_observation_history`.
+
+        中文：实现 `HistoryRingBuffer.to_observation_history` 核心逻辑。
+        """
         if not self.ready:
             raise RuntimeError(
                 f"HistoryRingBuffer has {len(self._rgb)}/{self.history_len} frames."
@@ -144,6 +177,10 @@ class HistoryRingBuffer:
 
 
 def strategic_goal_to_dict(decision: StrategicDecision, lookahead_step: int = 2) -> Dict[str, float]:
+    """Execute `strategic_goal_to_dict`.
+
+    中文：实现 `strategic_goal_to_dict` 核心逻辑。
+    """
     traj = decision.best_trajectory[0]
     yaws = decision.best_yaw[0]
     idx = min(lookahead_step, traj.shape[0] - 1)
@@ -157,7 +194,10 @@ def strategic_goal_to_dict(decision: StrategicDecision, lookahead_step: int = 2)
 
 
 def strategic_traj_to_waypoints(decision: StrategicDecision) -> List[Dict[str, float]]:
-    """Export full horizon strategic trajectory A_t^{O*} for nav_msgs/Path publication."""
+    """Export full horizon strategic trajectory A_t^{O*} for nav_msgs/Path publication.
+
+    中文：实现 `strategic_traj_to_waypoints` 核心逻辑。
+    """
     traj = decision.best_trajectory[0].detach().cpu().numpy()
     yaws = decision.best_yaw[0].detach().cpu().numpy()
     return [

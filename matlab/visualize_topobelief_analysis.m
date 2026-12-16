@@ -1,3 +1,9 @@
+% =========================================================================
+% TopoBelief MATLAB Paper-Grade Visualization Suite (EN / 中文)
+% EN: Generates publication-ready trajectory, LOS clearance, ablation, and
+%     latency analysis figures from exported TopoBelief .mat bundles.
+% 中文：基于导出的 TopoBelief .mat 数据包绘制论文级轨迹、视线裕度、消融与延迟图。
+% =========================================================================
 %% visualize_topobelief_analysis.m
 % TopoBelief / Topo-UNIQUE v2 - Publication-Grade MATLAB Visualization Suite
 %

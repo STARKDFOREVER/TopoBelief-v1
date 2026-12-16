@@ -6,6 +6,8 @@ Usage:
 
   # Train OA-VAT / UAST recurrent PPO RL policy baseline:
   python3 scripts/train_sota_baselines.py --algo ppo_rl --out checkpoints/oavat_rl_baseline.pt --episodes 80 --device cuda
+
+可学习 SOTA 基线（TD-MPC2 / PPO-RL / GC-VAT / TrackVLA++）统一训练脚本。
 """
 
 from __future__ import annotations
@@ -46,7 +48,10 @@ from topobelief.utils.seed import seed_everything
 
 
 def _obs_to_feat(hist: ObservationHistory, device: torch.device) -> torch.Tensor:
-    """Convert ObservationHistory (B=1) to 20-dim feature vector matching sota_baselines._extract_proprio_features."""
+    """Convert ObservationHistory (B=1) to 20-dim feature vector matching sota_baselines._extract_proprio_features.
+
+    中文：实现 `_obs_to_feat` 核心逻辑。
+    """
     raw_obs = hist.observer_state.to(device)
     obs_state = raw_obs[:, :7] if raw_obs.shape[-1] >= 7 else F.pad(raw_obs, (0, 7 - raw_obs.shape[-1]))
     obs_pos = obs_state[:, :3]
@@ -70,6 +75,10 @@ def _obs_to_feat(hist: ObservationHistory, device: torch.device) -> torch.Tensor
 
 
 def _obs_to_seq(hist: ObservationHistory, device: torch.device) -> torch.Tensor:
+    """Execute `_obs_to_seq`.
+
+    中文：实现 `_obs_to_seq` 核心逻辑。
+    """
     feat = _obs_to_feat(hist, device)  # [1, 20]
     T = hist.target_hist.shape[1]
     obs_pos = hist.observer_state[:, :3].to(device)
@@ -91,6 +100,10 @@ def _action_to_decision(
     dt: float,
     horizon: int = 12,
 ) -> StrategicDecision:
+    """Execute `_action_to_decision`.
+
+    中文：实现 `_action_to_decision` 核心逻辑。
+    """
     vel = act.clamp(-1.0, 1.0) * max_vel
     steps = torch.arange(1, horizon + 1, device=obs_pos.device, dtype=obs_pos.dtype)[None, :, None]
     traj = obs_pos[:, None, :] + vel[:, None, :] * (dt * steps)
@@ -106,7 +119,10 @@ def _action_to_decision(
 
 
 def _compute_step_reward(info, obs_pos: torch.Tensor, tgt_pos: torch.Tensor) -> float:
-    """Dense active-tracking reward: visibility + standoff + collision penalty."""
+    """Dense active-tracking reward: visibility + standoff + collision penalty.
+
+    中文：实现 `_compute_step_reward` 核心逻辑。
+    """
     vis = 1.0 if bool(getattr(info, 'is_visible', getattr(info, 'visible', True))) else -0.6
     dist_xy = float(torch.linalg.norm((obs_pos - tgt_pos)[0, :2]).item())
     standoff_pen = -0.15 * abs(dist_xy - 3.2)
@@ -117,7 +133,10 @@ def _compute_step_reward(info, obs_pos: torch.Tensor, tgt_pos: torch.Tensor) -> 
 
 
 def _build_training_env(args: argparse.Namespace, device: torch.device) -> BaseTrackingEnv:
-    """Build Synthetic, AirSim, or Webots DAT environment for SOTA baseline training."""
+    """Build Synthetic, AirSim, or Webots DAT environment for SOTA baseline training.
+
+    中文：实现 `_build_training_env` 核心逻辑。
+    """
     env_type = str(getattr(args, "env_type", "synthetic")).lower()
     if env_type == "airsim":
         return AirSimTrackingEnv(
@@ -154,6 +173,10 @@ def _build_training_env(args: argparse.Namespace, device: torch.device) -> BaseT
 
 
 def train_tdmpc2(args: argparse.Namespace) -> None:
+    """Execute `train_tdmpc2`.
+
+    中文：实现 `train_tdmpc2` 核心逻辑。
+    """
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
     model = TDMPC2WorldModelBaseline(max_vel=2.4, dt=args.dt).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
@@ -237,6 +260,10 @@ def train_tdmpc2(args: argparse.Namespace) -> None:
 
 
 def train_ppo_rl(args: argparse.Namespace) -> None:
+    """Execute `train_ppo_rl`.
+
+    中文：实现 `train_ppo_rl` 核心逻辑。
+    """
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
     model = OcclusionAwareRLBaseline(max_vel=2.4, dt=args.dt).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
@@ -325,6 +352,10 @@ def train_ppo_rl(args: argparse.Namespace) -> None:
 
 
 def train_gc_vat(args: argparse.Namespace) -> None:
+    """Execute `train_gc_vat`.
+
+    中文：实现 `train_gc_vat` 核心逻辑。
+    """
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
     model = GCVATPolicyBaseline(max_vel=2.4, dt=args.dt).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
@@ -384,6 +415,10 @@ def train_gc_vat(args: argparse.Namespace) -> None:
 
 
 def train_trackvla_pp(args: argparse.Namespace) -> None:
+    """Execute `train_trackvla_pp`.
+
+    中文：实现 `train_trackvla_pp` 核心逻辑。
+    """
     device = torch.device(args.device if torch.cuda.is_available() else "cpu")
     model = TrackVLAPPBaseline(max_vel=2.4, dt=args.dt).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
@@ -434,6 +469,10 @@ def train_trackvla_pp(args: argparse.Namespace) -> None:
 
 
 def main() -> None:
+    """Execute `main`.
+
+    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    """
     parser = argparse.ArgumentParser(description="Train SOTA baselines (TD-MPC2 / OA-VAT PPO-RL)")
     parser.add_argument("--algo", type=str, required=True, choices=["tdmpc2", "ppo_rl", "gc_vat", "trackvla_pp"])
     parser.add_argument("--out", type=str, required=True, help="Output checkpoint path")

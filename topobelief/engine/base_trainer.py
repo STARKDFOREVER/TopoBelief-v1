@@ -1,4 +1,7 @@
-"""Shared BaseStageTrainer providing gradient-norm tracking, NaN guards, validation, and JSONL logging."""
+"""Shared BaseStageTrainer providing gradient-norm tracking, NaN guards, validation, and JSONL logging.
+
+通用阶段训练基类，提供 JSONL 指标记录、NaN/Inf 守卫、训练/验证循环与原子化权重保存。
+"""
 
 from __future__ import annotations
 
@@ -16,7 +19,10 @@ from topobelief.utils.logging import ExperimentLogger
 
 
 class BaseStageTrainer(ABC):
-    """Common engineering infrastructure shared by Stage 1, Stage 2, and Stage 3 trainers."""
+    """Common engineering infrastructure shared by Stage 1, Stage 2, and Stage 3 trainers.
+
+    中文说明：`BaseStageTrainer` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     stage_name: str = "stage"
 
@@ -37,6 +43,10 @@ class BaseStageTrainer(ABC):
         optimizer: torch.optim.Optimizer,
         params: Iterable[torch.nn.Parameter],
     ) -> float:
+        """Execute `_step_optimizer`.
+
+        中文：实现 `BaseStageTrainer._step_optimizer` 核心逻辑。
+        """
         assert_finite(loss, f"{self.stage_name}/loss")
         optimizer.zero_grad(set_to_none=True)
         loss.backward()
@@ -49,19 +59,32 @@ class BaseStageTrainer(ABC):
 
     @abstractmethod
     def train_step(self, batch: Dict) -> Dict[str, float]:
-        """Run one optimization step and return scalar metrics."""
+        """Run one optimization step and return scalar metrics.
+
+        中文：实现 `BaseStageTrainer.train_step` 核心逻辑。
+        """
 
     @torch.no_grad()
     def val_step(self, batch: Dict) -> Dict[str, float]:
-        """Optional validation step; subclasses override for true held-out evaluation."""
+        """Optional validation step; subclasses override for true held-out evaluation.
+
+        中文：实现 `BaseStageTrainer.val_step` 核心逻辑。
+        """
         return {}
 
     @abstractmethod
     def build_checkpoint_payload(self) -> Dict:
-        """Return state_dict bundle for saving checkpoints."""
+        """Return state_dict bundle for saving checkpoints.
+
+        中文：根据配置或参数构建 `build_checkpoint_payload` 对应的模块/场景/对象实例。
+        """
 
     @staticmethod
     def _average_metrics(records: list[Dict[str, float]]) -> Dict[str, float]:
+        """Execute `_average_metrics`.
+
+        中文：实现 `BaseStageTrainer._average_metrics` 核心逻辑。
+        """
         if not records:
             return {}
         acc: Dict[str, float] = defaultdict(float)
@@ -77,6 +100,10 @@ class BaseStageTrainer(ABC):
         dataloader: DataLoader,
         is_train: bool = True,
     ) -> Dict[str, float]:
+        """Execute `run_epoch`.
+
+        中文：实现 `BaseStageTrainer.run_epoch` 核心逻辑。
+        """
         records = []
         for batch in dataloader:
             m = self.train_step(batch) if is_train else self.val_step(batch)
@@ -94,6 +121,10 @@ class BaseStageTrainer(ABC):
         monitor_key: Optional[str] = None,
         extra_checkpoint_fields: Optional[Dict] = None,
     ) -> Dict[str, float]:
+        """Execute `fit_loop`.
+
+        中文：实现 `BaseStageTrainer.fit_loop` 核心逻辑。
+        """
         scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer, T_max=max(epochs, 1)
         )

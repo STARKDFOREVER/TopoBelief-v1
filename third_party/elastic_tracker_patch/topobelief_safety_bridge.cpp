@@ -1,3 +1,9 @@
+// =========================================================================
+// TopoBelief <-> Elastic-Tracker C++ Safety Bridge (EN / 中文)
+// EN: Minimal-invasive ROS1 C++ bridge forwarding strategic trajectories
+//     from TopoBelief (20-30 Hz) into the deterministic safety executor.
+// 中文：最小侵入式 ROS1 C++ 安全桥接节点，将 20-30 Hz 策略轨迹接入安全执行器。
+// =========================================================================
 /**
  * @file topobelief_safety_bridge.cpp
  * @brief Minimal-invasive C++ ROS1 safety bridge connecting Python TopoBelief

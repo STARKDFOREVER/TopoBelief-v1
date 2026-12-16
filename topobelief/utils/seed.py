@@ -1,4 +1,7 @@
-"""Deterministic seeding utility across Python, NumPy, and PyTorch."""
+"""Deterministic seeding utility across Python, NumPy, and PyTorch.
+
+跨 Python / NumPy / PyTorch / CUDA 的确定性随机种子固定工具。
+"""
 
 from __future__ import annotations
 
@@ -10,7 +13,10 @@ import torch
 
 
 def seed_everything(seed: int, deterministic: bool = False) -> None:
-    """Seed Python, NumPy, and PyTorch RNGs for reproducible experiments."""
+    """Seed Python, NumPy, and PyTorch RNGs for reproducible experiments.
+
+    中文：实现 `seed_everything` 核心逻辑。
+    """
     os.environ["PYTHONHASHSEED"] = str(seed)
     random.seed(seed)
     np.random.seed(seed)

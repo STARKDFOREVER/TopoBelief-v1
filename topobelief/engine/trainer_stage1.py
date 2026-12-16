@@ -1,4 +1,7 @@
-"""Stage 1 Trainer: Privileged Scene Teacher T_eta + Base Topological Probe F_psi (Eq. 10)."""
+"""Stage 1 Trainer: Privileged Scene Teacher T_eta + Base Topological Probe F_psi (Eq. 10).
+
+Stage 1 训练器：联合训练特权场景教师（PrivilegedSceneTeacher）与 1-Lipschitz 拓扑曲线探针。
+"""
 
 from __future__ import annotations
 
@@ -17,7 +20,10 @@ from topobelief.models.probe.topo_losses import TopoLoss
 
 
 class Stage1TeacherTrainer(BaseStageTrainer):
-    """Optimizes privileged teacher T_eta and base probe F_psi with L_teacher + L_geo."""
+    """Optimizes privileged teacher T_eta and base probe F_psi with L_teacher + L_geo.
+
+    中文说明：`Stage1TeacherTrainer` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     stage_name = "stage1_teacher"
 
@@ -41,6 +47,10 @@ class Stage1TeacherTrainer(BaseStageTrainer):
         self.optimizer = torch.optim.AdamW(self.params, lr=lr, weight_decay=weight_decay)
 
     def _forward_batch(self, batch: Dict) -> tuple[torch.Tensor, Dict[str, float]]:
+        """Execute `_forward_batch`.
+
+        中文：实现 `Stage1TeacherTrainer._forward_batch` 核心逻辑。
+        """
         history_ctx = batch["history_ctx"].to(self.device)
         obstacles = batch["obstacles"].to(self.device)
 
@@ -93,6 +103,10 @@ class Stage1TeacherTrainer(BaseStageTrainer):
         return loss, out_metrics
 
     def train_step(self, batch: Dict) -> Dict[str, float]:
+        """Execute `train_step`.
+
+        中文：实现 `Stage1TeacherTrainer.train_step` 核心逻辑。
+        """
         self.teacher.train()
         self.probe.train()
         loss, metrics = self._forward_batch(batch)
@@ -101,12 +115,20 @@ class Stage1TeacherTrainer(BaseStageTrainer):
 
     @torch.no_grad()
     def val_step(self, batch: Dict) -> Dict[str, float]:
+        """Execute `val_step`.
+
+        中文：实现 `Stage1TeacherTrainer.val_step` 核心逻辑。
+        """
         self.teacher.eval()
         self.probe.eval()
         _, metrics = self._forward_batch(batch)
         return metrics
 
     def build_checkpoint_payload(self) -> Dict:
+        """Execute `build_checkpoint_payload`.
+
+        中文：根据配置或参数构建 `build_checkpoint_payload` 对应的模块/场景/对象实例。
+        """
         return {
             "teacher": self.teacher.state_dict(),
             "probe": self.probe.state_dict(),
@@ -119,6 +141,10 @@ class Stage1TeacherTrainer(BaseStageTrainer):
         save_path: str | Path,
         val_loader: Optional[DataLoader] = None,
     ) -> Dict[str, float]:
+        """Execute `fit`.
+
+        中文：执行 `Stage1TeacherTrainer.fit` 训练循环并返回本轮训练指标。
+        """
         return self.fit_loop(
             train_loader=dataloader,
             val_loader=val_loader,

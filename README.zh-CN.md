@@ -194,6 +194,10 @@ Online   TopoBeliefOnlinePipeline.step(history) -> StrategicDecision + 分阶段
 
 ## 6. Stage 0 —— 离线数据采集
 
+<p align="center">
+  <img src="assets/archetypes_scenarios.png" alt="四类三维主动跟踪与遮挡基准场景" width="100%" />
+</p>
+
 `scripts/collect_data.py` 驱动一个“抢占有利视角”的专家探索策略，在四类拓扑遮挡场景
 （`t_junction_bifurcation`、`pillar_forest`、`corner_l_occlusion`、`vertical_overpass`）中同时产生被遮挡与
 清晰可见的视角；场景按 episode 序号轮转。
@@ -302,6 +306,10 @@ python3 scripts/train_stage3.py train=stage3_probe device=cuda data.dir=data/epi
 `pandas.read_json(..., lines=True)` 绘图。
 
 ## 8. 闭环评测
+
+<p align="center">
+  <img src="assets/closed_loop_rollout.png" alt="闭环主动跟踪轨迹与视线裕度曲线" width="100%" />
+</p>
 
 ```bash
 # 内置仿真器（默认 eval 配置为 dat_bench，因此需覆盖 env_type）
@@ -488,6 +496,10 @@ PYTHONPATH=. python3 scripts/eval_closed_loop.py model/planner=tdmpc2_world_mode
 
 ## 13. 张量契约
 
+<p align="center">
+  <img src="assets/topological_probe_theory.png" alt="理论保障：1-Lipschitz 曲线证书与非预知分支规划" width="100%" />
+</p>
+
 `topobelief/core/types.py` 是唯一事实来源（`B` 批量、`T` 历史、`S` 场景、`K` 候选、`H` 时域、
 `N` 锚点、`Q` 查询、`P` 控制点）：
 
@@ -507,6 +519,10 @@ PYTHONPATH=. python3 scripts/eval_closed_loop.py model/planner=tdmpc2_world_mode
 曲线求值与覆盖半径界均位于 `topobelief/core/geometry.py`。
 
 ## 14. 仿真后端与 ROS 集成
+
+<p align="center">
+  <img src="assets/sim_ros_matlab_stack.png" alt="统一仿真后端、ROS1 桥接与 MATLAB 分析栈" width="100%" />
+</p>
 
 | 后端 | 入口 | 说明 |
 | :--- | :--- | :--- |

@@ -1,4 +1,7 @@
-"""SE(3) transforms, Plucker rays, projection, curve geometry, analytical SDF, and depth rendering."""
+"""SE(3) transforms, Plucker rays, projection, curve geometry, analytical SDF, and depth rendering.
+
+SE(3) 坐标变换、Plücker 3D 射线反投影、贝塞尔/折线曲线采样与解析式长方体/圆柱体 SDF 几何计算。
+"""
 
 from __future__ import annotations
 
@@ -10,7 +13,10 @@ from topobelief.core.types import ObstaclePrimitives
 
 
 def invert_se3(T: torch.Tensor) -> torch.Tensor:
-    """Invert rigid transformation matrices T of shape [..., 4, 4]."""
+    """Invert rigid transformation matrices T of shape [..., 4, 4].
+
+    中文：实现 `invert_se3` 核心逻辑。
+    """
     R = T[..., :3, :3]
     t = T[..., :3, 3:4]
     R_inv = R.transpose(-1, -2)
@@ -23,19 +29,28 @@ def invert_se3(T: torch.Tensor) -> torch.Tensor:
 
 
 def relative_pose(T_src: torch.Tensor, T_dst: torch.Tensor) -> torch.Tensor:
-    """Compute relative SE(3) transform T_src^{-1} @ T_dst."""
+    """Compute relative SE(3) transform T_src^{-1} @ T_dst.
+
+    中文：实现 `relative_pose` 核心逻辑。
+    """
     return torch.matmul(invert_se3(T_src), T_dst)
 
 
 def se3_to_rot6d_trans(T: torch.Tensor) -> torch.Tensor:
-    """Encode SE(3) matrix [..., 4, 4] as continuous 9D vector (6D rotation + 3D translation)."""
+    """Encode SE(3) matrix [..., 4, 4] as continuous 9D vector (6D rotation + 3D translation).
+
+    中文：实现 `se3_to_rot6d_trans` 核心逻辑。
+    """
     r6 = T[..., :3, :2].reshape(*T.shape[:-2], 6)
     t3 = T[..., :3, 3]
     return torch.cat([r6, t3], dim=-1)
 
 
 def transform_points(T: torch.Tensor, points: torch.Tensor) -> torch.Tensor:
-    """Apply SE(3) transform T [..., 4, 4] to 3D points [..., N, 3]."""
+    """Apply SE(3) transform T [..., 4, 4] to 3D points [..., N, 3].
+
+    中文：实现 `transform_points` 核心逻辑。
+    """
     R = T[..., :3, :3]
     t = T[..., :3, 3]
     return torch.matmul(points, R.transpose(-1, -2)) + t.unsqueeze(-2)
@@ -46,7 +61,10 @@ def project_points(
     intrinsics: torch.Tensor,
     eps: float = 1e-6,
 ) -> Tuple[torch.Tensor, torch.Tensor]:
-    """Project 3D points in camera frame [..., N, 3] to pixel coords [..., N, 2] and depth [..., N]."""
+    """Project 3D points in camera frame [..., N, 3] to pixel coords [..., N, 2] and depth [..., N].
+
+    中文：实现 `project_points` 核心逻辑。
+    """
     z = points_cam[..., 2]
     z_safe = torch.where(z.abs() < eps, torch.full_like(z, eps), z)
     proj = torch.matmul(points_cam, intrinsics.transpose(-1, -2))
@@ -61,7 +79,9 @@ def unproject_grid_to_world_and_plucker(
 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """Back-project depth map [B, 1, H, W] to world 3D points [B, H, W, 3] and Plucker rays [B, H, W, 6].
 
-    Plucker ray coordinates (d_world, o_world x d_world) provide viewpoint-equivariant ray geometry.
+        Plucker ray coordinates (d_world, o_world x d_world) provide viewpoint-equivariant ray geometry.
+
+    中文：实现 `unproject_grid_to_world_and_plucker` 核心逻辑。
     """
     B, _, H, W = depth.shape
     device = depth.device
@@ -90,7 +110,10 @@ def unproject_grid_to_world_and_plucker(
 
 
 def evaluate_curve(ctrl_points: torch.Tensor, s: torch.Tensor) -> torch.Tensor:
-    """Evaluate parameterized 3D curves gamma(s) for s in [0, 1] via arc-length-aware polyline."""
+    """Evaluate parameterized 3D curves gamma(s) for s in [0, 1] via arc-length-aware polyline.
+
+    中文：实现 `evaluate_curve` 核心逻辑。
+    """
     P = ctrl_points.shape[-2]
     s_clamped = s.clamp(0.0, 1.0)
     if P == 2:
@@ -111,7 +134,10 @@ def evaluate_curve(ctrl_points: torch.Tensor, s: torch.Tensor) -> torch.Tensor:
 
 
 def curve_arc_length(ctrl_points: torch.Tensor) -> torch.Tensor:
-    """Compute polyline arc length [...] from control points [..., P, 3]."""
+    """Compute polyline arc length [...] from control points [..., P, 3].
+
+    中文：实现 `curve_arc_length` 核心逻辑。
+    """
     diffs = ctrl_points[..., 1:, :] - ctrl_points[..., :-1, :]
     return torch.linalg.norm(diffs, dim=-1).sum(dim=-1)
 
@@ -123,12 +149,14 @@ def compute_cover_radius(
 ) -> torch.Tensor:
     """Compute exact Hausdorff cover radius upper bound h_gamma along polyline (Proposition 3).
 
-    For a 1-Lipschitz clearance field F_psi, |min_{s in [0,1]} F(gamma(s)) - min_i F(q_i)| <= h_gamma,
-    where h_gamma bounds the maximum distance from any point on gamma to its nearest anchor q_i.
+        For a 1-Lipschitz clearance field F_psi, |min_{s in [0,1]} F(gamma(s)) - min_i F(q_i)| <= h_gamma,
+        where h_gamma bounds the maximum distance from any point on gamma to its nearest anchor q_i.
 
-    When `ctrl_points` has P > 2 vertices (curved corridor) and `anchor_s` is provided, computes the
-    exact piecewise-linear polyline arc-length cover bound L(s_0), L(1)-L(s_{N-1}), 0.5*(L(s_{i+1})-L(s_i)),
-    which strictly upper-bounds Euclidean distance around bends and collapses to chord length for P == 2.
+        When `ctrl_points` has P > 2 vertices (curved corridor) and `anchor_s` is provided, computes the
+        exact piecewise-linear polyline arc-length cover bound L(s_0), L(1)-L(s_{N-1}), 0.5*(L(s_{i+1})-L(s_i)),
+        which strictly upper-bounds Euclidean distance around bends and collapses to chord length for P == 2.
+
+    中文：计算或获取 `compute_cover_radius` 对应的几何/张量/统计结果。
     """
     P = ctrl_points.shape[-2]
     if P > 2 and anchor_s is not None:
@@ -170,7 +198,10 @@ def compute_cover_radius(
 
 
 def box_sdf(points: torch.Tensor, boxes: torch.Tensor, valid: torch.Tensor) -> torch.Tensor:
-    """Exact signed distance from 3D points [B, K, 3] to yaw-rotated closed boxes [B, M, 7]."""
+    """Exact signed distance from 3D points [B, K, 3] to yaw-rotated closed boxes [B, M, 7].
+
+    中文：实现 `box_sdf` 核心逻辑。
+    """
     B, K, _ = points.shape
     M = boxes.shape[1]
     if M == 0:
@@ -203,7 +234,10 @@ def cylinder_sdf(
     cylinders: torch.Tensor,
     valid: torch.Tensor,
 ) -> torch.Tensor:
-    """Exact signed distance from 3D points [B, K, 3] to vertical closed cylinders [B, M, 5]."""
+    """Exact signed distance from 3D points [B, K, 3] to vertical closed cylinders [B, M, 5].
+
+    中文：实现 `cylinder_sdf` 核心逻辑。
+    """
     B, K, _ = points.shape
     M = cylinders.shape[1]
     if M == 0:
@@ -229,7 +263,10 @@ def cylinder_sdf(
 
 
 def scene_sdf(points: torch.Tensor, obstacles: ObstaclePrimitives) -> torch.Tensor:
-    """Exact minimum signed distance from 3D points [B, K, 3] to all closed obstacles."""
+    """Exact minimum signed distance from 3D points [B, K, 3] to all closed obstacles.
+
+    中文：实现 `scene_sdf` 核心逻辑。
+    """
     d_box = box_sdf(points, obstacles.boxes, obstacles.box_valid)
     d_cyl = cylinder_sdf(points, obstacles.cylinders, obstacles.cyl_valid)
     return torch.minimum(d_box, d_cyl)
@@ -240,7 +277,10 @@ def compute_curve_min_clearance(
     obstacles: ObstaclePrimitives,
     num_samples: int = 64,
 ) -> Tuple[torch.Tensor, torch.Tensor]:
-    """Compute exact ground-truth minimum clearance m_G(gamma) and critical s* along curves."""
+    """Compute exact ground-truth minimum clearance m_G(gamma) and critical s* along curves.
+
+    中文：计算或获取 `compute_curve_min_clearance` 对应的几何/张量/统计结果。
+    """
     B, Q, _, _ = ctrl_points.shape
     s_grid = torch.linspace(
         0.0, 1.0, num_samples, device=ctrl_points.device, dtype=ctrl_points.dtype
@@ -267,14 +307,16 @@ def render_depth_sphere_tracing(
 ) -> torch.Tensor:
     """Fast vectorized sphere-tracing depth renderer against analytical closed obstacles.
 
-    Args:
-        cam_pose: [B, 4, 4] camera-to-world extrinsics T_WC
-        intrinsics: [B, 3, 3] camera intrinsics K
-        obstacles: ObstaclePrimitives
-        img_h, img_w: output depth map resolution
+        Args:
+            cam_pose: [B, 4, 4] camera-to-world extrinsics T_WC
+            intrinsics: [B, 3, 3] camera intrinsics K
+            obstacles: ObstaclePrimitives
+            img_h, img_w: output depth map resolution
 
-    Returns:
-        depth: [B, 1, img_h, img_w] metric depth map (z-buffer in camera frame, meters)
+        Returns:
+            depth: [B, 1, img_h, img_w] metric depth map (z-buffer in camera frame, meters)
+
+    中文：实现 `render_depth_sphere_tracing` 核心逻辑。
     """
     B = cam_pose.shape[0]
     device = cam_pose.device

@@ -8,6 +8,8 @@ Design Philosophy (Decoupled Switch Route):
     measured depth D_l(u_{i,l}) to construct explicit metric tri-state observability markers
     (Free / Surface / Unknown) + signed depth margin.
 Both modes use identical 4-D projection heads and parameter counts for a strictly controlled ablation.
+
+解耦式三态（Free/Surface/Unknown）视觉证据聚合器，支持视场外（Out-of-FoV）零泄漏门控与可选深度先验。
 """
 
 from __future__ import annotations
@@ -21,7 +23,10 @@ from topobelief.core.types import LatentContext, ObservationHistory
 
 
 class TriStateEvidenceAggregator(nn.Module):
-    """Projects 3D anchor points q_i into historical frames: u_{i,l} = Pi_K(T_{C_l W} q_i)."""
+    """Projects 3D anchor points q_i into historical frames: u_{i,l} = Pi_K(T_{C_l W} q_i).
+
+    中文说明：`TriStateEvidenceAggregator` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(
         self,
@@ -52,7 +57,10 @@ class TriStateEvidenceAggregator(nn.Module):
         history: ObservationHistory | None,
         z_t: LatentContext | None,
     ) -> torch.Tensor:
-        """Compute per-anchor geometric + bilinearly sampled JEPA evidence [B, S, Q, N, evidence_dim]."""
+        """Compute per-anchor geometric + bilinearly sampled JEPA evidence [B, S, Q, N, evidence_dim].
+
+        中文：执行 `TriStateEvidenceAggregator.forward` 前向计算并返回对应特征或预测张量。
+        """
         B, S, Q, N, _ = anchor_pts.shape
         device = anchor_pts.device
         dtype = anchor_pts.dtype

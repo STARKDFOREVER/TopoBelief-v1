@@ -1,4 +1,7 @@
-"""Target-centric active-tracking maneuver generator aligned with Elastic-Tracker MINCO trajectories."""
+"""Target-centric active-tracking maneuver generator aligned with Elastic-Tracker MINCO trajectories.
+
+混合候选轨迹生成器，融合分叉机动原语库与 Action Expert 采样并生成走廊控制点。
+"""
 
 from __future__ import annotations
 
@@ -12,14 +15,16 @@ from topobelief.core.types import CandidateManeuverSet, CoupledScenarios
 
 class CandidateManeuverGenerator:
     """Generates target-centric strategic active-tracking motion primitives A_t^{cand}:
-      1. Standoff Hold (hover / decelerate)
-      2. Pure Pursuit (track mean predicted target at desired standoff distance)
-      3. Left / Right Lateral Peek (offset perpendicular to LOS to disambiguate building-edge bifurcations)
-      4. Left / Right Orbital Arcs (swing around occluder corners while maintaining standoff radius)
-      5. Altitude Climb / Vantage Shift (elevate to clear low occluders)
+          1. Standoff Hold (hover / decelerate)
+          2. Pure Pursuit (track mean predicted target at desired standoff distance)
+          3. Left / Right Lateral Peek (offset perpendicular to LOS to disambiguate building-edge bifurcations)
+          4. Left / Right Orbital Arcs (swing around occluder corners while maintaining standoff radius)
+          5. Altitude Climb / Vantage Shift (elevate to clear low occluders)
 
-    Trajectories are parameterized via smooth cubic Hermite splines (C^1 continuous in position & velocity)
-    matching Elastic-Tracker's MINCO polynomial execution layer.
+        Trajectories are parameterized via smooth cubic Hermite splines (C^1 continuous in position & velocity)
+        matching Elastic-Tracker's MINCO polynomial execution layer.
+
+    中文说明：`CandidateManeuverGenerator` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -57,10 +62,12 @@ class CandidateManeuverGenerator:
     ) -> Tuple[torch.Tensor, torch.Tensor]:
         """Evaluate C^1 cubic Hermite spline from (p0, v0) to (p1, v1) over H steps.
 
-        Args:
-            p0, v0, p1, v1: [B, K, 3]
-        Returns:
-            positions [B, K, H, 3], velocities [B, K, H, 3]
+                Args:
+                    p0, v0, p1, v1: [B, K, 3]
+                Returns:
+                    positions [B, K, H, 3], velocities [B, K, H, 3]
+
+        中文：实现 `CandidateManeuverGenerator._cubic_hermite_rollout` 核心逻辑。
         """
         device, dtype = p0.device, p0.dtype
         u = torch.linspace(1.0 / H, 1.0, H, device=device, dtype=dtype).view(1, 1, H, 1)
@@ -96,6 +103,10 @@ class CandidateManeuverGenerator:
         observer_state: torch.Tensor,
         scenarios: CoupledScenarios,
     ) -> CandidateManeuverSet:
+        """Execute `generate`.
+
+        中文：实现 `CandidateManeuverGenerator.generate` 核心逻辑。
+        """
         B = observer_state.shape[0]
         S = scenarios.target_trajs.shape[1]
         H = min(self.horizon, scenarios.target_trajs.shape[2])

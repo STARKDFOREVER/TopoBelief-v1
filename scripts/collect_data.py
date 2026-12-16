@@ -1,4 +1,7 @@
-"""Stage 0: Collect multi-archetype offline episodes from Synthetic, AirSim, or Webots DAT."""
+"""Stage 0: Collect multi-archetype offline episodes from Synthetic, AirSim, or Webots DAT.
+
+Stage 0 离线多场景轨迹数据采集 CLI 入口脚本。
+"""
 
 from __future__ import annotations
 
@@ -34,7 +37,10 @@ def _expert_exploration_decision(
     horizon: int,
     rng: np.random.Generator,
 ) -> StrategicDecision:
-    """Safe vantage-seeking exploration policy generating diverse occluded & clear viewpoints."""
+    """Safe vantage-seeking exploration policy generating diverse occluded & clear viewpoints.
+
+    中文：实现 `_expert_exploration_decision` 核心逻辑。
+    """
     rel = tgt_pos - obs_pos
     dist = float(torch.linalg.norm(rel[:2]).item())
     desired_dir = rel / max(dist, 1e-4)
@@ -61,6 +67,10 @@ def _expert_exploration_decision(
 
 
 def _build_collection_env(cfg: DictConfig, dt: float, ep_steps: int):
+    """Execute `_build_collection_env`.
+
+    中文：实现 `_build_collection_env` 核心逻辑。
+    """
     collect_env = str(cfg.get("collect_env", "synthetic")).lower()
     if collect_env == "airsim":
         acfg = cfg.eval.get("airsim", {})
@@ -114,6 +124,10 @@ def _build_collection_env(cfg: DictConfig, dt: float, ep_steps: int):
 
 @hydra.main(version_base=None, config_path="../configs", config_name="config")
 def main(cfg: DictConfig) -> None:
+    """Execute `main`.
+
+    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    """
     seed_everything(int(cfg.seed))
     collector = TrajectoryCollector(cfg.data.dir)
     num_episodes = int(cfg.get("num_collect_episodes", 60))

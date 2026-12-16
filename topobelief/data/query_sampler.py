@@ -1,4 +1,7 @@
-"""Section 4.3 Topological Curve Query Sampler: LOS rays, critical-tangency rays, corridors & consistency pairs."""
+"""Section 4.3 Topological Curve Query Sampler: LOS rays, critical-tangency rays, corridors & consistency pairs.
+
+面向 1-Lipschitz 曲线探针训练的视线（LOS）与弯曲走廊临界相切查询采样器。
+"""
 
 from __future__ import annotations
 
@@ -11,7 +14,10 @@ from topobelief.core.types import ObstaclePrimitives
 
 
 class TopoQuerySampler:
-    """Samples diverse LOS, near-tangency, homotopy corridor, and geometric-consistency curve queries."""
+    """Samples diverse LOS, near-tangency, homotopy corridor, and geometric-consistency curve queries.
+
+    中文说明：`TopoQuerySampler` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(
         self,
@@ -31,7 +37,10 @@ class TopoQuerySampler:
         tgt_pos: torch.Tensor,
         obstacles: ObstaclePrimitives,
     ) -> Dict[str, torch.Tensor]:
-        """Sample Q line-of-sight rays [B, Q, 2, 3] including actual LOS + perturbed near-tangency rays."""
+        """Sample Q line-of-sight rays [B, Q, 2, 3] including actual LOS + perturbed near-tangency rays.
+
+        中文：实现 `TopoQuerySampler.sample_los_and_tangency` 核心逻辑。
+        """
         B = obs_pos.shape[0]
         Q = self.num_los_queries
         device, dtype = obs_pos.device, obs_pos.dtype
@@ -65,7 +74,10 @@ class TopoQuerySampler:
         tgt_pos: torch.Tensor,
         obstacles: ObstaclePrimitives,
     ) -> Dict[str, torch.Tensor]:
-        """Sample Q quadratic Bezier recovery corridors [B, Q, 3, 3] spanning left/right/vertical homotopy classes."""
+        """Sample Q quadratic Bezier recovery corridors [B, Q, 3, 3] spanning left/right/vertical homotopy classes.
+
+        中文：实现 `TopoQuerySampler.sample_homotopy_corridors` 核心逻辑。
+        """
         B = obs_pos.shape[0]
         Q = self.num_corridor_queries
         device, dtype = obs_pos.device, obs_pos.dtype
@@ -94,7 +106,10 @@ class TopoQuerySampler:
         }
 
     def sample_consistency_pairs(self, ctrl_points: torch.Tensor) -> Dict[str, torch.Tensor]:
-        """Construct reversal, sub-segment concatenation, and shared-point consistency queries for L_geo."""
+        """Construct reversal, sub-segment concatenation, and shared-point consistency queries for L_geo.
+
+        中文：实现 `TopoQuerySampler.sample_consistency_pairs` 核心逻辑。
+        """
         # ctrl_points: [B, Q, 2, 3]
         p0 = ctrl_points[..., 0, :]
         p1 = ctrl_points[..., 1, :]

@@ -4,6 +4,8 @@ Supports configurable topic remapping via ROS private parameters (~rgb_topic, ~d
 ~camera_info_topic, ~odom_topic, ~target_topic, ~goal_topic, ~traj_topic), automatic CameraInfo
 intrinsics updates, BGR8/RGB8 & 32FC1/16UC1 image decoding with NaN/Inf depth sanitization,
 and dual PoseStamped + nav_msgs/Path strategic command publication.
+
+20–30 Hz ROS1 在线跟踪节点，订阅传感器话题并向 Elastic-Tracker C++ 安全桥接发布策略轨迹。
 """
 
 from __future__ import annotations
@@ -34,7 +36,10 @@ except ImportError:  # pragma: no cover
 
 
 class TopoBeliefROSNode:
-    """20-30 Hz ROS1 node bridging Python TopoBelief with C++ Elastic-Tracker."""
+    """20-30 Hz ROS1 node bridging Python TopoBelief with C++ Elastic-Tracker.
+
+    中文说明：`TopoBeliefROSNode` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(
         self,
@@ -77,11 +82,19 @@ class TopoBeliefROSNode:
             rospy.Subscriber(target_topic, Odometry, self._cb_target_odom, queue_size=1)
 
     def _cb_cam_info(self, msg) -> None:
+        """Execute `_cb_cam_info`.
+
+        中文：实现 `TopoBeliefROSNode._cb_cam_info` 核心逻辑。
+        """
         K = np.asarray(msg.K, dtype=np.float32).reshape(3, 3)
         if K[0, 0] > 0.0 and K[1, 1] > 0.0:
             self.buffer.cam_intrinsics = K
 
     def _cb_rgb(self, msg) -> None:
+        """Execute `_cb_rgb`.
+
+        中文：实现 `TopoBeliefROSNode._cb_rgb` 核心逻辑。
+        """
         enc = str(msg.encoding).lower()
         channels = 4 if enc in ("rgba8", "bgra8") else 3
         arr = np.frombuffer(msg.data, dtype=np.uint8).reshape(msg.height, msg.width, channels)
@@ -92,6 +105,10 @@ class TopoBeliefROSNode:
         self._latest_rgb = np.transpose(arr.astype(np.float32) / 255.0, (2, 0, 1))
 
     def _cb_depth(self, msg) -> None:
+        """Execute `_cb_depth`.
+
+        中文：实现 `TopoBeliefROSNode._cb_depth` 核心逻辑。
+        """
         enc = str(msg.encoding).upper()
         if enc == "32FC1":
             arr = np.frombuffer(msg.data, dtype=np.float32).reshape(msg.height, msg.width).copy()
@@ -108,6 +125,10 @@ class TopoBeliefROSNode:
         self._latest_depth = np.clip(arr, 0.05, self.max_depth)[None, :, :]
 
     def _cb_drone_odom(self, msg) -> None:
+        """Execute `_cb_drone_odom`.
+
+        中文：实现 `TopoBeliefROSNode._cb_drone_odom` 核心逻辑。
+        """
         p = msg.pose.pose.position
         q = msg.pose.pose.orientation
         v = msg.twist.twist.linear
@@ -119,6 +140,10 @@ class TopoBeliefROSNode:
         self._latest_obs_state = np.concatenate([pos, vel, euler], axis=0)
 
     def _cb_target_odom(self, msg) -> None:
+        """Execute `_cb_target_odom`.
+
+        中文：实现 `TopoBeliefROSNode._cb_target_odom` 核心逻辑。
+        """
         p = msg.pose.pose.position
         q = msg.pose.pose.orientation
         v = msg.twist.twist.linear
@@ -130,6 +155,10 @@ class TopoBeliefROSNode:
 
     @staticmethod
     def _make_pose_stamped(x: float, y: float, z: float, yaw: float, stamp) -> "PoseStamped":
+        """Execute `_make_pose_stamped`.
+
+        中文：实现 `TopoBeliefROSNode._make_pose_stamped` 核心逻辑。
+        """
         msg = PoseStamped()
         msg.header.stamp = stamp
         msg.header.frame_id = "world"
@@ -145,6 +174,10 @@ class TopoBeliefROSNode:
         goal: Dict[str, float],
         waypoints: Optional[List[Dict[str, float]]] = None,
     ) -> None:
+        """Execute `_publish_goal_and_traj`.
+
+        中文：实现 `TopoBeliefROSNode._publish_goal_and_traj` 核心逻辑。
+        """
         if not HAS_ROSPY:
             return
         stamp = rospy.Time.now()
@@ -157,6 +190,10 @@ class TopoBeliefROSNode:
             self.pub_traj.publish(path_msg)
 
     def spin_once(self) -> Optional[dict]:
+        """Execute `spin_once`.
+
+        中文：实现 `TopoBeliefROSNode.spin_once` 核心逻辑。
+        """
         if (
             self._latest_rgb is None
             or self._latest_depth is None
@@ -198,6 +235,10 @@ class TopoBeliefROSNode:
         return goal
 
     def spin(self) -> None:
+        """Execute `spin`.
+
+        中文：实现 `TopoBeliefROSNode.spin` 核心逻辑。
+        """
         if not HAS_ROSPY:
             raise RuntimeError("rospy is required to run TopoBeliefROSNode.spin().")
         rate = rospy.Rate(self.rate_hz)
@@ -207,7 +248,10 @@ class TopoBeliefROSNode:
 
 
 def main() -> None:  # pragma: no cover
-    """CLI entry point for launching the 20-30 Hz TopoBelief ROS1 node."""
+    """CLI entry point for launching the 20-30 Hz TopoBelief ROS1 node.
+
+    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    """
     import argparse
     from pathlib import Path
 

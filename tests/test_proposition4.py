@@ -1,4 +1,7 @@
-"""Unit tests verifying Proposition 4: V_cont(A^O) <= V_clair(A^O) with strict inequality at myopic positions."""
+"""Unit tests verifying Proposition 4: V_cont(A^O) <= V_clair(A^O) with strict inequality at myopic positions.
+
+Proposition 4 非预知分支价值不等式 V_cont(A) <= V_clair(A) 的理论验证测试。
+"""
 
 from __future__ import annotations
 
@@ -11,16 +14,18 @@ from topobelief.models.planner.branch_evaluator import NonAnticipativeBranchEval
 def test_proposition4_two_branch_bifurcation() -> None:
     """Construct a synthetic two-branch building bifurcation scenario (left vs. right target branch).
 
-    Candidate A_0 (myopic center position): cannot disambiguate left vs. right branch
-    before occlusion (uninformative observation likelihoods -> both scenarios yield o_empty).
-    Candidate A_1 (strategic offset position): observes which branch the target takes
-    with high probability before deciding recourse A'.
+        Candidate A_0 (myopic center position): cannot disambiguate left vs. right branch
+        before occlusion (uninformative observation likelihoods -> both scenarios yield o_empty).
+        Candidate A_1 (strategic offset position): observes which branch the target takes
+        with high probability before deciding recourse A'.
 
-    Proposition 4 assertions:
-        1. V_cont(A) <= V_clair(A) for all candidates A.
-        2. V_cont(A_myopic) < V_clair(A_myopic) strictly (strict information gap).
-        3. Non-anticipative planner strictly prefers strategic A_1 over myopic A_0,
-           whereas clairvoyant planner is blind to information gathering.
+        Proposition 4 assertions:
+            1. V_cont(A) <= V_clair(A) for all candidates A.
+            2. V_cont(A_myopic) < V_clair(A_myopic) strictly (strict information gap).
+            3. Non-anticipative planner strictly prefers strategic A_1 over myopic A_0,
+               whereas clairvoyant planner is blind to information gathering.
+
+    中文：回归单元测试，验证 `test_proposition4_two_branch_bifurcation` 对应的模块契约与数值/逻辑正确性。
     """
     non_ant = NonAnticipativeBranchEvaluator(num_obs_branches=3, discount_gamma=1.0)
     clair = ClairvoyantEvaluator(discount_gamma=1.0)

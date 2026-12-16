@@ -1,4 +1,7 @@
-"""Unified checkpoint save/load helpers with metadata and config snapshots."""
+"""Unified checkpoint save/load helpers with metadata and config snapshots.
+
+原子化 PyTorch 权重保存、加载与多阶段部分权重安全恢复工具。
+"""
 
 from __future__ import annotations
 
@@ -14,7 +17,10 @@ def save_checkpoint(
     epoch: Optional[int] = None,
     metrics: Optional[Dict[str, float]] = None,
 ) -> Path:
-    """Atomically save a checkpoint with optional epoch and validation metrics metadata."""
+    """Atomically save a checkpoint with optional epoch and validation metrics metadata.
+
+    中文：执行 `save_checkpoint` 对应的数据/权重/报表读写与导出操作。
+    """
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
     bundle = dict(payload)
@@ -32,7 +38,10 @@ def load_checkpoint(
     path: str | Path,
     map_location: str | torch.device = "cpu",
 ) -> Dict[str, Any]:
-    """Load a saved checkpoint dictionary cleanly."""
+    """Load a saved checkpoint dictionary cleanly.
+
+    中文：执行 `load_checkpoint` 对应的数据/权重/报表读写与导出操作。
+    """
     p = Path(path)
     if not p.exists():
         raise FileNotFoundError(f"Checkpoint not found: {p}")

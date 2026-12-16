@@ -3,6 +3,8 @@
 2. TemporalCascadedMPCExecutor boundary continuity, 6-DoF flatness bounds & real-depth avoidance.
 3. DenseVoxelDecoderProbe ablation contract.
 4. Full Hydra config end-to-end closed-loop execution for topo_unique, pure_action_expert, and dense_voxel_decoder.
+
+Action Expert、时序级联 MPC、体素消融、SOTA 基线与有状态在线流水线的端到端测试。
 """
 
 from __future__ import annotations
@@ -28,6 +30,10 @@ CONFIG_DIR = str((Path(__file__).resolve().parents[1] / "configs").resolve())
 
 
 def test_flow_action_expert_ot_cfm_loss_and_hybrid_proposals() -> None:
+    """Execute `test_flow_action_expert_ot_cfm_loss_and_hybrid_proposals`.
+
+    中文：回归单元测试，验证 `test_flow_action_expert_ot_cfm_loss_and_hybrid_proposals` 对应的模块契约与数值/逻辑正确性。
+    """
     B, S, H = 2, 4, 12
     expert = FlowMatchingActionExpert(context_dim=32, hidden_dim=64, num_proposals=6, ode_steps=2)
     obs_state = torch.zeros(B, 9)
@@ -57,6 +63,10 @@ def test_flow_action_expert_ot_cfm_loss_and_hybrid_proposals() -> None:
 
 
 def test_temporal_cascaded_mpc_executor_refinement_and_bounds() -> None:
+    """Execute `test_temporal_cascaded_mpc_executor_refinement_and_bounds`.
+
+    中文：回归单元测试，验证 `test_temporal_cascaded_mpc_executor_refinement_and_bounds` 对应的模块契约与数值/逻辑正确性。
+    """
     env = SyntheticBifurcationEnv(history_len=2, img_height=32, img_width=32, episode_steps=5)
     hist, _ = env.reset(seed=7)
 
@@ -87,6 +97,10 @@ def test_temporal_cascaded_mpc_executor_refinement_and_bounds() -> None:
 
 def test_dense_voxel_decoder_ablation_and_pure_action_expert_e2e() -> None:
     # 1. Direct DenseVoxelDecoderProbe contract
+    """Execute `test_dense_voxel_decoder_ablation_and_pure_action_expert_e2e`.
+
+    中文：回归单元测试，验证 `test_dense_voxel_decoder_ablation_and_pure_action_expert_e2e` 对应的模块契约与数值/逻辑正确性。
+    """
     probe = DenseVoxelDecoderProbe(scene_code_dim=32, voxel_res=32, num_anchors=6)
     sc = torch.randn(1, 2, 4, 32)
     q = CurveQuery(torch.randn(1, 5, 2, 3), "los")
@@ -120,7 +134,10 @@ def test_dense_voxel_decoder_ablation_and_pure_action_expert_e2e() -> None:
 
 
 def test_sota_baselines_end_to_end():
-    """Verify Elastic-Tracker, TD-MPC2, and OA-VAT PPO-RL baselines instantiate & plan cleanly."""
+    """Verify Elastic-Tracker, TD-MPC2, and OA-VAT PPO-RL baselines instantiate & plan cleanly.
+
+    中文：回归单元测试，验证 `test_sota_baselines_end_to_end` 对应的模块契约与数值/逻辑正确性。
+    """
     from pathlib import Path
     from hydra import compose, initialize_config_dir
     import torch
@@ -145,7 +162,10 @@ def test_sota_baselines_end_to_end():
 
 
 def test_jepa_topology_fusion_and_lipschitz_bound():
-    """Verify JEPA latent tokens actively modulate LipschitzCurveProbe while preserving Lip <= 1."""
+    """Verify JEPA latent tokens actively modulate LipschitzCurveProbe while preserving Lip <= 1.
+
+    中文：回归单元测试，验证 `test_jepa_topology_fusion_and_lipschitz_bound` 对应的模块契约与数值/逻辑正确性。
+    """
     import torch
     from topobelief.core.types import CurveQuery, LatentContext
     from topobelief.models.probe.anchor_selector import LearnedAnchorSelector
@@ -179,7 +199,10 @@ def test_jepa_topology_fusion_and_lipschitz_bound():
 
 
 def test_stateful_online_temporal_pipeline():
-    """Verify TopoBeliefOnlinePipeline maintains temporal latent EMA, warm-start, and clean reset."""
+    """Verify TopoBeliefOnlinePipeline maintains temporal latent EMA, warm-start, and clean reset.
+
+    中文：回归单元测试，验证 `test_stateful_online_temporal_pipeline` 对应的模块契约与数值/逻辑正确性。
+    """
     from pathlib import Path
     from hydra import compose, initialize_config_dir
     import topobelief.models  # noqa
@@ -218,7 +241,10 @@ def test_stateful_online_temporal_pipeline():
 
 
 def test_refactored_jepa_predictor_ema_fmap_and_conf_loss():
-    """Verify online jepa.predictor activation, synced EMA feature_map, ActionExpert obstacle fusion & l_conf."""
+    """Verify online jepa.predictor activation, synced EMA feature_map, ActionExpert obstacle fusion & l_conf.
+
+    中文：回归单元测试，验证 `test_refactored_jepa_predictor_ema_fmap_and_conf_loss` 对应的模块契约与数值/逻辑正确性。
+    """
     from hydra import compose, initialize_config_dir
     import topobelief.models  # noqa
     from topobelief.core.types import CurveQuery

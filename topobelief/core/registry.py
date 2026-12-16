@@ -1,4 +1,7 @@
-"""Module registry enabling Hydra/OmegaConf config-driven component swapping."""
+"""Module registry enabling Hydra/OmegaConf config-driven component swapping.
+
+面向 Hydra DictConfig 的 11 类模块化组件注册表（编码器、流模型、探针、规划器、执行器等）。
+"""
 
 from __future__ import annotations
 
@@ -13,13 +16,20 @@ except ImportError:  # pragma: no cover
 
 
 class Registry:
-    """Lightweight name-to-class registry supporting OmegaConf/Hydra DictConfig resolution."""
+    """Lightweight name-to-class registry supporting OmegaConf/Hydra DictConfig resolution.
+
+    中文说明：`Registry` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(self, name: str) -> None:
         self.name = name
         self._registry: Dict[str, Type[Any]] = {}
 
     def register(self, name: Optional[str] = None) -> Callable[[Type[Any]], Type[Any]]:
+        """Execute `register`.
+
+        中文：实现 `Registry.register` 核心逻辑。
+        """
         def decorator(cls: Type[Any]) -> Type[Any]:
             key = name if name is not None else cls.__name__
             if key in self._registry:
@@ -30,6 +40,10 @@ class Registry:
         return decorator
 
     def get(self, name: str) -> Type[Any]:
+        """Execute `get`.
+
+        中文：实现 `Registry.get` 核心逻辑。
+        """
         if name not in self._registry:
             available = ", ".join(sorted(self._registry.keys()))
             raise KeyError(
@@ -41,8 +55,10 @@ class Registry:
     def build(self, cfg: Mapping[str, Any], **extra_kwargs: Any) -> Any:
         """Instantiate a registered class from a dict or Hydra DictConfig with a `name` key.
 
-        Resolves OmegaConf interpolations and converts nested ListConfig/DictConfig into
-        native Python containers so downstream PyTorch constructors never hit struct errors.
+                Resolves OmegaConf interpolations and converts nested ListConfig/DictConfig into
+                native Python containers so downstream PyTorch constructors never hit struct errors.
+
+        中文：实现 `Registry.build` 核心逻辑。
         """
         if HAS_OMEGACONF and isinstance(cfg, DictConfig):
             cfg_dict = OmegaConf.to_container(cfg, resolve=True)
@@ -56,6 +72,10 @@ class Registry:
         return cls(**cfg_dict)
 
     def list_registered(self) -> list[str]:
+        """Execute `list_registered`.
+
+        中文：实现 `Registry.list_registered` 核心逻辑。
+        """
         return sorted(self._registry.keys())
 
 

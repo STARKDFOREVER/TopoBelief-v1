@@ -5,6 +5,8 @@ Produces:
   - table1_main.tex       (Main closed-loop comparison matching main.tex tab:main_exp)
   - table2_scenarios.tex  (Per-scenario VR/TSR breakdown across all 4 occlusion archetypes)
   - table3_ablation.tex   (Full 10-row ablation matrix matching main.tex tab:ablation)
+
+多种子评测结果聚合脚本，自动输出论文级 summary.csv / Markdown 与 LaTeX 表格。
 """
 
 from __future__ import annotations
@@ -66,7 +68,10 @@ METRICS = ["TSR", "VR", "ART", "CR", "Latency_ms", "MAE", "ECE"]
 
 
 def _load_variant_runs(eval_dir: Path) -> Dict[str, List[Dict[str, Any]]]:
-    """Load all `<variant>__seed<S>.json` or `<variant>.json` files from eval_dir."""
+    """Load all `<variant>__seed<S>.json` or `<variant>.json` files from eval_dir.
+
+    中文：实现 `_load_variant_runs` 核心逻辑。
+    """
     grouped: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     for path in sorted(eval_dir.glob("*.json")):
         if path.name in {"summary.json", "manifest.json"}:
@@ -83,6 +88,10 @@ def _load_variant_runs(eval_dir: Path) -> Dict[str, List[Dict[str, Any]]]:
 
 
 def _agg(values: List[float]) -> Tuple[float, float]:
+    """Execute `_agg`.
+
+    中文：实现 `_agg` 核心逻辑。
+    """
     arr = np.asarray(values, dtype=np.float64)
     if arr.size == 0:
         return float("nan"), float("nan")
@@ -90,6 +99,10 @@ def _agg(values: List[float]) -> Tuple[float, float]:
 
 
 def _fmt(mean: float, std: float, digits: int = 3, scale: float = 1.0, show_std: bool = False, bold: bool = False) -> str:
+    """Execute `_fmt`.
+
+    中文：实现 `_fmt` 核心逻辑。
+    """
     if np.isnan(mean):
         return "--"
     m = mean * scale
@@ -101,6 +114,10 @@ def _fmt(mean: float, std: float, digits: int = 3, scale: float = 1.0, show_std:
 
 
 def aggregate_results(eval_dir: Path) -> Dict[str, Dict[str, Any]]:
+    """Execute `aggregate_results`.
+
+    中文：实现 `aggregate_results` 核心逻辑。
+    """
     grouped = _load_variant_runs(eval_dir)
     summary: Dict[str, Dict[str, Any]] = {}
     for variant, runs in grouped.items():
@@ -128,6 +145,10 @@ def aggregate_results(eval_dir: Path) -> Dict[str, Dict[str, Any]]:
 
 
 def build_table1_tex(summary: Dict[str, Dict[str, Any]], show_std: bool) -> str:
+    """Execute `build_table1_tex`.
+
+    中文：根据配置或参数构建 `build_table1_tex` 对应的模块/场景/对象实例。
+    """
     lines = [
         r"% Auto-generated Table 1 (Main Closed-Loop Comparison)",
         r"\begin{table*}[t]",
@@ -159,6 +180,10 @@ def build_table1_tex(summary: Dict[str, Dict[str, Any]], show_std: bool) -> str:
 
 
 def build_table2_tex(summary: Dict[str, Dict[str, Any]], show_std: bool) -> str:
+    """Execute `build_table2_tex`.
+
+    中文：根据配置或参数构建 `build_table2_tex` 对应的模块/场景/对象实例。
+    """
     lines = [
         r"% Auto-generated Table 2 (Per-Scenario Visibility Rate Breakdown)",
         r"\begin{table*}[t]",
@@ -191,6 +216,10 @@ def build_table2_tex(summary: Dict[str, Dict[str, Any]], show_std: bool) -> str:
 
 
 def build_table3_tex(summary: Dict[str, Dict[str, Any]], show_std: bool) -> str:
+    """Execute `build_table3_tex`.
+
+    中文：根据配置或参数构建 `build_table3_tex` 对应的模块/场景/对象实例。
+    """
     lines = [
         r"% Auto-generated Table 3 (Ablation Matrix matching main.tex tab:ablation)",
         r"\begin{table}[t]",
@@ -224,6 +253,10 @@ def build_table3_tex(summary: Dict[str, Dict[str, Any]], show_std: bool) -> str:
 
 
 def build_markdown(summary: Dict[str, Dict[str, Any]]) -> str:
+    """Execute `build_markdown`.
+
+    中文：根据配置或参数构建 `build_markdown` 对应的模块/场景/对象实例。
+    """
     lines = [
         "| Variant | Seeds | TSR ↑ | VR ↑ | ART (s) ↓ | CR ↓ | MAE (m) ↓ | ECE ↓ | Latency (ms) ↓ |",
         "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
@@ -239,6 +272,10 @@ def build_markdown(summary: Dict[str, Dict[str, Any]]) -> str:
 
 
 def main() -> None:
+    """Execute `main`.
+
+    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    """
     parser = argparse.ArgumentParser(description="Export Topo-UNIQUE v2 paper tables from eval JSONs")
     parser.add_argument("--eval-dir", type=str, required=True, help="Directory with variant evaluation JSONs")
     parser.add_argument("--out-dir", type=str, required=True, help="Directory to write CSV/MD/LaTeX tables")

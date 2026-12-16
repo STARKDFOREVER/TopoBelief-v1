@@ -11,6 +11,8 @@ Couples two fidelity stages along a single unified optimization horizon:
     topological visibility clearance hyperplane from TopoBelief's shared probe.
   - Boundary Coupling: Exact state equality (p, v, a) across the Phase-1 -> Phase-2 switch
     eliminates strategic-control mismatch while keeping executor overhead < 8 ms.
+
+时序级联多保真度 MPC 执行器，支持 RGB-D 障碍物约束与纯 RGB 场景下的 RTI 安全回退。
 """
 
 from __future__ import annotations
@@ -39,7 +41,9 @@ def _unproject_depth_obstacle_points(
 ) -> Optional[torch.Tensor]:
     """Subsample real-depth frame D_t into a compact 3D world-frame obstacle point cloud [B, M, 3].
 
-    Returns None when depth is missing or contains no valid metric measurements (pure-RGB mode).
+        Returns None when depth is missing or contains no valid metric measurements (pure-RGB mode).
+
+    中文：实现 `_unproject_depth_obstacle_points` 核心逻辑。
     """
     if history is None or history.depth is None:
         return None
@@ -88,7 +92,10 @@ def _unproject_depth_obstacle_points(
 
 @EXECUTOR_REGISTRY.register("decoupled_passthrough")
 class DecoupledSafetyPassthrough(nn.Module):
-    """Preserves original v1 behavior: passes StrategicDecision directly to downstream filter."""
+    """Preserves original v1 behavior: passes StrategicDecision directly to downstream filter.
+
+    中文说明：`DecoupledSafetyPassthrough` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def refine(
         self,
@@ -99,6 +106,10 @@ class DecoupledSafetyPassthrough(nn.Module):
         z_t: Optional[LatentContext] = None,
         prev_trajectory: Optional[torch.Tensor] = None,
     ) -> Tuple[StrategicDecision, Dict[str, float]]:
+        """Execute `refine`.
+
+        中文：实现 `DecoupledSafetyPassthrough.refine` 核心逻辑。
+        """
         del prev_trajectory
         return decision, {"executor_ms": 0.0, "cascaded_active": 0.0}
 
@@ -107,12 +118,14 @@ class DecoupledSafetyPassthrough(nn.Module):
 class TemporalCascadedMPCExecutor(nn.Module):
     """Two-phase Temporal-Cascaded Multi-Fidelity Trajectory Optimizer (Topo-UNIQUE).
 
-    Uses 1-shot Real-Time Iteration (RTI) supporting-hyperplane linearization of TopoBelief's
-    1-Lipschitz clearance probe before the inner MPC loop:
-        m_hat(p) approx m_0 + <grad_p m_0, p - p_0>
-    cutting neural probe overhead by >10x while propagating topological clearance gradients
-    directly into near-horizon Phase-1 control. In pure-RGB deployments where depth is absent
-    or invalid, automatically activates a 1-shot RTI single-point SDF safety hyperplane fallback.
+        Uses 1-shot Real-Time Iteration (RTI) supporting-hyperplane linearization of TopoBelief's
+        1-Lipschitz clearance probe before the inner MPC loop:
+            m_hat(p) approx m_0 + <grad_p m_0, p - p_0>
+        cutting neural probe overhead by >10x while propagating topological clearance gradients
+        directly into near-horizon Phase-1 control. In pure-RGB deployments where depth is absent
+        or invalid, automatically activates a 1-shot RTI single-point SDF safety hyperplane fallback.
+
+    中文说明：`TemporalCascadedMPCExecutor` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -168,7 +181,10 @@ class TemporalCascadedMPCExecutor(nn.Module):
         j_hf: torch.Tensor,
         j_lf: torch.Tensor,
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Integrate Phase 1 (HF) then Phase 2 (LF) with exact (p, v, a) boundary coupling."""
+        """Integrate Phase 1 (HF) then Phase 2 (LF) with exact (p, v, a) boundary coupling.
+
+        中文：实现 `TemporalCascadedMPCExecutor._rollout_two_phase` 核心逻辑。
+        """
         p, v, a = p0, v0, a0
         pts_hf, acc_hf = [], []
         for k in range(self.n_hf):
@@ -203,6 +219,10 @@ class TemporalCascadedMPCExecutor(nn.Module):
         z_t: Optional[LatentContext],
         history: Optional[ObservationHistory],
     ) -> Tuple[torch.Tensor, Optional[LatentContext], Optional[ObservationHistory]]:
+        """Execute `_expand_scenario_inputs`.
+
+        中文：实现 `TemporalCascadedMPCExecutor._expand_scenario_inputs` 核心逻辑。
+        """
         sc_all = scenarios.scene_codes.detach().clone()
         B, S = sc_all.shape[0], sc_all.shape[1]
         sc_bs = sc_all.reshape(B * S, 1, *sc_all.shape[2:])
@@ -252,7 +272,10 @@ class TemporalCascadedMPCExecutor(nn.Module):
         z_t: Optional[LatentContext],
         history: Optional[ObservationHistory],
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Multi-scenario risk-weighted 1-shot RTI linearization preserving coupled (xi^{G,(j)}, X^{T,(j)})."""
+        """Multi-scenario risk-weighted 1-shot RTI linearization preserving coupled (xi^{G,(j)}, X^{T,(j)}).
+
+        中文：实现 `TemporalCascadedMPCExecutor._compute_rti_topo_linearization` 核心逻辑。
+        """
         B, S, H_sc, _ = scenarios.target_trajs.shape
         mid_t = min(hf_idx, H_sc - 1)
         tgt_mid_s = scenarios.target_trajs[:, :, mid_t, :3].detach().clone()  # [B, S, 3]
@@ -301,8 +324,10 @@ class TemporalCascadedMPCExecutor(nn.Module):
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
         """Pure-RGB 1-shot RTI single-point obstacle clearance linearization via the 1-Lipschitz probe.
 
-        Uses degenerate zero-length segments [p, p] so any ProbeFn callable evaluates exact
-        pointwise obstacle clearance F_psi(p; xi^{G,(j)}) under all locked scenarios.
+                Uses degenerate zero-length segments [p, p] so any ProbeFn callable evaluates exact
+                pointwise obstacle clearance F_psi(p; xi^{G,(j)}) under all locked scenarios.
+
+        中文：实现 `TemporalCascadedMPCExecutor._compute_rti_point_safety_linearization` 核心逻辑。
         """
         B, S = scenarios.scene_codes.shape[0], scenarios.scene_codes.shape[1]
         p_h = p_lin_hf.detach().clone().requires_grad_(True)  # [B, 3]
@@ -344,7 +369,10 @@ class TemporalCascadedMPCExecutor(nn.Module):
         z_t: Optional[LatentContext] = None,
         prev_trajectory: Optional[torch.Tensor] = None,
     ) -> Tuple[StrategicDecision, Dict[str, float]]:
-        """Refine selected strategic trajectory via 1-shot RTI Temporal-Cascaded Multi-Fidelity MPC."""
+        """Refine selected strategic trajectory via 1-shot RTI Temporal-Cascaded Multi-Fidelity MPC.
+
+        中文：实现 `TemporalCascadedMPCExecutor.refine` 核心逻辑。
+        """
         ref_traj = decision.best_trajectory  # [B, H, 3]
         B, H, _ = ref_traj.shape
         device, dtype = ref_traj.device, ref_traj.dtype

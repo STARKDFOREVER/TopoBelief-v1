@@ -1,4 +1,7 @@
-"""Analytical multi-archetype 3D tracking environment for offline data collection & closed-loop eval."""
+"""Analytical multi-archetype 3D tracking environment for offline data collection & closed-loop eval.
+
+内置球体追踪（Sphere-Traced）RGB-D 合成仿真环境，零外部进程依赖且支持 CPU 快速验证。
+"""
 
 from __future__ import annotations
 
@@ -31,8 +34,10 @@ from topobelief.ros_bridge.msg_converter import project_target_dynamic_mask
 class SyntheticBifurcationEnv(BaseTrackingEnv):
     """Multi-archetype 3D tracking benchmark with sphere-traced RGB-D & deterministic safety filter.
 
-    Supports all 4 topological occlusion archetypes from topobelief.envs.scenarios so both
-    offline dataset generation and closed-loop evaluation share identical physics and geometry.
+        Supports all 4 topological occlusion archetypes from topobelief.envs.scenarios so both
+        offline dataset generation and closed-loop evaluation share identical physics and geometry.
+
+    中文说明：`SyntheticBifurcationEnv` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -79,13 +84,25 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
 
     @property
     def current_scenario(self) -> Optional[ScenarioSpec]:
+        """Execute `current_scenario`.
+
+        中文：实现 `SyntheticBifurcationEnv.current_scenario` 核心逻辑。
+        """
         return self._scenario
 
     @property
     def current_obstacles(self) -> Optional[ObstaclePrimitives]:
+        """Execute `current_obstacles`.
+
+        中文：实现 `SyntheticBifurcationEnv.current_obstacles` 核心逻辑。
+        """
         return self._obstacles
 
     def _observe(self) -> Tuple[ObservationHistory, StepInfo]:
+        """Execute `_observe`.
+
+        中文：实现 `SyntheticBifurcationEnv._observe` 核心逻辑。
+        """
         assert (
             self._p_obs is not None
             and self._v_obs is not None
@@ -178,6 +195,10 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
         seed: Optional[int] = None,
         scenario_type: Optional[str] = None,
     ) -> Tuple[ObservationHistory, StepInfo]:
+        """Execute `reset`.
+
+        中文：重置 `SyntheticBifurcationEnv.` 内部状态/环境并返回初始观测。
+        """
         ep_seed = int(seed) if seed is not None else 0
         sc_type = scenario_type or self.scenario_types[ep_seed % len(self.scenario_types)]
         self._scenario = build_scenario(sc_type, seed=ep_seed)
@@ -192,6 +213,10 @@ class SyntheticBifurcationEnv(BaseTrackingEnv):
         return self._observe()
 
     def step(self, decision: StrategicDecision) -> Tuple[ObservationHistory, StepInfo]:
+        """Execute `step`.
+
+        中文：推进 `SyntheticBifurcationEnv.` 单步交互/规划更新并返回最新状态与指标。
+        """
         assert (
             self._p_obs is not None
             and self._p_tgt is not None

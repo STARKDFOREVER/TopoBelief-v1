@@ -7,6 +7,8 @@ Implements three representative SOTA paradigms under the unified TopoBelief_v2 i
                                   (encoder + dynamics + reward + twin-Q) with MPPI planning.
   3. `occlusion_aware_rl`       : Faithful OA-VAT / UAST (CVPR'26) recurrent visual-proprioceptive
                                   actor-critic policy with auxiliary occlusion-belief prediction.
+
+Table 2 对比 SOTA 基线实现（第一部分：Elastic-Tracker、Eva-Tracker、TD-MPC2、PPO-RL 等）。
 """
 
 from __future__ import annotations
@@ -31,7 +33,10 @@ from topobelief.models.planner.base import BaseStrategicEvaluator, ProbeFn
 
 
 def _yaw_toward_target(obs_traj: torch.Tensor, tgt_traj: torch.Tensor) -> torch.Tensor:
-    """Compute observer yaw [B, H] facing the predicted target trajectory."""
+    """Compute observer yaw [B, H] facing the predicted target trajectory.
+
+    中文：实现 `_yaw_toward_target` 核心逻辑。
+    """
     rel = tgt_traj - obs_traj
     return torch.atan2(rel[..., 1], rel[..., 0])
 
@@ -42,7 +47,10 @@ def _extract_proprio_features(
     z_t: Optional[LatentContext],
     device: torch.device,
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Extract compact state vector [B, 20], current obs_pos [B, 3], and last tgt_pos [B, 3]."""
+    """Extract compact state vector [B, 20], current obs_pos [B, 3], and last tgt_pos [B, 3].
+
+    中文：实现 `_extract_proprio_features` 核心逻辑。
+    """
     B = scenarios.target_trajs.shape[0]
     if history is not None:
         raw_obs = history.observer_state.to(device)
@@ -89,11 +97,13 @@ def _extract_proprio_features(
 class ElasticTrackerCorridorBaseline(BaseStrategicEvaluator):
     """Faithful Elastic-Tracker (Ji et al., ICRA'22) baseline.
 
-    Stage A: Constant-velocity target forecast (no coupled scene-target bifurcation).
-    Stage B: Visibility-sector search around predicted target positions using current-frame
-             occupancy/LOS clearance (`z_t` single-scene proxy, replicating local ESDF raycast).
-    Stage C: Smooth elastic trajectory optimization balancing visibility-sector tracking,
-             local obstacle clearance repulsion, and minimum-jerk smoothness.
+        Stage A: Constant-velocity target forecast (no coupled scene-target bifurcation).
+        Stage B: Visibility-sector search around predicted target positions using current-frame
+                 occupancy/LOS clearance (`z_t` single-scene proxy, replicating local ESDF raycast).
+        Stage C: Smooth elastic trajectory optimization balancing visibility-sector tracking,
+                 local obstacle clearance repulsion, and minimum-jerk smoothness.
+
+    中文说明：`ElasticTrackerCorridorBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -124,7 +134,10 @@ class ElasticTrackerCorridorBaseline(BaseStrategicEvaluator):
     def _predict_target_cv(
         self, history: Optional[ObservationHistory], scenarios: CoupledScenarios, H: int, device: torch.device
     ) -> torch.Tensor:
-        """Constant-velocity target motion forecast [B, H, 3]."""
+        """Constant-velocity target motion forecast [B, H, 3].
+
+        中文：实现 `ElasticTrackerCorridorBaseline._predict_target_cv` 核心逻辑。
+        """
         if history is not None and history.target_hist.shape[1] >= 2:
             p0 = history.target_hist[:, -1, :3].to(device)
             vel = (history.target_hist[:, -1, :3] - history.target_hist[:, -2, :3]).to(device) / max(self.dt, 1e-3)
@@ -145,6 +158,10 @@ class ElasticTrackerCorridorBaseline(BaseStrategicEvaluator):
         z_t: Optional[LatentContext] = None,
         history: Optional[ObservationHistory] = None,
     ) -> StrategicDecision:
+        """Execute `evaluate`.
+
+        中文：执行 `ElasticTrackerCorridorBaseline.evaluate` 验证/评测流程并汇总指标。
+        """
         trajs = candidates.trajectories  # [B, K, H, 3]
         B, K, H, _ = trajs.shape
         device = trajs.device
@@ -250,13 +267,20 @@ class ElasticTrackerCorridorBaseline(BaseStrategicEvaluator):
 
 
 class SimNorm(nn.Module):
-    """TD-MPC2 Simplicial Normalization (projects latent into V-dim probability simplices)."""
+    """TD-MPC2 Simplicial Normalization (projects latent into V-dim probability simplices).
+
+    中文说明：`SimNorm` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(self, simnorm_dim: int = 8) -> None:
         super().__init__()
         self.dim = simnorm_dim
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Execute `forward`.
+
+        中文：执行 `SimNorm.forward` 前向计算并返回对应特征或预测张量。
+        """
         shape = x.shape
         x = x.view(*shape[:-1], -1, self.dim)
         x = F.softmax(x, dim=-1)
@@ -267,12 +291,14 @@ class SimNorm(nn.Module):
 class TDMPC2WorldModelBaseline(nn.Module, BaseStrategicEvaluator):
     """TD-MPC2 (Hansen et al., ICLR'24) style latent world model + MPPI planner.
 
-    Learns:
-      - Encoder h(o_t) -> z_t (SimNorm latent)
-      - Latent dynamics d(z_t, a_t) -> z_{t+1}
-      - Scalar reward head R(z_t, a_t) -> r_t (no explicit 1-Lipschitz topological probe)
-      - Twin Q-heads Q_1, Q_2(z_t, a_t) + Policy prior pi(z_t)
-    Plans online via Model Predictive Path Integral (MPPI) in latent space.
+        Learns:
+          - Encoder h(o_t) -> z_t (SimNorm latent)
+          - Latent dynamics d(z_t, a_t) -> z_{t+1}
+          - Scalar reward head R(z_t, a_t) -> r_t (no explicit 1-Lipschitz topological probe)
+          - Twin Q-heads Q_1, Q_2(z_t, a_t) + Policy prior pi(z_t)
+        Plans online via Model Predictive Path Integral (MPPI) in latent space.
+
+    中文说明：`TDMPC2WorldModelBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -347,25 +373,48 @@ class TDMPC2WorldModelBaseline(nn.Module, BaseStrategicEvaluator):
             self.load_baseline_checkpoint(checkpoint_path)
 
     def load_baseline_checkpoint(self, path: str | Path) -> None:
+        """Execute `load_baseline_checkpoint`.
+
+        中文：执行 `load_baseline_checkpoint` 对应的数据/权重/报表读写与导出操作。
+        """
         ckpt = torch.load(path, map_location="cpu", weights_only=False)
         state = ckpt.get("model", ckpt)
         self.load_state_dict(state, strict=False)
 
     def encode(self, obs_feat: torch.Tensor) -> torch.Tensor:
+        """Execute `encode`.
+
+        中文：实现 `TDMPC2WorldModelBaseline.encode` 核心逻辑。
+        """
         return self.encoder(obs_feat)
 
     def next_latent(self, z: torch.Tensor, act: torch.Tensor) -> torch.Tensor:
+        """Execute `next_latent`.
+
+        中文：实现 `TDMPC2WorldModelBaseline.next_latent` 核心逻辑。
+        """
         return self.dynamics(torch.cat([z, act], dim=-1))
 
     def predict_reward(self, z: torch.Tensor, act: torch.Tensor) -> torch.Tensor:
+        """Execute `predict_reward`.
+
+        中文：实现 `TDMPC2WorldModelBaseline.predict_reward` 核心逻辑。
+        """
         return self.reward_head(torch.cat([z, act], dim=-1)).squeeze(-1)
 
     def predict_q(self, z: torch.Tensor, act: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+        """Execute `predict_q`.
+
+        中文：实现 `TDMPC2WorldModelBaseline.predict_q` 核心逻辑。
+        """
         za = torch.cat([z, act], dim=-1)
         return self.q1(za).squeeze(-1), self.q2(za).squeeze(-1)
 
     def rollout_value(self, z0: torch.Tensor, actions: torch.Tensor) -> torch.Tensor:
-        """Roll out latent dynamics for [B, N, H, 3] actions and compute discounted return."""
+        """Roll out latent dynamics for [B, N, H, 3] actions and compute discounted return.
+
+        中文：实现 `TDMPC2WorldModelBaseline.rollout_value` 核心逻辑。
+        """
         B, N, H, _ = actions.shape
         z = z0[:, None, :].expand(B, N, self.latent_dim).reshape(B * N, self.latent_dim)
         total = torch.zeros(B * N, device=z0.device, dtype=z0.dtype)
@@ -390,6 +439,10 @@ class TDMPC2WorldModelBaseline(nn.Module, BaseStrategicEvaluator):
         z_t: Optional[LatentContext] = None,
         history: Optional[ObservationHistory] = None,
     ) -> StrategicDecision:
+        """Execute `evaluate`.
+
+        中文：执行 `TDMPC2WorldModelBaseline.evaluate` 验证/评测流程并汇总指标。
+        """
         del probe_fn  # TD-MPC2 plans purely in its learned scalar-reward latent space
         B, K, H, _ = candidates.trajectories.shape
         device = candidates.trajectories.device
@@ -447,9 +500,11 @@ class TDMPC2WorldModelBaseline(nn.Module, BaseStrategicEvaluator):
 class OcclusionAwareRLBaseline(nn.Module, BaseStrategicEvaluator):
     """OA-VAT / UAST (CVPR'26) style recurrent visual-proprioceptive RL policy.
 
-    Uses a GRU recurrent belief encoder over history frames + Gaussian actor head +
-    critic head + auxiliary occlusion-probability predictor, trained via PPO directly
-    in the closed-loop active tracking environment.
+        Uses a GRU recurrent belief encoder over history frames + Gaussian actor head +
+        critic head + auxiliary occlusion-probability predictor, trained via PPO directly
+        in the closed-loop active tracking environment.
+
+    中文说明：`OcclusionAwareRLBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -493,6 +548,10 @@ class OcclusionAwareRLBaseline(nn.Module, BaseStrategicEvaluator):
             self.load_baseline_checkpoint(checkpoint_path)
 
     def load_baseline_checkpoint(self, path: str | Path) -> None:
+        """Execute `load_baseline_checkpoint`.
+
+        中文：执行 `load_baseline_checkpoint` 对应的数据/权重/报表读写与导出操作。
+        """
         ckpt = torch.load(path, map_location="cpu", weights_only=False)
         state = ckpt.get("model", ckpt)
         self.load_state_dict(state, strict=False)
@@ -500,7 +559,10 @@ class OcclusionAwareRLBaseline(nn.Module, BaseStrategicEvaluator):
     def forward_actor_critic(
         self, obs_seq: torch.Tensor
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
-        """Forward pass on [B, T, obs_dim] -> (act_mean, act_std, value, occ_logit)."""
+        """Forward pass on [B, T, obs_dim] -> (act_mean, act_std, value, occ_logit).
+
+        中文：实现 `OcclusionAwareRLBaseline.forward_actor_critic` 核心逻辑。
+        """
         h_in = self.feat_net(obs_seq)
         out, _ = self.gru(h_in)
         h_last = out[:, -1, :]
@@ -517,6 +579,10 @@ class OcclusionAwareRLBaseline(nn.Module, BaseStrategicEvaluator):
         z_t: Optional[LatentContext],
         device: torch.device,
     ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        """Execute `_build_history_seq`.
+
+        中文：实现 `OcclusionAwareRLBaseline._build_history_seq` 核心逻辑。
+        """
         feat, obs_pos, tgt_last = _extract_proprio_features(history, scenarios, z_t, device)
         if history is None or history.target_hist.shape[1] <= 1:
             return feat.unsqueeze(1), obs_pos, tgt_last
@@ -540,6 +606,10 @@ class OcclusionAwareRLBaseline(nn.Module, BaseStrategicEvaluator):
         z_t: Optional[LatentContext] = None,
         history: Optional[ObservationHistory] = None,
     ) -> StrategicDecision:
+        """Execute `evaluate`.
+
+        中文：执行 `OcclusionAwareRLBaseline.evaluate` 验证/评测流程并汇总指标。
+        """
         del probe_fn  # Model-free recurrent RL policy
         B, K, H, _ = candidates.trajectories.shape
         device = candidates.trajectories.device

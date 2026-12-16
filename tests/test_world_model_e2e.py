@@ -1,4 +1,7 @@
-"""End-to-end integration tests covering TopoBeliefWorldModel, all 4 scenarios, and all planners."""
+"""End-to-end integration tests covering TopoBeliefWorldModel, all 4 scenarios, and all planners.
+
+TopoBeliefWorldModel 三阶段冻结协议与四类场景 × 多规划器组合的端到端测试。
+"""
 
 from __future__ import annotations
 
@@ -17,6 +20,10 @@ CONFIG_DIR = str(Path(__file__).resolve().parents[1] / "configs")
 
 
 def test_world_model_stage_freeze_protocol() -> None:
+    """Execute `test_world_model_stage_freeze_protocol`.
+
+    中文：回归单元测试，验证 `test_world_model_stage_freeze_protocol` 对应的模块契约与数值/逻辑正确性。
+    """
     with initialize_config_dir(version_base=None, config_dir=CONFIG_DIR):
         cfg = compose(config_name="config", overrides=["device=cpu"])
     wm = TopoBeliefWorldModel.from_config(cfg, include_teacher=True, include_evidence=True)
@@ -45,6 +52,10 @@ def test_world_model_stage_freeze_protocol() -> None:
 
 
 def test_all_four_scenarios_and_planner_variants() -> None:
+    """Execute `test_all_four_scenarios_and_planner_variants`.
+
+    中文：回归单元测试，验证 `test_all_four_scenarios_and_planner_variants` 对应的模块契约与数值/逻辑正确性。
+    """
     env = SyntheticBifurcationEnv(
         history_len=4, img_height=32, img_width=32, episode_steps=5, device="cpu"
     )

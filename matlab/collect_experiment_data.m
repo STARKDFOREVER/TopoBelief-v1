@@ -1,3 +1,9 @@
+% =========================================================================
+% TopoBelief MATLAB Experiment Data Collector (EN / 中文)
+% EN: Invokes Python closed-loop benchmarks and imports structured .mat
+%     experiment bundles (TSR, VR, CR, latency, traces) into MATLAB.
+% 中文：调用 Python 闭环评测脚本并导入结构化 .mat 实验数据包，供后续统计分析。
+% =========================================================================
 %% collect_experiment_data.m
 % TopoBelief / Topo-UNIQUE v2 - MATLAB Experimental Data Collector & Aggregator
 %

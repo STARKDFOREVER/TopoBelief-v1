@@ -8,6 +8,8 @@ Design philosophy:
   injected via a zero-initialized residual geometric adapter.
 - When `backbone="vjepa2"`, both the V-JEPA 2 encoder AND its native action-conditioned
   predictor (`vjepa2_ac_vit_*`) are reused via a thin SE(3) relative-pose action adapter.
+
+§4.1 纯 RGB + SE(3) Plücker 三维射线场景编码器与视角条件预测器（支持内置 ViT、V-JEPA 2、DINOv3）。
 """
 
 from __future__ import annotations
@@ -33,7 +35,9 @@ IMAGENET_STD = (0.229, 0.224, 0.225)
 
 class ZeroInitGeometricAdapter(nn.Module):
     """Zero-initialized residual geometric adapter injecting camera-ray origin + 6D Plucker rays
-    into visual patch tokens without perturbing pretrained representations at step 0.
+        into visual patch tokens without perturbing pretrained representations at step 0.
+
+    中文说明：`ZeroInitGeometricAdapter` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(self, embed_dim: int, num_freqs: int = 4) -> None:
@@ -49,6 +53,10 @@ class ZeroInitGeometricAdapter(nn.Module):
         nn.init.zeros_(self.net[-1].bias)
 
     def forward(self, coords: torch.Tensor, plucker: torch.Tensor) -> torch.Tensor:
+        """Execute `forward`.
+
+        中文：执行 `ZeroInitGeometricAdapter.forward` 前向计算并返回对应特征或预测张量。
+        """
         freqs = 2.0 ** torch.arange(self.num_freqs, device=coords.device, dtype=coords.dtype)
         angles = coords.unsqueeze(-1) * freqs
         fourier = torch.cat(
@@ -61,11 +69,13 @@ class ZeroInitGeometricAdapter(nn.Module):
 class UpstreamJEPABackboneHub(nn.Module):
     """Pure-RGB visual patch encoder supporting `builtin_vit`, `vjepa2`, `dino_wm`, or `dinov3`.
 
-    Supports flexible fine-tuning via `finetune_mode`:
-      - "freeze": freeze all pretrained backbone weights (default when freeze_backbone=True)
-      - "lora": freeze base weights and inject zero-init LoRA adapters into attention projections
-      - "last_k": unfreeze only the last `unfreeze_last_k` transformer blocks + norm
-      - "full": end-to-end full fine-tuning of the backbone
+        Supports flexible fine-tuning via `finetune_mode`:
+          - "freeze": freeze all pretrained backbone weights (default when freeze_backbone=True)
+          - "lora": freeze base weights and inject zero-init LoRA adapters into attention projections
+          - "last_k": unfreeze only the last `unfreeze_last_k` transformer blocks + norm
+          - "full": end-to-end full fine-tuning of the backbone
+
+    中文说明：`UpstreamJEPABackboneHub` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -158,6 +168,10 @@ class UpstreamJEPABackboneHub(nn.Module):
         lora_dropout: float,
         unfreeze_last_k: int,
     ) -> None:
+        """Execute `_apply_finetune_policy`.
+
+        中文：实现 `UpstreamJEPABackboneHub._apply_finetune_policy` 核心逻辑。
+        """
         assert self.encoder_ext is not None
         if mode == "freeze":
             self.encoder_ext.eval()
@@ -186,6 +200,10 @@ class UpstreamJEPABackboneHub(nn.Module):
         local_dir: Optional[str],
         ckpt_path: Optional[str],
     ) -> Tuple[Optional[nn.Module], Optional[nn.Module]]:  # pragma: no cover
+        """Execute `_try_load_vjepa2`.
+
+        中文：实现 `UpstreamJEPABackboneHub._try_load_vjepa2` 核心逻辑。
+        """
         try:
             if local_dir and Path(local_dir).exists():
                 if str(local_dir) not in sys.path:
@@ -219,6 +237,10 @@ class UpstreamJEPABackboneHub(nn.Module):
 
     @staticmethod
     def _try_load_dinov2(variant: str) -> Optional[nn.Module]:  # pragma: no cover
+        """Execute `_try_load_dinov2`.
+
+        中文：实现 `UpstreamJEPABackboneHub._try_load_dinov2` 核心逻辑。
+        """
         try:
             dino_name = variant if variant.startswith("dinov2_") else "dinov2_vits14"
             return torch.hub.load("facebookresearch/dinov2", dino_name)
@@ -231,7 +253,10 @@ class UpstreamJEPABackboneHub(nn.Module):
         local_dir: Optional[str] = None,
         ckpt_path: Optional[str] = None,
     ) -> Optional[nn.Module]:  # pragma: no cover
-        """Load DINOv3 from local repo, torch.hub, HuggingFace transformers, or timm."""
+        """Load DINOv3 from local repo, torch.hub, HuggingFace transformers, or timm.
+
+        中文：实现 `UpstreamJEPABackboneHub._try_load_dinov3` 核心逻辑。
+        """
         model: Optional[nn.Module] = None
         # 1) Local torch.hub repo (facebookresearch/dinov3 clone)
         if local_dir and Path(local_dir).exists():
@@ -275,6 +300,10 @@ class UpstreamJEPABackboneHub(nn.Module):
         return model
 
     def _normalize_rgb(self, rgb_4d: torch.Tensor) -> torch.Tensor:
+        """Execute `_normalize_rgb`.
+
+        中文：实现 `UpstreamJEPABackboneHub._normalize_rgb` 核心逻辑。
+        """
         return (rgb_4d - self.img_mean.to(rgb_4d.dtype)) / self.img_std.to(rgb_4d.dtype)
 
     def forward(
@@ -282,7 +311,10 @@ class UpstreamJEPABackboneHub(nn.Module):
         rgb_static: torch.Tensor,
         static_mask: torch.Tensor,
     ) -> torch.Tensor:
-        """Extract dense 2D patch feature map [B, T, embed_dim, Hp, Wp] from pure RGB."""
+        """Extract dense 2D patch feature map [B, T, embed_dim, Hp, Wp] from pure RGB.
+
+        中文：执行 `UpstreamJEPABackboneHub.forward` 前向计算并返回对应特征或预测张量。
+        """
         B, T, _, H_img, W_img = rgb_static.shape
         ps = self.patch_size
         Hp, Wp = H_img // ps, W_img // ps
@@ -340,8 +372,10 @@ class UpstreamJEPABackboneHub(nn.Module):
 class RGBDSceneEncoder(BaseSceneEncoder):
     """Pure-RGB view-conditioned dense JEPA encoder with Plucker 3D ray geometry.
 
-    Note: Kept class name `RGBDSceneEncoder` and registry alias `rgbd_scene_encoder`
-    for backward config compatibility; depth is strictly excluded from JEPA input.
+        Note: Kept class name `RGBDSceneEncoder` and registry alias `rgbd_scene_encoder`
+        for backward config compatibility; depth is strictly excluded from JEPA input.
+
+    中文说明：`RGBDSceneEncoder` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -407,9 +441,17 @@ class RGBDSceneEncoder(BaseSceneEncoder):
         self.norm = nn.LayerNorm(embed_dim)
 
     def forward(self, history: ObservationHistory) -> LatentContext:
+        """Execute `forward`.
+
+        中文：执行 `RGBDSceneEncoder.forward` 前向计算并返回对应特征或预测张量。
+        """
         return self.encode(history)
 
     def encode(self, history: ObservationHistory) -> LatentContext:
+        """Execute `encode`.
+
+        中文：实现 `RGBDSceneEncoder.encode` 核心逻辑。
+        """
         B, T, _, H_img, W_img = history.rgb.shape
         static_mask_img = (1.0 - history.dynamic_mask.to(history.rgb.dtype)).clamp(0.0, 1.0)
 
@@ -457,8 +499,10 @@ class RGBDSceneEncoder(BaseSceneEncoder):
 class ViewConditionedLatentPredictor(BaseLatentPredictor):
     """Predicts future-viewpoint JEPA tokens conditioned on (delta_pose, delta_t).
 
-    When `upstream_predictor` is supplied (from V-JEPA 2 `vjepa2_ac_vit_*`), adapts
-    SE(3) relative pose into V-JEPA 2's action/state conditioning interface directly.
+        When `upstream_predictor` is supplied (from V-JEPA 2 `vjepa2_ac_vit_*`), adapts
+        SE(3) relative pose into V-JEPA 2's action/state conditioning interface directly.
+
+    中文说明：`ViewConditionedLatentPredictor` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -506,6 +550,10 @@ class ViewConditionedLatentPredictor(BaseLatentPredictor):
         delta_pose: torch.Tensor,
         delta_t: torch.Tensor,
     ) -> torch.Tensor:
+        """Execute `predict`.
+
+        中文：实现 `ViewConditionedLatentPredictor.predict` 核心逻辑。
+        """
         pose_9d = se3_to_rot6d_trans(delta_pose)  # [B, 9]
         cond_10d = torch.cat([pose_9d, delta_t.view(-1, 1)], dim=-1)  # [B, 10]
 
@@ -525,7 +573,10 @@ class ViewConditionedLatentPredictor(BaseLatentPredictor):
 
 
 class DenseRGBDJEPA(nn.Module):
-    """Pure-RGB JEPA wrapper managing online encoder, EMA target encoder, predictor, and L_gauss."""
+    """Pure-RGB JEPA wrapper managing online encoder, EMA target encoder, predictor, and L_gauss.
+
+    中文说明：`DenseRGBDJEPA` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(
         self,
@@ -559,12 +610,20 @@ class DenseRGBDJEPA(nn.Module):
 
     @torch.no_grad()
     def update_ema(self) -> None:
+        """Execute `update_ema`.
+
+        中文：实现 `DenseRGBDJEPA.update_ema` 核心逻辑。
+        """
         m = self.ema_decay
         for p_on, p_tgt in zip(self.encoder.parameters(), self.target_encoder.parameters()):
             if p_on.requires_grad and p_on.data_ptr() != p_tgt.data_ptr():
                 p_tgt.data.mul_(m).add_(p_on.data, alpha=1.0 - m)
 
     def encode_context(self, history: ObservationHistory) -> LatentContext:
+        """Execute `encode_context`.
+
+        中文：实现 `DenseRGBDJEPA.encode_context` 核心逻辑。
+        """
         return self.encoder.encode(history)
 
     def forward_loss(
@@ -574,6 +633,10 @@ class DenseRGBDJEPA(nn.Module):
         delta_pose: torch.Tensor,
         delta_t: torch.Tensor,
     ) -> Tuple[torch.Tensor, LatentContext, Dict[str, torch.Tensor]]:
+        """Execute `forward_loss`.
+
+        中文：实现 `DenseRGBDJEPA.forward_loss` 核心逻辑。
+        """
         z_ctx = self.encoder.encode(history_ctx)
         z_pred = self.predictor.predict(z_ctx, delta_pose, delta_t)
 

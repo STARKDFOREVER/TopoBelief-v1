@@ -1,4 +1,7 @@
-"""Unit and integration tests for AirSim, Webots DAT (mock + TCP), and MATLAB .mat exporter."""
+"""Unit and integration tests for AirSim, Webots DAT (mock + TCP), and MATLAB .mat exporter.
+
+AirSim、Webots DAT（Mock/TCP）、MATLAB .mat 导出、大容量教师与 DINOv3 LoRA 的集成测试。
+"""
 
 from __future__ import annotations
 
@@ -27,6 +30,10 @@ from topobelief.envs.webots_dat_env import (
 
 
 def _dummy_decision(obs_pos: torch.Tensor, horizon: int = 8) -> StrategicDecision:
+    """Execute `_dummy_decision`.
+
+    中文：实现 `_dummy_decision` 核心逻辑。
+    """
     step = torch.tensor([0.15, 0.02, 0.0], dtype=torch.float32)
     traj = torch.stack([obs_pos + (k + 1) * step for k in range(horizon)], dim=0)
     return StrategicDecision(
@@ -38,6 +45,10 @@ def _dummy_decision(obs_pos: torch.Tensor, horizon: int = 8) -> StrategicDecisio
 
 
 def test_airsim_ned_enu_roundtrip_and_mock_rollout() -> None:
+    """Execute `test_airsim_ned_enu_roundtrip_and_mock_rollout`.
+
+    中文：回归单元测试，验证 `test_airsim_ned_enu_roundtrip_and_mock_rollout` 对应的模块契约与数值/逻辑正确性。
+    """
     p_enu = np.array([3.5, -2.1, 1.8], dtype=np.float32)
     p_ned = enu_to_ned_pos(p_enu)
     assert np.allclose(ned_to_enu_pos(p_ned), p_enu, atol=1e-6)
@@ -68,6 +79,10 @@ def test_airsim_ned_enu_roundtrip_and_mock_rollout() -> None:
 
 
 def test_webots_dat_mock_mode_and_reward() -> None:
+    """Execute `test_webots_dat_mock_mode_and_reward`.
+
+    中文：回归单元测试，验证 `test_webots_dat_mock_mode_and_reward` 对应的模块契约与数值/逻辑正确性。
+    """
     r_vis = compute_dat_tracking_reward(
         p_obs=np.array([0.0, 0.0, 2.0]),
         yaw_obs=0.0,
@@ -103,7 +118,10 @@ def test_webots_dat_mock_mode_and_reward() -> None:
 
 
 def test_webots_dat_tcp_protocol_roundtrip() -> None:
-    """Verify exact TCP binary RGB-D + JSON framing between WebotsDATTrackingEnv and Supervisor."""
+    """Verify exact TCP binary RGB-D + JSON framing between WebotsDATTrackingEnv and Supervisor.
+
+    中文：回归单元测试，验证 `test_webots_dat_tcp_protocol_roundtrip` 对应的模块契约与数值/逻辑正确性。
+    """
     H, W = 32, 32
     server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     server.bind(("127.0.0.1", 0))
@@ -161,6 +179,10 @@ def test_webots_dat_tcp_protocol_roundtrip() -> None:
 
 
 def test_matlab_dataset_export_roundtrip(tmp_path: Path) -> None:
+    """Execute `test_matlab_dataset_export_roundtrip`.
+
+    中文：回归单元测试，验证 `test_matlab_dataset_export_roundtrip` 对应的模块契约与数值/逻辑正确性。
+    """
     summary = {
         "TSR": 0.85,
         "VR": 0.87,
@@ -218,18 +240,29 @@ def test_matlab_dataset_export_roundtrip(tmp_path: Path) -> None:
 
 
 class _MockDINOv3Block(torch.nn.Module):
+    """_MockDINOv3Block implementation.
+
+    中文说明：`_MockDINOv3Block` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
     def __init__(self, dim: int = 64) -> None:
         super().__init__()
         self.qkv = torch.nn.Linear(dim, dim * 3)
         self.proj = torch.nn.Linear(dim, dim)
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """Execute `forward`.
+
+        中文：执行 `_MockDINOv3Block.forward` 前向计算并返回对应特征或预测张量。
+        """
         q, k, v = self.qkv(x).chunk(3, dim=-1)
         return x + self.proj(v)
 
 
 class _MockDINOv3ViT(torch.nn.Module):
-    """Minimal ViT mirroring DINOv3 (CLS + 4 register tokens + spatial patches)."""
+    """Minimal ViT mirroring DINOv3 (CLS + 4 register tokens + spatial patches).
+
+    中文说明：`_MockDINOv3ViT` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(self, embed_dim: int = 64, patch_size: int = 16, num_blocks: int = 4) -> None:
         super().__init__()
@@ -241,6 +274,10 @@ class _MockDINOv3ViT(torch.nn.Module):
         self.norm = torch.nn.LayerNorm(embed_dim)
 
     def forward_features(self, x: torch.Tensor) -> torch.Tensor:
+        """Execute `forward_features`.
+
+        中文：实现 `_MockDINOv3ViT.forward_features` 核心逻辑。
+        """
         patches = self.patch_embed(x).flatten(2).transpose(1, 2)  # [B, N, D]
         prefix = self.cls_and_reg.expand(x.shape[0], -1, -1)
         tok = torch.cat([prefix, patches], dim=1)
@@ -250,6 +287,10 @@ class _MockDINOv3ViT(torch.nn.Module):
 
 
 def test_scaled_privileged_teacher_and_visual_fusion() -> None:
+    """Execute `test_scaled_privileged_teacher_and_visual_fusion`.
+
+    中文：回归单元测试，验证 `test_scaled_privileged_teacher_and_visual_fusion` 对应的模块契约与数值/逻辑正确性。
+    """
     from topobelief.envs.scenarios import build_scenario
     from topobelief.models.flow.privileged_teacher import PrivilegedSceneTeacher
 
@@ -279,6 +320,10 @@ def test_scaled_privileged_teacher_and_visual_fusion() -> None:
 
 
 def test_dinov3_lora_and_last_k_finetuning() -> None:
+    """Execute `test_dinov3_lora_and_last_k_finetuning`.
+
+    中文：回归单元测试，验证 `test_dinov3_lora_and_last_k_finetuning` 对应的模块契约与数值/逻辑正确性。
+    """
     from topobelief.models.jepa.lora import LoRALinear
     from topobelief.models.jepa.rgbd_jepa import UpstreamJEPABackboneHub
 
@@ -334,6 +379,10 @@ def test_dinov3_lora_and_last_k_finetuning() -> None:
 
 
 def test_train_sota_baselines_multi_env_builder() -> None:
+    """Execute `test_train_sota_baselines_multi_env_builder`.
+
+    中文：回归单元测试，验证 `test_train_sota_baselines_multi_env_builder` 对应的模块契约与数值/逻辑正确性。
+    """
     import argparse
     from scripts.train_sota_baselines import _build_training_env
 
@@ -361,6 +410,10 @@ def test_train_sota_baselines_multi_env_builder() -> None:
 
 
 def test_multimodal_teacher_rgbd_only_and_vram_safe_ema() -> None:
+    """Execute `test_multimodal_teacher_rgbd_only_and_vram_safe_ema`.
+
+    中文：回归单元测试，验证 `test_multimodal_teacher_rgbd_only_and_vram_safe_ema` 对应的模块契约与数值/逻辑正确性。
+    """
     from topobelief.envs.synthetic_bifurcation import SyntheticBifurcationEnv
     from topobelief.models.flow.privileged_teacher import PrivilegedSceneTeacher
     from topobelief.models.jepa.losses import JEPALoss

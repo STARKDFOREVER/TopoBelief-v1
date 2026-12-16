@@ -2,6 +2,8 @@
 
 Executes all paper variants using Hydra's compose API, aggregates TSR/VR/ART/CR/Latency/MAE/ECE,
 exports CSV + JSON summaries, and prints a publication-ready Markdown comparison table.
+
+自动化 Table 2 基线矩阵与 Table 3 消融矩阵批量评测调度脚本（默认 synthetic 后端）。
 """
 
 from __future__ import annotations
@@ -52,6 +54,10 @@ BENCHMARK_MATRIX: List[Tuple[str, List[str]]] = [
 
 
 def format_markdown_table(rows: List[Dict[str, object]]) -> str:
+    """Execute `format_markdown_table`.
+
+    中文：实现 `format_markdown_table` 核心逻辑。
+    """
     headers = ["Variant", "TSR ↑", "VR ↑", "ART (s) ↓", "CR ↓", "Latency (ms) ↓", "MAE (m) ↓", "ECE ↓"]
     lines = [
         "| " + " | ".join(headers) + " |",
@@ -66,6 +72,10 @@ def format_markdown_table(rows: List[Dict[str, object]]) -> str:
 
 
 def main() -> None:
+    """Execute `main`.
+
+    中文：CLI 主入口函数，解析配置并驱动完整执行流程。
+    """
     parser = argparse.ArgumentParser(description="Run TopoBelief + Topo-UNIQUE Benchmark Suite")
     parser.add_argument(
         "--config-dir",

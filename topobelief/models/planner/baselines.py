@@ -1,4 +1,7 @@
-"""Table 2 reactive & myopic tracking baselines registered in PLANNER_REGISTRY."""
+"""Table 2 reactive & myopic tracking baselines registered in PLANNER_REGISTRY.
+
+经典对照基线规划器（Myopic Pursuit、Visibility Greedy、Clairvoyant Oracle、Open-Loop 等）。
+"""
 
 from __future__ import annotations
 
@@ -23,6 +26,10 @@ def _select_best(
     candidates: CandidateManeuverSet,
     scores: torch.Tensor,
 ) -> StrategicDecision:
+    """Execute `_select_best`.
+
+    中文：实现 `_select_best` 核心逻辑。
+    """
     B, _, H, _ = candidates.trajectories.shape
     best_idx = scores.argmax(dim=-1)
     idx_traj = best_idx[:, None, None, None].expand(B, 1, H, 3)
@@ -41,8 +48,10 @@ def _select_best(
 class MyopicPursuitBaseline(BaseStrategicEvaluator):
     """Table 2 baseline: Reactive Elastic-Tracker-style myopic standoff pursuit.
 
-    Ignores future occlusion branching and selects the candidate maneuver whose endpoint
-    best tracks the desired standoff distance behind the last known target position.
+        Ignores future occlusion branching and selects the candidate maneuver whose endpoint
+        best tracks the desired standoff distance behind the last known target position.
+
+    中文说明：`MyopicPursuitBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(self, desired_standoff: float = 3.2, altitude_weight: float = 0.5) -> None:
@@ -58,6 +67,10 @@ class MyopicPursuitBaseline(BaseStrategicEvaluator):
         z_t: LatentContext,
         history: Optional[ObservationHistory] = None,
     ) -> StrategicDecision:
+        """Execute `evaluate`.
+
+        中文：执行 `MyopicPursuitBaseline.evaluate` 验证/评测流程并汇总指标。
+        """
         del probe_fn, z_t
         trajs = candidates.trajectories  # [B, K, H, 3]
         if history is not None:
@@ -76,7 +89,10 @@ class MyopicPursuitBaseline(BaseStrategicEvaluator):
 
 @PLANNER_REGISTRY.register("visibility_greedy")
 class VisibilityGreedyBaseline(BaseStrategicEvaluator):
-    """Table 2 baseline: Single-step greedy visibility maximizer (no multi-step or branching)."""
+    """Table 2 baseline: Single-step greedy visibility maximizer (no multi-step or branching).
+
+    中文说明：`VisibilityGreedyBaseline` 核心类实现，封装对应模块的状态、前向推理与接口契约。
+    """
 
     def __init__(
         self,
@@ -97,6 +113,10 @@ class VisibilityGreedyBaseline(BaseStrategicEvaluator):
         z_t: LatentContext,
         history: Optional[ObservationHistory] = None,
     ) -> StrategicDecision:
+        """Execute `evaluate`.
+
+        中文：执行 `VisibilityGreedyBaseline.evaluate` 验证/评测流程并汇总指标。
+        """
         trajs = candidates.trajectories  # [B, K, H, 3]
         B, K, _, _ = trajs.shape
 

@@ -1,4 +1,7 @@
-"""Structured JSONL + console experiment logger for training and debugging."""
+"""Structured JSONL + console experiment logger for training and debugging.
+
+零外部依赖的结构化 JSONL 训练/评测日志记录器。
+"""
 
 from __future__ import annotations
 
@@ -11,8 +14,10 @@ from typing import Dict, Optional
 class ExperimentLogger:
     """Writes per-epoch and per-step scalar metrics to both console and a JSONL file.
 
-    Keeps zero external dependencies (no wandb/tensorboard required) while making
-    loss curves, gradient norms, and calibration metrics trivial to inspect or plot.
+        Keeps zero external dependencies (no wandb/tensorboard required) while making
+        loss curves, gradient norms, and calibration metrics trivial to inspect or plot.
+
+    中文说明：`ExperimentLogger` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(self, log_dir: str | Path, stage_name: str) -> None:
@@ -30,6 +35,10 @@ class ExperimentLogger:
         split: str = "train",
         print_console: bool = True,
     ) -> None:
+        """Execute `log`.
+
+        中文：实现 `ExperimentLogger.log` 核心逻辑。
+        """
         record: Dict[str, object] = {
             "stage": self.stage_name,
             "split": split,

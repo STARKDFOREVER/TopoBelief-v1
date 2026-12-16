@@ -1,4 +1,7 @@
-"""Section 4.1 JEPA loss: masked L1 prediction + isotropic Gaussian anti-collapse L_gauss (Eq. 9)."""
+"""Section 4.1 JEPA loss: masked L1 prediction + isotropic Gaussian anti-collapse L_gauss (Eq. 9).
+
+抗表征坍缩的 Dense JEPA 损失（方差/协方差正则、高斯切片 Epps-Pulley 分布对齐与特征图预测损失）。
+"""
 
 from __future__ import annotations
 
@@ -15,9 +18,11 @@ from topobelief.models.jepa.base import BaseJEPALoss
 class JEPALoss(BaseJEPALoss):
     """Target-masked L1 latent prediction loss + isotropic Gaussian anti-collapse regularization.
 
-    Combines moment matching (mean=0, variance=1, off-diagonal covariance=0) with a
-    sliced 1D Epps-Pulley characteristic-function test for isotropic Gaussianity.
-    Setting `beta_reg = 0.0` reproduces Table 3 ablation `w/o JEPA Gaussian Reg`.
+        Combines moment matching (mean=0, variance=1, off-diagonal covariance=0) with a
+        sliced 1D Epps-Pulley characteristic-function test for isotropic Gaussianity.
+        Setting `beta_reg = 0.0` reproduces Table 3 ablation `w/o JEPA Gaussian Reg`.
+
+    中文说明：`JEPALoss` 核心类实现，封装对应模块的状态、前向推理与接口契约。
     """
 
     def __init__(
@@ -42,8 +47,10 @@ class JEPALoss(BaseJEPALoss):
     def _epps_pulley_1d(self, proj: torch.Tensor) -> torch.Tensor:
         """Sliced characteristic-function Gaussianity test against N(0, 1).
 
-        Args:
-            proj: [M, K_slices] standardized 1D projections.
+                Args:
+                    proj: [M, K_slices] standardized 1D projections.
+
+        中文：实现 `JEPALoss._epps_pulley_1d` 核心逻辑。
         """
         t_grid = torch.linspace(0.5, 3.0, 5, device=proj.device, dtype=proj.dtype)  # [G]
         # angles: [M, K_slices, G]
@@ -58,7 +65,10 @@ class JEPALoss(BaseJEPALoss):
         tokens: torch.Tensor,
         static_mask: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
-        """Compute L_gauss(Z_t) on static tokens encouraging Z_t ~ N(0, I)."""
+        """Compute L_gauss(Z_t) on static tokens encouraging Z_t ~ N(0, I).
+
+        中文：实现 `JEPALoss.isotropic_gaussian_reg` 核心逻辑。
+        """
         flat = tokens.reshape(-1, tokens.shape[-1])
         if static_mask is not None:
             valid = static_mask.reshape(-1) > 0.5
@@ -102,7 +112,10 @@ class JEPALoss(BaseJEPALoss):
         context_tokens: torch.Tensor,
         static_mask: Optional[torch.Tensor] = None,
     ) -> Tuple[torch.Tensor, Dict[str, torch.Tensor]]:
-        """Compute L_JEPA = L_masked_L1 + beta_reg * L_gauss."""
+        """Compute L_JEPA = L_masked_L1 + beta_reg * L_gauss.
+
+        中文：执行 `JEPALoss.forward` 前向计算并返回对应特征或预测张量。
+        """
         # Normalize target tokens smoothly like V-JEPA 2 layer-normalized targets
         target_norm = F.layer_norm(target_tokens.detach(), (target_tokens.shape[-1],))
         pred_norm = F.layer_norm(pred_tokens, (pred_tokens.shape[-1],))
