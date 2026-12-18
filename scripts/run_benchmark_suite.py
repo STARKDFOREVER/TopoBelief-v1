@@ -3,7 +3,7 @@
 Executes all paper variants using Hydra's compose API, aggregates TSR/VR/ART/CR/Latency/MAE/ECE,
 exports CSV + JSON summaries, and prints a publication-ready Markdown comparison table.
 
-自动化 Table 2 基线矩阵与 Table 3 消融矩阵批量评测调度脚本（默认 synthetic 后端）。
+自动化 Table 2 基线矩阵与 Table 3 消融矩阵批量评测调度脚本（默认 airsim 真实仿真后端；官方 SOTA 基线由 scripts/run_official_*.py 独立运行）。
 """
 
 from __future__ import annotations
@@ -26,18 +26,11 @@ from hydra import compose, initialize_config_dir
 from scripts.eval_closed_loop import evaluate_config
 
 BENCHMARK_MATRIX: List[Tuple[str, List[str]]] = [
-    ("TopoBelief v1 (Discrete Primitives)", []),
+    ("TopoBelief v1 (Pure-RGB DINOv2-LoRA)", []),
     ("Topo-UNIQUE v2 (Flow Expert + Cascaded MPC)", ["model/planner=topo_unique"]),
+    ("TopoBelief v1 (V-JEPA 2-LoRA)", ["model/jepa=vjepa2_lora"]),
     ("Baseline: Myopic Pursuit", ["model/planner=myopic_pursuit"]),
     ("Baseline: Visibility Greedy", ["model/planner=visibility_greedy"]),
-    ("SOTA: Elastic-Tracker (Visibility Corridor)", ["model/planner=elastic_tracker"]),
-    ("SOTA: TD-MPC2 (Latent WM + MPPI)", ["model/planner=tdmpc2_world_model"]),
-    ("SOTA: OA-VAT / PPO-RL (Recurrent Policy)", ["model/planner=occlusion_aware_rl"]),
-    ("SOTA: Eva-Tracker (View-Angle Anticipation)", ["model/planner=eva_tracker"]),
-    ("SOTA: BELTA (Belief-Space Chance MPC)", ["model/planner=belta_belief_mpc"]),
-    ("SOTA: GC-VAT (Goal-Cond. Attention RL)", ["model/planner=gc_vat"]),
-    ("SOTA: TrackVLA++ (Action-Chunk Transformer)", ["model/planner=trackvla_pp"]),
-    ("SOTA: Peekaboo (Active Occlusion-Peeking)", ["model/planner=peekaboo_wm"]),
     ("Ablation 1: w/o Coupled Flow", ["model/flow=factorized_flow"]),
     ("Ablation 2: w/o Learned Anchors", ["model/probe=uniform_anchor"]),
     (
@@ -47,9 +40,8 @@ BENCHMARK_MATRIX: List[Tuple[str, List[str]]] = [
     ("Ablation 4: w/o Non-Anticipative (Clairvoyant)", ["model/planner=clairvoyant"]),
     ("Ablation 5: w/o Non-Anticipative (Open-Loop)", ["model/planner=open_loop"]),
     ("Ablation 6: w/o JEPA Gauss Reg", ["model/jepa=no_gauss_reg"]),
-    ("Ablation 7: + Depth Prior (Tri-State D_t)", ["model/probe=lipschitz_depth_prior"]),
-    ("Ablation 8: Pure Flow Action Expert (No V_cont)", ["model/planner=pure_action_expert"]),
-    ("Ablation 9: Dense 3D Voxel Decoder (32^3)", ["model/probe=dense_voxel_decoder"]),
+    ("Ablation 7: Pure Flow Action Expert (No V_cont)", ["model/planner=pure_action_expert"]),
+    ("Ablation 8: Dense 3D Voxel Decoder (32^3)", ["model/probe=dense_voxel_decoder"]),
 ]
 
 
@@ -96,7 +88,7 @@ def main() -> None:
     parser.add_argument("--device", type=str, default="cpu")
     parser.add_argument("--num-scenarios", type=int, default=8)
     parser.add_argument("--ode-steps", type=int, default=2)
-    parser.add_argument("--env-type", type=str, default="synthetic", choices=["synthetic", "airsim", "webots_dat", "elastic_ros"])
+    parser.add_argument("--env-type", type=str, default="airsim", choices=["airsim", "webots_dat", "elastic_ros"])
     parser.add_argument("--export-mat", action="store_true", help="Export per-variant .mat and aggregated benchmark_suite_all.mat for MATLAB")
     parser.add_argument("--extra-override", action="append", default=[])
     args = parser.parse_args()
@@ -120,9 +112,7 @@ def main() -> None:
                 .replace("^", "")
             )
             env_overrides = []
-            if args.env_type == "synthetic":
-                env_overrides.append("eval.env_type=synthetic")
-            elif args.env_type == "airsim":
+            if args.env_type == "airsim":
                 env_overrides.append("eval=airsim_bifurcation")
             elif args.env_type == "webots_dat":
                 env_overrides.append("eval=dat_bench")

@@ -33,67 +33,6 @@ from topobelief.core.types import (
 from topobelief.models.planner.base import ProbeFn
 
 
-def _unproject_depth_obstacle_points(
-    history: Optional[ObservationHistory],
-    max_points: int = 192,
-    min_depth: float = 0.25,
-    max_depth: float = 8.0,
-) -> Optional[torch.Tensor]:
-    """Subsample real-depth frame D_t into a compact 3D world-frame obstacle point cloud [B, M, 3].
-
-            Returns None when depth is missing or contains no valid metric measurements (pure-RGB mode).
-
-    中文说明：
-    - 作用：实现 `_unproject_depth_obstacle_points` 功能逻辑。
-    - 输入：`history` (Optional[ObservationHistory])、`max_points` (int)、`min_depth` (float)、`max_depth` (float)。
-    - 输出：`Optional[torch.Tensor]` 类型结果。
-    - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
-    """
-    if history is None or history.depth is None:
-        return None
-    depth = history.depth[:, -1, 0]       # [B, H, W]
-    pose = history.cam_poses[:, -1]       # [B, 4, 4]
-    K = history.cam_intrinsics            # [B, 3, 3]
-    dyn = history.dynamic_mask[:, -1, 0] if history.dynamic_mask is not None else None
-
-    B, H, W = depth.shape
-    device, dtype = depth.device, depth.dtype
-    stride = max(1, int(((H * W) / max_points) ** 0.5))
-    d_sub = depth[:, ::stride, ::stride]
-    hs, ws = d_sub.shape[1], d_sub.shape[2]
-
-    ys = torch.arange(0, H, stride, device=device, dtype=dtype)[:hs]
-    xs = torch.arange(0, W, stride, device=device, dtype=dtype)[:ws]
-    yy, xx = torch.meshgrid(ys, xs, indexing="ij")
-    u = xx.reshape(1, -1).expand(B, -1)
-    v = yy.reshape(1, -1).expand(B, -1)
-    z = d_sub.reshape(B, -1)
-
-    valid = (z > min_depth) & (z < max_depth)
-    if dyn is not None:
-        dyn_sub = dyn[:, ::stride, ::stride].reshape(B, -1)
-        valid = valid & (dyn_sub < 0.5)
-
-    if not bool(valid.any().item()):
-        return None
-
-    fx = K[:, 0, 0].unsqueeze(-1).clamp(min=1e-4)
-    fy = K[:, 1, 1].unsqueeze(-1).clamp(min=1e-4)
-    cx = K[:, 0, 2].unsqueeze(-1)
-    cy = K[:, 1, 2].unsqueeze(-1)
-
-    x_c = (u - cx) * z / fx
-    y_c = (v - cy) * z / fy
-    pts_c = torch.stack([x_c, y_c, z], dim=-1)  # [B, M, 3]
-
-    R_wc = pose[:, :3, :3]
-    t_wc = pose[:, :3, 3]
-    pts_w = torch.bmm(pts_c, R_wc.transpose(1, 2)) + t_wc[:, None, :]
-    far = torch.full_like(pts_w, 1e4)
-    pts_w = torch.where(valid.unsqueeze(-1), pts_w, far)
-    return pts_w
-
-
 @EXECUTOR_REGISTRY.register("decoupled_passthrough")
 class DecoupledSafetyPassthrough(nn.Module):
     """Preserves original v1 behavior: passes StrategicDecision directly to downstream filter.
@@ -272,7 +211,6 @@ class TemporalCascadedMPCExecutor(nn.Module):
 
             hist_bs = ObservationHistory(
                 rgb=_rep(history.rgb),
-                depth=_rep(history.depth),
                 cam_poses=_rep(history.cam_poses),
                 cam_intrinsics=_rep(history.cam_intrinsics),
                 observer_state=_rep(history.observer_state),
@@ -433,7 +371,7 @@ class TemporalCascadedMPCExecutor(nn.Module):
         p_ref_hf = ref_traj[:, hf_idx].detach()
         p_ref_lf = ref_traj[:, -1].detach()
 
-        obs_pts = _unproject_depth_obstacle_points(history)
+        obs_pts = None  # Pure-RGB mode: use 1-shot RTI neural 1-Lipschitz SDF safety hyperplane
         pure_rgb_obs_fallback = 0.0
         g_vec = torch.tensor([0.0, 0.0, 9.81], device=device, dtype=dtype).view(1, 1, 3)
 

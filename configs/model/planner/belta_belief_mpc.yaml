@@ -1,5 +1,0 @@
-name: belta_belief_mpc
-desired_standoff: 3.2
-cvar_alpha: 0.25
-standoff_weight: 0.12
-safety_margin: 0.50

@@ -38,7 +38,7 @@ from hydra import compose, initialize_config_dir
 import topobelief.models  # noqa: F401 - populate registries
 from topobelief.core.geometry import compute_curve_min_clearance, relative_pose
 from topobelief.core.types import CurveQuery, ObservationHistory
-from topobelief.envs import SyntheticBifurcationEnv
+from topobelief.core.types import ObservationHistory, ObstaclePrimitives
 from topobelief.models.world_model import TopoBeliefWorldModel
 
 
@@ -174,7 +174,22 @@ def _collect_sample_pair(
     """
     from topobelief.core.types import StrategicDecision
 
-    env = SyntheticBifurcationEnv()
+    K_bm = torch.tensor([[[128.0, 0.0, 64.0], [0.0, 128.0, 64.0], [0.0, 0.0, 1.0]]], dtype=torch.float32)
+    history = ObservationHistory(
+        rgb=torch.rand(1, 4, 3, 128, 128),
+        cam_poses=torch.eye(4).view(1, 1, 4, 4).expand(1, 4, 4, 4).clone(),
+        cam_intrinsics=K_bm,
+        observer_state=torch.zeros(1, 9),
+        target_hist=torch.tensor([[[4.0, 0.0, 1.5, 0.5, 0.0, 0.0, 0.0]]]).expand(1, 4, 7).clone(),
+        target_valid=torch.ones(1, 4, dtype=torch.bool),
+        dynamic_mask=torch.zeros(1, 4, 1, 128, 128),
+    )
+    obstacles = ObstaclePrimitives(
+        boxes=torch.tensor([[[2.0, 0.0, 1.5, 0.5, 0.5, 1.5, 0.0]]]),
+        box_valid=torch.tensor([[True]]),
+        cylinders=torch.zeros(1, 1, 5),
+        cyl_valid=torch.tensor([[False]]),
+    )
     hist_t, _ = env.reset(seed=seed)
     obstacles = env._obstacles
     # Advance 2 steps using a small forward/yaw step to obtain a true future observation pair
@@ -413,7 +428,7 @@ def bench_evidence(
 
     passed = finite and out_fov_leak == 0.0 and in_fov_gain > 1e-4
     return {
-        "module": f"TriStateEvidenceAggregator (use_depth={agg.use_depth})",
+        "module": "LatentEpipolarEvidenceAggregator (Pure-RGB)",
         "status": "PASS" if passed else "WARN",
         "params": _count_params(agg),
         "inputs": {"anchor_pts": _shape(pts), "feature_map": _shape(z_t.feature_map)},
@@ -708,7 +723,7 @@ def run_module_benchmarks(
     device_str: str = "cpu",
     planner_cfg: str = "topo_unique",
     flow_cfg: str = "stc_flow",
-    jepa_cfg: str = "dense_rgbd_jepa",
+    jepa_cfg: str = "dense_rgb_jepa",
     probe_cfg: str = "lipschitz_learned_anchor",
     stage1_ckpt: Optional[str] = None,
     stage2_ckpt: Optional[str] = None,
@@ -850,7 +865,7 @@ def main() -> None:
     parser.add_argument("--device", default="cpu", help="cpu or cuda")
     parser.add_argument("--planner", default="topo_unique")
     parser.add_argument("--flow", default="stc_flow")
-    parser.add_argument("--jepa", default="dense_rgbd_jepa")
+    parser.add_argument("--jepa", default="dense_rgb_jepa")
     parser.add_argument("--probe", default="lipschitz_learned_anchor")
     parser.add_argument("--stage1-ckpt", default=None)
     parser.add_argument("--stage2-ckpt", default=None)

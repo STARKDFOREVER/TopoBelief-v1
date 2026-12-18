@@ -1,5 +1,5 @@
 defaults:
-  - dense_rgbd_jepa
+  - dense_rgb_jepa
 
 encoder:
   backbone: vjepa2
@@ -7,7 +7,7 @@ encoder:
   vjepa2_local_dir: third_party/vjepa2
   vjepa2_ckpt_path: null
   use_modelscope: true
-  modelscope_model_id: facebook/vjepa2-vitg-fpc64-384
+  modelscope_model_id: facebook/vjepa2-vitl-fpc64-256
   modelscope_cache_dir: null
   freeze_backbone: false
   finetune_mode: lora            # options: freeze | lora | last_k | full

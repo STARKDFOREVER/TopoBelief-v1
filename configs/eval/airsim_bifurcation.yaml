@@ -18,4 +18,3 @@ airsim:
   target_segmentation_id: null
   obstacle_map_path: null
   fov_deg: 90.0
-  mock_mode: false

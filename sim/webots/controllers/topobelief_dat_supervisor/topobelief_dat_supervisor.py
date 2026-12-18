@@ -68,7 +68,6 @@ def _send_frame(
     conn: socket.socket,
     header: Dict[str, Any],
     rgb_bytes: bytes,
-    depth_bytes: bytes,
 ) -> None:
     """Execute `_send_frame`.
 
@@ -79,9 +78,9 @@ def _send_frame(
     - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
     """
     header["rgb_bytes"] = len(rgb_bytes)
-    header["depth_bytes"] = len(depth_bytes)
+    header["depth_bytes"] = 0
     raw_hdr = json.dumps(header).encode("utf-8")
-    conn.sendall(struct.pack("!I", len(raw_hdr)) + raw_hdr + rgb_bytes + depth_bytes)
+    conn.sendall(struct.pack("!I", len(raw_hdr)) + raw_hdr + rgb_bytes)
 
 
 def _build_T_WC(pos: np.ndarray, yaw: float) -> np.ndarray:
@@ -117,8 +116,6 @@ class TopoBeliefDATSupervisor:
 
         self.camera = self.supervisor.getDevice("front_rgb_camera")
         self.camera.enable(self.timestep)
-        self.rangefinder = self.supervisor.getDevice("front_depth_camera")
-        self.rangefinder.enable(self.timestep)
 
         self.uav_node = self.supervisor.getSelf()
         self.uav_trans = self.uav_node.getField("translation")
@@ -232,24 +229,14 @@ class TopoBeliefDATSupervisor:
                 return True
         return False
 
-    def _capture_rgb_depth(self) -> Tuple[bytes, bytes, int, int]:
-        """Execute `_capture_rgb_depth`.
-
-        中文说明：
-        - 作用：实现 `TopoBeliefDATSupervisor._capture_rgb_depth` 功能逻辑。
-        - 输入：无额外输入参数（仅使用实例内部状态或默认配置）。
-        - 输出：`Tuple[bytes, bytes, int, int]` 类型结果。
-        - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
-        """
+    def _capture_rgb(self) -> Tuple[bytes, int, int]:
+        """Capture pure RGB frame from Webots front camera (no depth)."""
         w = self.camera.getWidth()
         h = self.camera.getHeight()
-        bgra = np.frombuffer(self.camera.getImage(), dtype=np.uint8).reshape(h, w, 4)
-        rgb = np.ascontiguousarray(bgra[:, :, [2, 1, 0]])  # BGRA -> RGB
-
-        depth_list = self.rangefinder.getRangeImage()
-        depth = np.asarray(depth_list, dtype=np.float32).reshape(h, w)
-        depth = np.clip(np.nan_to_num(depth, nan=20.0, posinf=20.0), 0.0, 20.0)
-        return rgb.tobytes(), np.ascontiguousarray(depth).tobytes(), h, w
+        raw = self.camera.getImage()
+        bgra = np.frombuffer(raw, dtype=np.uint8).reshape(h, w, 4)
+        rgb = np.ascontiguousarray(bgra[:, :, :3][:, :, ::-1])
+        return rgb.tobytes(), h, w
 
     def _step_sim(self, dt: float) -> None:
         """Execute `_step_sim`.
@@ -303,7 +290,7 @@ class TopoBeliefDATSupervisor:
                             self.tgt_trans.setSFVec3f([float(p_tgt[0]), float(p_tgt[1]), float(p_tgt[2])])
                         distractors = self._update_distractors(p_tgt)
                         self._step_sim(float(msg.get("dt", 0.04)))
-                        rgb_b, depth_b, h, w = self._capture_rgb_depth()
+                        rgb_b, h, w = self._capture_rgb()
                         self.prev_obs_pos = p_obs.copy()
                         self.prev_tgt_pos = p_tgt.copy()
                         _send_frame(
@@ -323,7 +310,6 @@ class TopoBeliefDATSupervisor:
                                 "collided": False,
                             },
                             rgb_b,
-                            depth_b,
                         )
                     elif cmd == "step":
                         dt = float(msg.get("dt", 0.08))
@@ -342,7 +328,7 @@ class TopoBeliefDATSupervisor:
                         v_obs = (p_obs - self.prev_obs_pos) / max(dt, 1e-3)
                         self.prev_obs_pos = p_obs.copy()
                         self.prev_tgt_pos = p_tgt.copy()
-                        rgb_b, depth_b, h, w = self._capture_rgb_depth()
+                        rgb_b, h, w = self._capture_rgb()
                         collided = self._check_collision(p_obs)
                         _send_frame(
                             conn,
@@ -359,7 +345,6 @@ class TopoBeliefDATSupervisor:
                                 "collided": collided,
                             },
                             rgb_b,
-                            depth_b,
                         )
             except Exception as exc:
                 print(f"[Webots DAT Supervisor] Session ended: {exc}")

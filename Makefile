@@ -1,32 +1,34 @@
-.PHONY: test debug smoke train-all benchmark clean
+.PHONY: test debug setup-baselines train-dinov2 train-vjepa2 benchmark clean
 
 export PYTHONPATH := .:$(PYTHONPATH)
 
 PYTHON ?= python3
-DEVICE ?= cpu
-ENV_TYPE ?= synthetic
+DEVICE ?= cuda
+ENV_TYPE ?= airsim
 
 test:
 	$(PYTHON) -m pytest -v tests/
 
 debug:
-	$(PYTHON) scripts/debug_pipeline.py device=$(DEVICE)
+	$(PYTHON) scripts/debug_pipeline.py device=$(DEVICE) model/jepa=dense_rgb_jepa data.img_height=128 data.img_width=128
 
-smoke:
-	$(PYTHON) scripts/collect_data.py device=$(DEVICE) +num_collect_episodes=8 +collect_steps=20 data.img_height=64 data.img_width=64 data.dir=data/smoke_episodes
-	$(PYTHON) scripts/train_stage1.py device=$(DEVICE) train.epochs=3 data.batch_size=4 data.num_workers=0 data.img_height=64 data.img_width=64 data.dir=data/smoke_episodes checkpoints.stage1=checkpoints/smoke_stage1.pt
-	$(PYTHON) scripts/train_stage2.py device=$(DEVICE) train.epochs=3 data.batch_size=4 data.num_workers=0 data.img_height=64 data.img_width=64 data.dir=data/smoke_episodes checkpoints.stage1=checkpoints/smoke_stage1.pt checkpoints.stage2=checkpoints/smoke_stage2.pt
-	$(PYTHON) scripts/train_stage3.py device=$(DEVICE) train.epochs=3 data.batch_size=4 data.num_workers=0 data.img_height=64 data.img_width=64 data.dir=data/smoke_episodes checkpoints.stage1=checkpoints/smoke_stage1.pt checkpoints.stage2=checkpoints/smoke_stage2.pt checkpoints.stage3=checkpoints/smoke_stage3.pt
-	$(PYTHON) scripts/run_benchmark_suite.py --device $(DEVICE) --env-type $(ENV_TYPE) --episodes 4 --steps 25 --num-scenarios 4 --ode-steps 2 --out-dir results/smoke_suite --extra-override data.img_height=64 --extra-override data.img_width=64 --extra-override checkpoints.stage2=checkpoints/smoke_stage2.pt --extra-override checkpoints.stage3=checkpoints/smoke_stage3.pt
+setup-baselines:
+	bash third_party/setup_official_baselines.sh
 
-train-all:
-	$(PYTHON) scripts/collect_data.py
-	$(PYTHON) scripts/train_stage1.py
-	$(PYTHON) scripts/train_stage2.py
-	$(PYTHON) scripts/train_stage3.py
+train-dinov2:
+	$(PYTHON) scripts/collect_data.py +collect_env=$(ENV_TYPE) model/jepa=dinov2_lora data.img_height=224 data.img_width=224
+	$(PYTHON) scripts/train_stage1.py device=$(DEVICE) model/jepa=dinov2_lora data.img_height=224 data.img_width=224 data.batch_size=16
+	$(PYTHON) scripts/train_stage2.py device=$(DEVICE) model/jepa=dinov2_lora data.img_height=224 data.img_width=224 data.batch_size=16
+	$(PYTHON) scripts/train_stage3.py device=$(DEVICE) model/jepa=dinov2_lora data.img_height=224 data.img_width=224 data.batch_size=16
+
+train-vjepa2:
+	$(PYTHON) scripts/collect_data.py +collect_env=$(ENV_TYPE) model/jepa=vjepa2_lora data.img_height=224 data.img_width=224
+	$(PYTHON) scripts/train_stage1.py device=$(DEVICE) model/jepa=vjepa2_lora data.img_height=224 data.img_width=224 data.batch_size=8
+	$(PYTHON) scripts/train_stage2.py device=$(DEVICE) model/jepa=vjepa2_lora data.img_height=224 data.img_width=224 data.batch_size=8
+	$(PYTHON) scripts/train_stage3.py device=$(DEVICE) model/jepa=vjepa2_lora data.img_height=224 data.img_width=224 data.batch_size=8
 
 benchmark:
-	$(PYTHON) scripts/run_benchmark_suite.py --device $(DEVICE) --env-type $(ENV_TYPE) --episodes 20 --steps 80
+	$(PYTHON) scripts/run_benchmark_suite.py --device $(DEVICE) --env-type $(ENV_TYPE) --episodes 20 --steps 100
 
 clean:
-	rm -rf .pytest_cache logs/ results/smoke_suite/ checkpoints/smoke_*.pt data/smoke_episodes/
+	rm -rf .pytest_cache logs/

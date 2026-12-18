@@ -1,5 +1,0 @@
-defaults:
-  - lipschitz_learned_anchor
-
-evidence:
-  use_depth: true                # Ablation: enable explicit metric Free/Surface/Unknown depth prior

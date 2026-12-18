@@ -31,7 +31,6 @@ class ObservationHistory:
     """
 
     rgb: torch.Tensor              # [B, T, 3, H_img, W_img]
-    depth: torch.Tensor            # [B, T, 1, H_img, W_img] (meters)
     cam_poses: torch.Tensor        # [B, T, 4, 4] camera-to-world extrinsics T_WC
     cam_intrinsics: torch.Tensor   # [B, 3, 3] camera intrinsics K
     observer_state: torch.Tensor   # [B, 9] (p^O, v^O, euler)
@@ -50,7 +49,6 @@ class ObservationHistory:
         """
         return ObservationHistory(
             rgb=self.rgb.to(device),
-            depth=self.depth.to(device),
             cam_poses=self.cam_poses.to(device),
             cam_intrinsics=self.cam_intrinsics.to(device),
             observer_state=self.observer_state.to(device),

@@ -72,7 +72,6 @@ def main() -> None:
         img_height=128,
         img_width=128,
         episode_steps=max(args.steps + 2, 10),
-        mock_mode=args.mock,
     )
 
     t0 = time.perf_counter()
@@ -82,7 +81,6 @@ def main() -> None:
     assert torch.isfinite(obs.cam_poses).all(), "Non-finite cam_poses in AirSim reset()"
     print(
         f"  reset() OK ({reset_ms:.1f} ms) | rgb={tuple(obs.rgb.shape)} "
-        f"depth={tuple(obs.depth.shape) if obs.depth is not None else None} "
         f"cam_poses={tuple(obs.cam_poses.shape)} los={info.gt_los_clearance:.3f}m"
     )
 

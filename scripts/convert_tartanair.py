@@ -1,4 +1,4 @@
-"""Convert TartanAir / TartanAir-V2 trajectories (RGB + Depth + NED poses) into TopoBelief .npz episodes.
+"""Convert TartanAir / TartanAir-V2 trajectories (Pure-RGB + NED poses) into TopoBelief .npz episodes.
 
 将 TartanAir / TartanAir-V2 数据集轨迹（RGB 图像 + 深度图 + AirSim/NED 相机位姿）
 一键转换为 TopoBelief Stage 2（纯 RGB Plücker JEPA + STC-Flow）可直接训练的离线 .npz 数据集。
@@ -92,44 +92,6 @@ def load_rgb_frame(path: Path, height: int, width: int) -> np.ndarray:
     return np.transpose(arr, (2, 0, 1))
 
 
-def load_depth_frame(
-    depth_dir: Path,
-    frame_stem: str,
-    height: int,
-    width: int,
-    max_depth: float = 20.0,
-) -> np.ndarray:
-    """Load matching TartanAir depth `.npy` (if present), sanitize NaNs, and resize to [1, H, W].
-
-    中文说明：
-    - 作用：实现 `load_depth_frame` 功能逻辑。
-    - 输入：`depth_dir` (Path)、`frame_stem` (str)、`height` (int)、`width` (int)、`max_depth` (float)。
-    - 输出：`np.ndarray` 类型结果。
-    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
-    """
-    cand_names = [
-        f"{frame_stem.replace('_left', '_left_depth')}.npy",
-        f"{frame_stem}_depth.npy",
-        f"{frame_stem}.npy",
-    ]
-    depth_path: Optional[Path] = None
-    for name in cand_names:
-        p = depth_dir / name
-        if p.exists():
-            depth_path = p
-            break
-
-    if depth_path is None:
-        return np.full((1, height, width), max_depth * 0.5, dtype=np.float32)
-
-    d = np.load(str(depth_path)).astype(np.float32)
-    d = np.nan_to_num(d, nan=max_depth, posinf=max_depth, neginf=0.1)
-    d = np.clip(d, 0.05, max_depth)
-    if d.shape != (height, width):
-        d_im = Image.fromarray(d, mode="F").resize((width, height), Image.Resampling.NEAREST)
-        d = np.asarray(d_im, dtype=np.float32)
-    return d[None, :, :]
-
 
 def convert_tartanair_dataset(
     tartanair_dir: str | Path,
@@ -140,7 +102,6 @@ def convert_tartanair_dataset(
     stride: int = 40,
     dt: float = 0.1,
     fov_deg: float = 90.0,
-    max_depth: float = 20.0,
     max_episodes: Optional[int] = None,
     virtual_target_dist: float = 3.5,
 ) -> List[Path]:
@@ -199,14 +160,12 @@ def convert_tartanair_dataset(
         tgt_vel = np.zeros_like(tgt_pos)
         tgt_vel[1:] = (tgt_pos[1:] - tgt_pos[:-1]) / max(dt, 1e-3)
 
-        depth_dir = traj_dir / "depth_left"
         for start in range(0, n_frames - episode_steps + 1, max(1, stride)):
             if max_episodes is not None and ep_id >= max_episodes:
                 return saved_paths
             collector.start_episode(cam_intrinsics=K, boxes=empty_boxes, cylinders=empty_cyls)
             for idx in range(start, start + episode_steps):
                 rgb = load_rgb_frame(img_paths[idx], img_height, img_width)
-                depth = load_depth_frame(depth_dir, img_paths[idx].stem, img_height, img_width, max_depth=max_depth)
                 obs_state = np.concatenate([obs_pos[idx], obs_vel[idx], obs_acc[idx]], axis=0).astype(np.float32)
                 tgt_state = np.concatenate(
                     [tgt_pos[idx], tgt_vel[idx], np.array([1.0], dtype=np.float32)], axis=0
@@ -214,7 +173,6 @@ def convert_tartanair_dataset(
                 dyn_mask = np.zeros((1, img_height, img_width), dtype=np.float32)
                 collector.add_step(
                     rgb=rgb,
-                    depth=depth,
                     cam_pose=T_WCs[idx],
                     observer_state=obs_state,
                     target_state=tgt_state,
@@ -245,7 +203,6 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--stride", type=int, default=40, help="Sliding-window stride between episodes.")
     p.add_argument("--dt", type=float, default=0.1)
     p.add_argument("--fov-deg", type=float, default=90.0)
-    p.add_argument("--max-depth", type=float, default=20.0)
     p.add_argument("--max-episodes", type=int, default=None, help="Optional cap on total exported episodes.")
     return p.parse_args()
 
@@ -269,7 +226,6 @@ def main() -> None:
         stride=args.stride,
         dt=args.dt,
         fov_deg=args.fov_deg,
-        max_depth=args.max_depth,
         max_episodes=args.max_episodes,
     )
     print(f"[TartanAir] Converted {len(paths)} episodes into {args.output_dir}")

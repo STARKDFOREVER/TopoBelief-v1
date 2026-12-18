@@ -52,7 +52,7 @@ def build_matlab_payload(
     summary: Dict[str, Any],
     traces: Optional[List[Dict[str, Any]]] = None,
     method_name: str = "TopoBelief_v2",
-    env_type: str = "synthetic",
+    env_type: str = "airsim",
 ) -> Dict[str, Any]:
     """Pack evaluation summary and episode traces into a MATLAB-compatible dict.
 
@@ -205,7 +205,7 @@ def save_matlab_dataset(
     summary: Dict[str, Any],
     traces: Optional[List[Dict[str, Any]]] = None,
     method_name: str = "TopoBelief_v2",
-    env_type: str = "synthetic",
+    env_type: str = "airsim",
 ) -> Path:
     """Execute `save_matlab_dataset`.
 
@@ -236,7 +236,7 @@ def main() -> None:
     parser.add_argument("--traces-json", type=str, default=None, help="Optional path to *_traces.json.")
     parser.add_argument("--output-mat", type=str, required=True, help="Destination .mat path.")
     parser.add_argument("--method-name", type=str, default="TopoBelief_v2", help="Method label stored in .mat.")
-    parser.add_argument("--env-type", type=str, default="synthetic", help="Simulator tag (synthetic/airsim/webots_dat).")
+    parser.add_argument("--env-type", type=str, default="airsim", help="Simulator tag (airsim/webots_dat/elastic_ros).")
     args = parser.parse_args()
 
     summary_path = Path(args.summary_json)

@@ -48,14 +48,12 @@ class LatentEpipolarEvidenceAggregator(nn.Module):
         evidence_dim: int = 64,
         surface_tol: float = 0.25,
         max_depth: float = 20.0,
-        use_depth: bool = False,
     ) -> None:
         super().__init__()
         self.context_dim = context_dim
         self.evidence_dim = evidence_dim
         self.surface_tol = surface_tol
         self.max_depth = max_depth
-        self.use_depth = use_depth
         self.out_dim = evidence_dim
 
         # Learned unseen-space prior token (strictly independent of ctx_proj / JEPA feature maps)
@@ -68,16 +66,6 @@ class LatentEpipolarEvidenceAggregator(nn.Module):
             nn.LayerNorm(evidence_dim),
             nn.GELU(),
         )
-
-        # Controlled metric depth-prior residual adapter (only used when use_depth=True)
-        # Input: [smooth_signed_margin, abs_margin_exp, valid_depth]
-        self.depth_prior_adapter = nn.Sequential(
-            nn.Linear(3, evidence_dim),
-            nn.GELU(),
-            nn.Linear(evidence_dim, evidence_dim),
-        )
-        nn.init.normal_(self.depth_prior_adapter[-1].weight, mean=0.0, std=0.05)
-        nn.init.zeros_(self.depth_prior_adapter[-1].bias)
 
         # Learned multi-view attention scorer over [f_jepa_proj, ray_geo] (replaces fixed linspace recency)
         self.view_jepa_key = nn.Linear(context_dim, evidence_dim)
@@ -193,28 +181,6 @@ class LatentEpipolarEvidenceAggregator(nn.Module):
 
         # Continuous ray geometry embedding in latent space [B, T, M, E]
         ray_feat = self._encode_ray_geometry(pts_cam, z_pt, T, device, dtype)
-
-        # Controlled metric depth-prior ablation: strictly untouched when use_depth=False
-        if self.use_depth and history.depth is not None:
-            depth_flat = history.depth.reshape(B * T, 1, H_img, W_img)
-            sampled_depth = F.grid_sample(
-                depth_flat, grid, mode="bilinear", padding_mode="border", align_corners=True
-            ).reshape(B, T, M)
-            valid_depth = (sampled_depth > 0.05) & (sampled_depth < self.max_depth)
-            obs_valid = in_fov & valid_depth
-            depth_diff = sampled_depth - z_pt
-            # Smooth continuous signed margin & surface proximity (no hard step thresholds)
-            tol = max(self.surface_tol, 1e-3)
-            signed_margin = torch.where(
-                obs_valid, torch.tanh(depth_diff / (2.0 * tol)), torch.zeros_like(depth_diff)
-            )
-            surf_prox = torch.where(
-                obs_valid,
-                torch.exp(-((depth_diff / tol) ** 2).clamp(max=20.0)),
-                torch.zeros_like(depth_diff),
-            )
-            depth_raw = torch.stack([signed_margin, surf_prox, obs_valid.to(dtype)], dim=-1)
-            ray_feat = ray_feat + self.depth_prior_adapter(depth_raw)
 
         # World-frame viewing ray directions for multi-view parallax diversity
         cam_origins = history.cam_poses[:, :, :3, 3].unsqueeze(2)  # [B, T, 1, 3]

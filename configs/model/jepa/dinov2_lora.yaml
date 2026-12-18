@@ -1,5 +1,5 @@
 defaults:
-  - dense_rgbd_jepa
+  - dense_rgb_jepa
 
 encoder:
   backbone: dino_wm

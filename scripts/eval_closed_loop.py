@@ -1,4 +1,4 @@
-"""Closed-loop evaluation runner supporting Synthetic, AirSim, Webots DAT, and Elastic-Tracker ROS.
+"""Closed-loop evaluation runner supporting live AirSim, Webots DAT, and Elastic-Tracker ROS (Pure-RGB).
 
 Includes per-scenario breakdown, rich trajectory trace dumps, and optional direct
 MATLAB (.mat) export via scripts/export_matlab_dataset.py.
@@ -32,7 +32,6 @@ from topobelief.envs import (
     AirSimTrackingEnv,
     BaseTrackingEnv,
     ElasticTrackerROSEnv,
-    SyntheticBifurcationEnv,
     WebotsDATTrackingEnv,
 )
 from topobelief.envs.scenarios import SCENARIO_TYPES
@@ -107,7 +106,7 @@ def build_env(cfg: DictConfig, device: torch.device) -> BaseTrackingEnv:
     - 输出：`BaseTrackingEnv` 类型结果。
     - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
     """
-    env_type = str(cfg.eval.get("env_type", "synthetic")).lower()
+    env_type = str(cfg.eval.get("env_type", "airsim")).lower()
     scenarios = tuple(cfg.eval.get("scenario_types", list(SCENARIO_TYPES)))
 
     if env_type == "elastic_ros":
@@ -147,7 +146,6 @@ def build_env(cfg: DictConfig, device: torch.device) -> BaseTrackingEnv:
             collision_radius=float(cfg.eval.collision_radius),
             occluded_threshold=float(cfg.eval.occluded_threshold),
             scenario_types=scenarios,
-            mock_mode=bool(acfg.get("mock_mode", False)),
             device=str(device),
         )
 
@@ -156,7 +154,7 @@ def build_env(cfg: DictConfig, device: torch.device) -> BaseTrackingEnv:
         return WebotsDATTrackingEnv(
             host=str(wcfg.get("host", "127.0.0.1")),
             port=int(wcfg.get("port", 5556)),
-            mode=str(wcfg.get("mode", "tcp")),
+            mode="tcp",
             num_distractors=int(wcfg.get("num_distractors", 2)),
             history_len=int(cfg.data.history_len),
             img_height=int(cfg.data.img_height),
@@ -170,18 +168,7 @@ def build_env(cfg: DictConfig, device: torch.device) -> BaseTrackingEnv:
             device=str(device),
         )
 
-    return SyntheticBifurcationEnv(
-        history_len=int(cfg.data.history_len),
-        img_height=int(cfg.data.img_height),
-        img_width=int(cfg.data.img_width),
-        dt=float(cfg.eval.dt),
-        episode_steps=int(cfg.eval.episode_steps),
-        collision_radius=float(cfg.eval.collision_radius),
-        occluded_threshold=float(cfg.eval.occluded_threshold),
-        scenario_types=scenarios,
-        use_privileged_safety_filter=bool(cfg.eval.get("use_privileged_safety_filter", False)),
-        device=str(device),
-    )
+    raise ValueError(f"Unsupported eval.env_type={env_type!r}. Use 'airsim', 'webots_dat', or 'elastic_ros'.")
 
 
 def evaluate_config(cfg: DictConfig) -> Dict[str, object]:
@@ -196,7 +183,7 @@ def evaluate_config(cfg: DictConfig) -> Dict[str, object]:
     seed_everything(int(cfg.seed))
     pipeline = build_pipeline(cfg)
     env = build_env(cfg, pipeline.device)
-    env_type = str(cfg.eval.get("env_type", "synthetic")).lower()
+    env_type = str(cfg.eval.get("env_type", "airsim")).lower()
 
     num_episodes = int(cfg.eval.num_episodes)
     ep_steps = int(cfg.eval.episode_steps)

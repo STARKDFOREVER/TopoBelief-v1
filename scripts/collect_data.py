@@ -1,4 +1,4 @@
-"""Stage 0: Collect multi-archetype offline episodes from Synthetic, AirSim, or Webots DAT.
+"""Stage 0: Collect multi-archetype offline episodes from live AirSim or Webots DAT simulators (Pure-RGB).
 
 Stage 0 离线多场景轨迹数据采集 CLI 入口脚本。
 """
@@ -18,10 +18,10 @@ import torch
 from omegaconf import DictConfig
 
 from topobelief.core.types import StrategicDecision
+from topobelief.envs.gym_wrapper import extract_last_valid_target_state
 from topobelief.data.collector import TrajectoryCollector
 from topobelief.envs import (
     AirSimTrackingEnv,
-    SyntheticBifurcationEnv,
     WebotsDATTrackingEnv,
 )
 from topobelief.envs.scenarios import SCENARIO_TYPES
@@ -79,7 +79,7 @@ def _build_collection_env(cfg: DictConfig, dt: float, ep_steps: int):
     - 输出：返回计算结果张量/字典/对象。
     - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
     """
-    collect_env = str(cfg.get("collect_env", "synthetic")).lower()
+    collect_env = str(cfg.get("collect_env", "airsim")).lower()
     if collect_env == "airsim":
         acfg = cfg.eval.get("airsim", {})
         return AirSimTrackingEnv(
@@ -97,7 +97,6 @@ def _build_collection_env(cfg: DictConfig, dt: float, ep_steps: int):
             collision_radius=float(cfg.eval.collision_radius),
             occluded_threshold=float(cfg.eval.occluded_threshold),
             scenario_types=SCENARIO_TYPES,
-            mock_mode=bool(acfg.get("mock_mode", False)),
             device="cpu",
         )
     if collect_env == "webots_dat":
@@ -105,7 +104,7 @@ def _build_collection_env(cfg: DictConfig, dt: float, ep_steps: int):
         return WebotsDATTrackingEnv(
             host=str(wcfg.get("host", "127.0.0.1")),
             port=int(wcfg.get("port", 5556)),
-            mode=str(wcfg.get("mode", "tcp")),
+            mode="tcp",
             num_distractors=int(wcfg.get("num_distractors", 2)),
             history_len=int(cfg.data.history_len),
             img_height=int(cfg.data.img_height),
@@ -117,17 +116,7 @@ def _build_collection_env(cfg: DictConfig, dt: float, ep_steps: int):
             scenario_types=SCENARIO_TYPES,
             device="cpu",
         )
-    return SyntheticBifurcationEnv(
-        history_len=int(cfg.data.history_len),
-        img_height=int(cfg.data.img_height),
-        img_width=int(cfg.data.img_width),
-        dt=dt,
-        episode_steps=ep_steps,
-        collision_radius=float(cfg.eval.collision_radius),
-        occluded_threshold=float(cfg.eval.occluded_threshold),
-        scenario_types=SCENARIO_TYPES,
-        device="cpu",
-    )
+    raise ValueError(f"Unsupported collect_env={collect_env!r}. Use 'airsim' or 'webots_dat' (synthetic env has been removed).")
 
 
 @hydra.main(version_base=None, config_path="../configs", config_name="config")
@@ -167,7 +156,6 @@ def main(cfg: DictConfig) -> None:
             for step in range(ep_steps):
                 collector.add_step(
                     rgb=history.rgb[0, -1].numpy(),
-                    depth=history.depth[0, -1].numpy(),
                     cam_pose=history.cam_poses[0, -1].numpy(),
                     observer_state=history.observer_state[0].numpy(),
                     target_state=history.target_hist[0, -1].numpy(),
@@ -177,9 +165,10 @@ def main(cfg: DictConfig) -> None:
                 vis_steps += int(info.is_visible)
                 total_steps += 1
 
+                last_tgt_np, _ = extract_last_valid_target_state(history)
                 dec = _expert_exploration_decision(
                     obs_pos=history.observer_state[0, :3],
-                    tgt_pos=history.target_hist[0, -1, :3],
+                    tgt_pos=torch.from_numpy(last_tgt_np[:3]),
                     step=step,
                     branch_sign=env.current_scenario.branch_sign,
                     dt=dt,
@@ -195,7 +184,7 @@ def main(cfg: DictConfig) -> None:
 
     vr = vis_steps / max(total_steps, 1)
     print(
-        f"[Stage 0] Saved {num_episodes} episodes (env={cfg.get('collect_env', 'synthetic')}) to {cfg.data.dir} "
+        f"[Stage 0] Saved {num_episodes} episodes (env={cfg.get('collect_env', 'airsim')}) to {cfg.data.dir} "
         f"| distribution={scenario_counts} | dataset_visibility_rate={vr:.3f}"
     )
 

@@ -369,7 +369,7 @@ if has_step "train_sota"; then
         set -euo pipefail
         PY="$1"; OUT="$2"; EPS="$3"; ST="$4"; SEED="$5"; DEV_ARG="$6"
         DEV="${DEV_ARG#device=}"
-        ${PY} scripts/train_sota_baselines.py --algo tdmpc2 --out "${OUT}"           --episodes "${EPS}" --episode-steps "${ST}" --seed "${SEED}" --device "${DEV}"
+        ${PY} scripts/run_official_tdmpc2.py --out "${OUT}"           --episodes "${EPS}" --episode-steps "${ST}" --seed "${SEED}" --device "${DEV}"
       ' _ "${PYTHON}" "${ckpt_tdmpc}" "${SOTA_RL_EPISODES}" "${SOTA_RL_STEPS}" "${seed}"
     fi
 
@@ -380,7 +380,7 @@ if has_step "train_sota"; then
         set -euo pipefail
         PY="$1"; OUT="$2"; EPS="$3"; ST="$4"; SEED="$5"; DEV_ARG="$6"
         DEV="${DEV_ARG#device=}"
-        ${PY} scripts/train_sota_baselines.py --algo ppo_rl --out "${OUT}"           --episodes "${EPS}" --episode-steps "${ST}" --seed "${SEED}" --device "${DEV}"
+        ${PY} scripts/run_official_ppo_baselines.py --algo ppo_rgb --out "${OUT}"           --episodes "${EPS}" --episode-steps "${ST}" --seed "${SEED}" --device "${DEV}"
       ' _ "${PYTHON}" "${ckpt_ppo}" "${SOTA_RL_EPISODES}" "${SOTA_RL_STEPS}" "${seed}"
     fi
 
@@ -391,7 +391,7 @@ if has_step "train_sota"; then
         set -euo pipefail
         PY="$1"; OUT="$2"; EPS="$3"; ST="$4"; SEED="$5"; DEV_ARG="$6"
         DEV="${DEV_ARG#device=}"
-        ${PY} scripts/train_sota_baselines.py --algo gc_vat --out "${OUT}" \
+        ${PY} scripts/run_official_ppo_baselines.py --algo gc_vat_rgb --out "${OUT}" \
           --episodes "${EPS}" --episode-steps "${ST}" --seed "${SEED}" --device "${DEV}"
       ' _ "${PYTHON}" "${ckpt_gcvat}" "${SOTA_RL_EPISODES}" "${SOTA_RL_STEPS}" "${seed}"
     fi
@@ -403,7 +403,7 @@ if has_step "train_sota"; then
         set -euo pipefail
         PY="$1"; OUT="$2"; EPS="$3"; ST="$4"; SEED="$5"; DEV_ARG="$6"
         DEV="${DEV_ARG#device=}"
-        ${PY} scripts/train_sota_baselines.py --algo trackvla_pp --out "${OUT}" \
+        ${PY} scripts/run_official_trackvla.py --out "${OUT}" \
           --episodes "${EPS}" --episode-steps "${ST}" --seed "${SEED}" --device "${DEV}"
       ' _ "${PYTHON}" "${ckpt_tvla}" "${SOTA_RL_EPISODES}" "${SOTA_RL_STEPS}" "${seed}"
     fi

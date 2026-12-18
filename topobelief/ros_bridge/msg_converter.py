@@ -123,7 +123,6 @@ class HistoryRingBuffer:
         self.history_len = history_len
         self.cam_intrinsics = np.asarray(cam_intrinsics, dtype=np.float32)
         self._rgb: Deque[np.ndarray] = deque(maxlen=history_len)
-        self._depth: Deque[np.ndarray] = deque(maxlen=history_len)
         self._poses: Deque[np.ndarray] = deque(maxlen=history_len)
         self._target: Deque[np.ndarray] = deque(maxlen=history_len)
         self._valid: Deque[bool] = deque(maxlen=history_len)
@@ -133,7 +132,6 @@ class HistoryRingBuffer:
     def push(
         self,
         rgb: np.ndarray,
-        depth: np.ndarray,
         cam_pose: np.ndarray,
         observer_state: np.ndarray,
         target_state: np.ndarray,
@@ -148,7 +146,7 @@ class HistoryRingBuffer:
         - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
         - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
         """
-        H_img, W_img = depth.shape[-2], depth.shape[-1]
+        H_img, W_img = rgb.shape[-2], rgb.shape[-1]
         if dynamic_mask is None:
             if target_valid:
                 dynamic_mask = project_target_dynamic_mask(
@@ -162,7 +160,6 @@ class HistoryRingBuffer:
                 dynamic_mask = np.zeros((1, H_img, W_img), dtype=np.float32)
 
         self._rgb.append(np.asarray(rgb, dtype=np.float32))
-        self._depth.append(np.asarray(depth, dtype=np.float32))
         self._poses.append(np.asarray(cam_pose, dtype=np.float32))
         self._target.append(np.asarray(target_state, dtype=np.float32))
         self._valid.append(bool(target_valid))
@@ -196,7 +193,6 @@ class HistoryRingBuffer:
             )
         return ObservationHistory(
             rgb=torch.from_numpy(np.stack(list(self._rgb), axis=0)).unsqueeze(0),
-            depth=torch.from_numpy(np.stack(list(self._depth), axis=0)).unsqueeze(0),
             cam_poses=torch.from_numpy(np.stack(list(self._poses), axis=0)).unsqueeze(0),
             cam_intrinsics=torch.from_numpy(self.cam_intrinsics).unsqueeze(0),
             observer_state=torch.from_numpy(self._last_observer_state).unsqueeze(0),

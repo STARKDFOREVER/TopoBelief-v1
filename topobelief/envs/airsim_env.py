@@ -199,12 +199,10 @@ class AirSimTrackingEnv(BaseTrackingEnv):
         img_width: int = 128,
         dt: float = 0.1,
         episode_steps: int = 120,
-        max_depth: float = 20.0,
         collision_radius: float = 0.35,
         occluded_threshold: float = 0.05,
         scenario_types: Sequence[str] = SCENARIO_TYPES,
         use_safety_filter: bool = True,
-        mock_mode: bool = False,
         device: str = "cpu",
     ) -> None:
         self.host = host
@@ -221,12 +219,10 @@ class AirSimTrackingEnv(BaseTrackingEnv):
         self.img_width = img_width
         self.dt = dt
         self.episode_steps = episode_steps
-        self.max_depth = max_depth
         self.collision_radius = collision_radius
         self.occluded_threshold = occluded_threshold
         self.scenario_types = tuple(scenario_types)
         self.use_safety_filter = use_safety_filter
-        self.mock_mode = mock_mode
         self.device = torch.device(device)
 
         self.K_np = _compute_intrinsics(img_width, img_height, fov_deg)
@@ -234,11 +230,11 @@ class AirSimTrackingEnv(BaseTrackingEnv):
         self.safety_exec = DeterministicSafetyExecutor(safety_margin=collision_radius + 0.10)
 
         self.client: Any = None
-        if not self.mock_mode:
+        if True:
             if not HAS_AIRSIM:
                 raise RuntimeError(
                     "Python package 'airsim' is not installed. Install via `pip install airsim` "
-                    "(or Colosseum client), or set mock_mode=True for offline testing."
+                    "(or Colosseum client) and launch AirSim/Unreal Engine."
                 )
             self.client = airsim.MultirotorClient(ip=self.host, port=self.port)
             self.client.confirmConnection()
@@ -385,7 +381,6 @@ class AirSimTrackingEnv(BaseTrackingEnv):
 
         requests = [
             airsim.ImageRequest(self.camera_name, airsim.ImageType.Scene, False, False),
-            airsim.ImageRequest(self.camera_name, airsim.ImageType.DepthPerspective, True, False),
         ]
         if self.target_segmentation_id is not None:
             requests.append(
@@ -393,7 +388,7 @@ class AirSimTrackingEnv(BaseTrackingEnv):
             )
 
         responses = self.client.simGetImages(requests, vehicle_name=self.vehicle_name)
-        rgb_resp, depth_resp = responses[0], responses[1]
+        rgb_resp = responses[0]
 
         # Decode BGR/RGB uint8 -> float32 [3, H, W] in [0, 1]
         raw_rgb = np.frombuffer(rgb_resp.image_data_uint8, dtype=np.uint8)
@@ -402,19 +397,10 @@ class AirSimTrackingEnv(BaseTrackingEnv):
         if rgb_resp.height != self.img_height or rgb_resp.width != self.img_width:
             rgb_chw = _resize_bilinear_np(rgb_chw, self.img_height, self.img_width)
 
-        # Decode float32 depth -> [1, H, W] clipped to [0, max_depth]
-        raw_depth = np.asarray(depth_resp.image_data_float, dtype=np.float32).reshape(
-            depth_resp.height, depth_resp.width
-        )
-        raw_depth = np.clip(np.nan_to_num(raw_depth, nan=self.max_depth, posinf=self.max_depth), 0.0, self.max_depth)
-        if depth_resp.height != self.img_height or depth_resp.width != self.img_width:
-            raw_depth = _resize_bilinear_np(raw_depth, self.img_height, self.img_width)
-        depth_chw = raw_depth[None, :, :]
-
         # Optional segmentation mask
         seg_mask: Optional[np.ndarray] = None
-        if self.target_segmentation_id is not None and len(responses) > 2:
-            seg_resp = responses[2]
+        if self.target_segmentation_id is not None and len(responses) > 1:
+            seg_resp = responses[1]
             seg_img = np.frombuffer(seg_resp.image_data_uint8, dtype=np.uint8).reshape(
                 seg_resp.height, seg_resp.width, 3
             )
@@ -461,7 +447,7 @@ class AirSimTrackingEnv(BaseTrackingEnv):
 
         coll_info = self.client.simGetCollisionInfo(vehicle_name=self.vehicle_name)
         collided = bool(coll_info.has_collided)
-        return rgb_chw, depth_chw, T_WC, p_obs, v_obs, p_tgt, v_tgt, collided, seg_mask
+        return rgb_chw, T_WC, p_obs, v_obs, p_tgt, v_tgt, collided, seg_mask
 
     def _observe(self, collided: bool = False) -> Tuple[ObservationHistory, StepInfo]:
         """Execute `_observe`.
@@ -473,23 +459,12 @@ class AirSimTrackingEnv(BaseTrackingEnv):
         - 计算方法：基于解析式长方体/圆柱体 SDF 计算点或曲线到障碍物的最小有符号安全距离；利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码。
         """
         assert self._obstacles is not None and self._bufs is not None
-        if self.mock_mode:
-            assert self._p_obs is not None and self._v_obs is not None and self._p_tgt is not None and self._v_tgt is not None
-            T_WC_np, yaw = look_at_camera_pose(self._p_obs, self._p_tgt)
-            # Lightweight synthetic depth/RGB proxy in mock mode
-            dist = float(np.linalg.norm(self._p_tgt - self._p_obs))
-            depth_np = np.full((1, self.img_height, self.img_width), np.clip(dist, 0.5, self.max_depth), dtype=np.float32)
-            rgb_np = np.repeat((1.0 - depth_np / self.max_depth).clip(0.0, 1.0), 3, axis=0)
-            p_obs_np, v_obs_np = self._p_obs, self._v_obs
-            p_tgt_np, v_tgt_np = self._p_tgt, self._v_tgt
-            seg_mask = None
-        else:
-            rgb_np, depth_np, T_WC_np, p_obs_np, v_obs_np, p_tgt_np, v_tgt_np, live_coll, seg_mask = self._fetch_live_sensors()
-            collided = collided or live_coll
-            self._p_obs, self._v_obs = p_obs_np, v_obs_np
-            self._p_tgt, self._v_tgt = p_tgt_np, v_tgt_np
-            rel = p_tgt_np - p_obs_np
-            yaw = float(math.atan2(rel[1], rel[0]))
+        rgb_np, T_WC_np, p_obs_np, v_obs_np, p_tgt_np, v_tgt_np, live_coll, seg_mask = self._fetch_live_sensors()
+        collided = collided or live_coll
+        self._p_obs, self._v_obs = p_obs_np, v_obs_np
+        self._p_tgt, self._v_tgt = p_tgt_np, v_tgt_np
+        rel = p_tgt_np - p_obs_np
+        yaw = float(math.atan2(rel[1], rel[0]))
 
         p_obs_t = torch.from_numpy(p_obs_np).unsqueeze(0).to(self.device)
         v_obs_t = torch.from_numpy(v_obs_np).unsqueeze(0).to(self.device)
@@ -516,10 +491,13 @@ class AirSimTrackingEnv(BaseTrackingEnv):
         else:
             mask_np = np.zeros((1, self.img_height, self.img_width), dtype=np.float32)
 
-        tgt_state = torch.cat([p_tgt_t[0], v_tgt_t[0], torch.tensor([yaw], device=self.device)], dim=0)
+        tgt_state = (
+            torch.cat([p_tgt_t[0], v_tgt_t[0], torch.tensor([yaw], device=self.device)], dim=0)
+            if is_vis
+            else torch.zeros(7, dtype=torch.float32, device=self.device)
+        )
         entry = (
             torch.from_numpy(rgb_np).to(self.device),
-            torch.from_numpy(depth_np).to(self.device),
             torch.from_numpy(T_WC_np).to(self.device),
             tgt_state,
             torch.tensor(is_vis, dtype=torch.bool, device=self.device),
@@ -530,10 +508,9 @@ class AirSimTrackingEnv(BaseTrackingEnv):
             while len(buf) < self.history_len:
                 buf.append(item)
 
-        rgb_buf, depth_buf, pose_buf, tgt_buf, valid_buf, mask_buf = self._bufs
+        rgb_buf, pose_buf, tgt_buf, valid_buf, mask_buf = self._bufs
         history = ObservationHistory(
             rgb=torch.stack(list(rgb_buf), dim=0).unsqueeze(0),
-            depth=torch.stack(list(depth_buf), dim=0).unsqueeze(0),
             cam_poses=torch.stack(list(pose_buf), dim=0).unsqueeze(0),
             cam_intrinsics=self.K_t,
             observer_state=torch.cat(
@@ -570,12 +547,10 @@ class AirSimTrackingEnv(BaseTrackingEnv):
 
         if self.obstacle_map_path is not None and Path(self.obstacle_map_path).exists():
             boxes, cyls = self._load_obstacles_from_json(self.obstacle_map_path)
-        elif not self.mock_mode:
+        else:
             boxes, cyls = self._extract_unreal_obstacles()
             if len(boxes) == 0 and len(cyls) == 0:
                 boxes, cyls = self._scenario.boxes, self._scenario.cylinders
-        else:
-            boxes, cyls = self._scenario.boxes, self._scenario.cylinders
 
         self._obstacles = self._build_obstacle_primitives(boxes, cyls)
         self._p_obs = self._scenario.init_obs_pos.astype(np.float32).copy()
@@ -583,7 +558,7 @@ class AirSimTrackingEnv(BaseTrackingEnv):
         self._p_tgt = self._scenario.init_tgt_pos.astype(np.float32).copy()
         self._v_tgt = self._scenario.target_velocity_fn(0, self._p_tgt, self.dt).astype(np.float32)
 
-        if not self.mock_mode and self.client is not None and airsim is not None:
+        if self.client is not None and airsim is not None:
             self.client.reset()
             self.client.enableApiControl(True, vehicle_name=self.vehicle_name)
             self.client.armDisarm(True, vehicle_name=self.vehicle_name)
@@ -598,7 +573,7 @@ class AirSimTrackingEnv(BaseTrackingEnv):
             )
             self.client.takeoffAsync(vehicle_name=self.vehicle_name).join()
 
-        self._bufs = tuple(deque(maxlen=self.history_len) for _ in range(6))
+        self._bufs = tuple(deque(maxlen=self.history_len) for _ in range(5))
         return self._observe(collided=False)
 
     def step(self, decision: StrategicDecision) -> Tuple[ObservationHistory, StepInfo]:
@@ -630,51 +605,38 @@ class AirSimTrackingEnv(BaseTrackingEnv):
         vel_enu = (safe_next_np - self._p_obs) / max(self.dt, 1e-3)
         yaw_rad = float(decision.best_yaw[0, 0].item())
 
-        if self.mock_mode:
-            self._v_obs = vel_enu.astype(np.float32)
-            self._p_obs = safe_next_np.astype(np.float32)
+        assert self.client is not None and airsim is not None
+        vel_ned = enu_to_ned_pos(vel_enu)
+        # AirSim yaw is clockwise from North in degrees; ENU yaw is CCW from East
+        yaw_ned_deg = math.degrees(math.pi / 2.0 - yaw_rad)
+        z_ned = float(-safe_next_np[2])
+        self.client.moveByVelocityZAsync(
+            vx=float(vel_ned[0]),
+            vy=float(vel_ned[1]),
+            z=z_ned,
+            duration=float(self.dt),
+            drivetrain=airsim.DrivetrainType.MaxDegreeOfFreedom,
+            yaw_mode=airsim.YawMode(is_rate=False, yaw_or_rate=yaw_ned_deg),
+            vehicle_name=self.vehicle_name,
+        ).join()
+        # Optionally advance kinematic Unreal target actor if not using a second drone
+        if self.target_vehicle_name is None:
             assert self._p_tgt is not None
-            v_tgt = self._scenario.target_velocity_fn(self._step_idx, self._p_tgt, self.dt)
-            p_tgt = self._p_tgt + v_tgt * self.dt
-            self._p_tgt = p_tgt.astype(np.float32)
-            self._v_tgt = v_tgt.astype(np.float32)
-            # Analytical collision check in mock mode
-            seg = torch.stack([p_cur_t, safe_next_t], dim=1).unsqueeze(1)
-            min_d, _ = compute_curve_min_clearance(seg, self._obstacles, num_samples=16)
-            collided = bool(float(min_d.item()) < self.collision_radius)
-        else:
-            assert self.client is not None and airsim is not None
-            vel_ned = enu_to_ned_pos(vel_enu)
-            # AirSim yaw is clockwise from North in degrees; ENU yaw is CCW from East
-            yaw_ned_deg = math.degrees(math.pi / 2.0 - yaw_rad)
-            z_ned = float(-safe_next_np[2])
-            self.client.moveByVelocityZAsync(
-                vx=float(vel_ned[0]),
-                vy=float(vel_ned[1]),
-                z=z_ned,
-                duration=float(self.dt),
-                drivetrain=airsim.DrivetrainType.MaxDegreeOfFreedom,
-                yaw_mode=airsim.YawMode(is_rate=False, yaw_or_rate=yaw_ned_deg),
-                vehicle_name=self.vehicle_name,
-            ).join()
-            # Optionally advance kinematic Unreal target actor if not using a second drone
-            if self.target_vehicle_name is None:
-                assert self._p_tgt is not None
-                v_tgt_next = self._scenario.target_velocity_fn(self._step_idx, self._p_tgt, self.dt)
-                p_tgt_next = self._p_tgt + v_tgt_next * self.dt
-                t_ned = enu_to_ned_pos(p_tgt_next)
-                try:
-                    self.client.simSetObjectPose(
-                        self.target_object_name,
-                        airsim.Pose(
-                            airsim.Vector3r(float(t_ned[0]), float(t_ned[1]), float(t_ned[2])),
-                            airsim.to_quaternion(0.0, 0.0, 0.0),
-                        ),
-                        teleport=True,
-                    )
-                except Exception:
-                    pass
-            collided = False
+            v_tgt_next = self._scenario.target_velocity_fn(self._step_idx, self._p_tgt, self.dt)
+            p_tgt_next = self._p_tgt + v_tgt_next * self.dt
+            t_ned = enu_to_ned_pos(p_tgt_next)
+            try:
+                self.client.simSetObjectPose(
+                    self.target_object_name,
+                    airsim.Pose(
+                        airsim.Vector3r(float(t_ned[0]), float(t_ned[1]), float(t_ned[2])),
+                        airsim.to_quaternion(0.0, 0.0, 0.0),
+                    ),
+                    teleport=True,
+                )
+            except Exception:
+                pass
+        collided = False
 
         return self._observe(collided=collided)
 
@@ -687,7 +649,7 @@ class AirSimTrackingEnv(BaseTrackingEnv):
         - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
         - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；完成 AirSim NED 与 TopoBelief ENU 坐标系转换并同步仿真器观测/控制指令。
         """
-        if not self.mock_mode and self.client is not None:
+        if self.client is not None:
             try:
                 self.client.armDisarm(False, vehicle_name=self.vehicle_name)
                 self.client.enableApiControl(False, vehicle_name=self.vehicle_name)

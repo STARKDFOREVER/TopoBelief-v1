@@ -36,7 +36,6 @@ class ElasticTrackerROSEnv(BaseTrackingEnv):
         cam_intrinsics: np.ndarray,
         history_len: int = 4,
         rate_hz: float = 25.0,
-        max_depth: float = 20.0,
         episode_steps: int = 200,
         wait_timeout_s: float = 10.0,
     ) -> None:
@@ -50,7 +49,6 @@ class ElasticTrackerROSEnv(BaseTrackingEnv):
             cam_intrinsics=cam_intrinsics,
             history_len=history_len,
             rate_hz=rate_hz,
-            max_depth=max_depth,
             dummy_follow_mode=False,
         )
         self.rate_hz = rate_hz
@@ -71,13 +69,11 @@ class ElasticTrackerROSEnv(BaseTrackingEnv):
         while time.monotonic() - t0 < self.wait_timeout_s:
             if (
                 self.node._latest_rgb is not None
-                and self.node._latest_depth is not None
                 and self.node._latest_cam_pose is not None
                 and self.node._latest_obs_state is not None
             ):
                 self.node.buffer.push(
                     rgb=self.node._latest_rgb,
-                    depth=self.node._latest_depth,
                     cam_pose=self.node._latest_cam_pose,
                     observer_state=self.node._latest_obs_state,
                     target_state=self.node._latest_target_state,

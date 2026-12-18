@@ -97,7 +97,6 @@ class TopoBeliefDataset(Dataset):
         sl = slice(start_t, end_t + 1)
         return ObservationHistory(
             rgb=torch.from_numpy(ep["rgb"][sl].copy()),
-            depth=torch.from_numpy(ep["depth"][sl].copy()),
             cam_poses=torch.from_numpy(ep["cam_poses"][sl].copy()),
             cam_intrinsics=torch.from_numpy(ep["cam_intrinsics"].copy()),
             observer_state=torch.from_numpy(ep["observer_states"][end_t].copy()),
@@ -154,7 +153,6 @@ def _stack_histories(items: List[ObservationHistory]) -> ObservationHistory:
     """
     return ObservationHistory(
         rgb=torch.stack([x.rgb for x in items], dim=0),
-        depth=torch.stack([x.depth for x in items], dim=0),
         cam_poses=torch.stack([x.cam_poses for x in items], dim=0),
         cam_intrinsics=torch.stack([x.cam_intrinsics for x in items], dim=0),
         observer_state=torch.stack([x.observer_state for x in items], dim=0),

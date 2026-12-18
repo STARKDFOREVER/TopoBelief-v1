@@ -71,7 +71,6 @@ def _expand_history_for_scenarios(
 
     return ObservationHistory(
         rgb=_rep(history.rgb),
-        depth=_rep(history.depth),
         cam_poses=_rep(history.cam_poses),
         cam_intrinsics=_rep(history.cam_intrinsics),
         observer_state=_rep(history.observer_state),

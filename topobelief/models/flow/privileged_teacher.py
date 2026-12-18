@@ -19,7 +19,6 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from topobelief.core.geometry import unproject_grid_to_world_and_plucker
 from topobelief.core.registry import PRIVILEGED_TEACHER_REGISTRY
 from topobelief.core.types import ObservationHistory, ObstaclePrimitives
 from topobelief.models.flow.base import BasePrivilegedTeacher
@@ -62,9 +61,6 @@ class PrivilegedSceneTeacher(BasePrivilegedTeacher):
         num_cross_layers: int = 1,
         use_fourier_pos: bool = False,
         num_fourier_freqs: int = 6,
-        use_rgbd_points: bool = True,
-        rgbd_grid_size: int = 6,
-        max_depth: float = 20.0,
         visual_dim: Optional[int] = None,
         dropout: float = 0.0,
     ) -> None:
@@ -75,9 +71,6 @@ class PrivilegedSceneTeacher(BasePrivilegedTeacher):
         self.num_cross_layers = max(1, int(num_cross_layers))
         self.use_fourier_pos = bool(use_fourier_pos)
         self.num_fourier_freqs = int(num_fourier_freqs)
-        self.use_rgbd_points = bool(use_rgbd_points)
-        self.rgbd_grid_size = int(rgbd_grid_size)
-        self.max_depth = float(max_depth)
 
         pos_extra = 3 * 2 * self.num_fourier_freqs if self.use_fourier_pos else 0
         # 0: Box primitive [cx, cy, cz (+ Fourier), hx, hy, hz, sin(yaw), cos(yaw), log_vol]
@@ -90,13 +83,6 @@ class PrivilegedSceneTeacher(BasePrivilegedTeacher):
         # 1: Cylinder primitive [cx, cy, cz (+ Fourier), radius, half_h, log_vol]
         self.cyl_encoder = nn.Sequential(
             nn.Linear(6 + pos_extra, self.hidden_dim),
-            nn.LayerNorm(self.hidden_dim),
-            nn.GELU(),
-            nn.Linear(self.hidden_dim, self.hidden_dim),
-        )
-        # 2: Unprojected RGB-D 3D surface point [x, y, z (+ Fourier), r, g, b, depth_norm]
-        self.rgbd_point_encoder = nn.Sequential(
-            nn.Linear(7 + pos_extra, self.hidden_dim),
             nn.LayerNorm(self.hidden_dim),
             nn.GELU(),
             nn.Linear(self.hidden_dim, self.hidden_dim),
@@ -161,60 +147,6 @@ class PrivilegedSceneTeacher(BasePrivilegedTeacher):
         )
         self.out_norm = nn.LayerNorm(scene_dim)
 
-    def _encode_rgbd_history(
-        self,
-        history: ObservationHistory,
-        ref_origin: Optional[torch.Tensor] = None,
-    ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Unproject privileged multi-frame RGB-D into world-frame 3D colored surface tokens.
-
-        中文说明：
-        - 作用：实现 `PrivilegedSceneTeacher._encode_rgbd_history` 功能逻辑。
-        - 输入：`history` (ObservationHistory)、`ref_origin` (Optional[torch.Tensor])。
-        - 输出：`tuple[torch.Tensor, torch.Tensor]` 类型结果。
-        - 计算方法：利用相机内参与 SE(3) 外参将像素网格反投影为三维射线/Plücker 几何编码；在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
-        """
-        B, T, _, H_img, W_img = history.rgb.shape
-        G = self.rgbd_grid_size
-        device = history.rgb.device
-        dtype = history.rgb.dtype
-
-        # Static mask removes dynamic target pixels so teacher encodes static scene geometry
-        static_mask = (1.0 - history.dynamic_mask.to(dtype)).clamp(0.0, 1.0)
-        rgb_ds = F.interpolate(
-            history.rgb.reshape(B * T, 3, H_img, W_img), size=(G, G), mode="bilinear", align_corners=False
-        )
-        depth_ds = F.interpolate(
-            history.depth.reshape(B * T, 1, H_img, W_img), size=(G, G), mode="bilinear", align_corners=False
-        ).clamp(0.1, self.max_depth)
-        static_ds = F.interpolate(
-            static_mask.reshape(B * T, 1, H_img, W_img), size=(G, G), mode="area"
-        )
-
-        K_scaled = history.cam_intrinsics.clone()
-        K_scaled[:, 0, :] *= G / float(W_img)
-        K_scaled[:, 1, :] *= G / float(H_img)
-        K_exp = K_scaled[:, None].expand(B, T, 3, 3).reshape(B * T, 3, 3)
-        poses_flat = history.cam_poses.reshape(B * T, 4, 4)
-
-        pts_world, _ = unproject_grid_to_world_and_plucker(depth_ds, K_exp, poses_flat)
-        pts_world = pts_world.reshape(B, T * G * G, 3)
-        if ref_origin is not None:
-            pts_world = pts_world - ref_origin[:, None, :]
-
-        pts_enc = _fourier_encode_xyz(pts_world, self.num_fourier_freqs) if self.use_fourier_pos else pts_world
-        rgb_flat = rgb_ds.flatten(2).transpose(1, 2).reshape(B, T * G * G, 3)
-        depth_norm = (depth_ds.flatten(2).transpose(1, 2).reshape(B, T * G * G, 1)) / self.max_depth
-        pt_feat = torch.cat([pts_enc, rgb_flat, depth_norm], dim=-1)
-
-        pt_tok = self.rgbd_point_encoder(pt_feat) + self.type_embed(
-            torch.full((1,), 2, dtype=torch.long, device=device)
-        )
-        valid_depth = (depth_ds.reshape(B, T * G * G) < (self.max_depth - 0.25)) & (
-            static_ds.reshape(B, T * G * G) > 0.3
-        )
-        return pt_tok, valid_depth
-
     def encode_gt(
         self,
         gt_obstacles: Optional[ObstaclePrimitives] = None,
@@ -267,13 +199,6 @@ class PrivilegedSceneTeacher(BasePrivilegedTeacher):
             )
             token_parts.extend([box_tok, cyl_tok])
             mask_parts.extend([gt_obstacles.box_valid, gt_obstacles.cyl_valid])
-
-        if self.use_rgbd_points and history is not None:
-            B = history.rgb.shape[0]
-            device = history.rgb.device
-            pt_tok, pt_valid = self._encode_rgbd_history(history, ref_origin=ref_origin)
-            token_parts.append(pt_tok)
-            mask_parts.append(pt_valid)
 
         if privileged_visual_tokens is not None and self.visual_proj is not None:
             B = privileged_visual_tokens.shape[0]

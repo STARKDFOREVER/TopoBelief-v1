@@ -1,10 +1,10 @@
 defaults:
-  - model/jepa: dense_rgbd_jepa
+  - model/jepa: dinov2_lora
   - model/flow: stc_flow
   - model/probe: lipschitz_learned_anchor
   - model/planner: non_anticipative
   - train: stage1_teacher
-  - eval: dat_bench
+  - eval: airsim_bifurcation
   - _self_
 
 hydra:
@@ -16,14 +16,14 @@ seed: 42
 device: cuda
 
 data:
-  dir: data/episodes
+  dir: data/airsim_episodes
   history_len: 4
   future_horizon: 12
-  img_height: 128
-  img_width: 128
+  img_height: 224
+  img_width: 224
   max_boxes: 16
   max_cylinders: 8
-  batch_size: 8
+  batch_size: 16
   num_workers: 4
 
 checkpoints:

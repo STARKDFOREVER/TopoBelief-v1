@@ -49,17 +49,14 @@ class TopoBeliefROSNode:
         cam_intrinsics: np.ndarray,
         history_len: int = 4,
         rate_hz: float = 25.0,
-        max_depth: float = 20.0,
         dummy_follow_mode: bool = False,
     ) -> None:
         self.pipeline = pipeline
         self.rate_hz = rate_hz
-        self.max_depth = max_depth
         self.dummy_follow_mode = dummy_follow_mode
         self.buffer = HistoryRingBuffer(history_len=history_len, cam_intrinsics=cam_intrinsics)
 
         self._latest_rgb: Optional[np.ndarray] = None
-        self._latest_depth: Optional[np.ndarray] = None
         self._latest_cam_pose: Optional[np.ndarray] = None
         self._latest_obs_state: Optional[np.ndarray] = None
         self._latest_target_state: np.ndarray = np.zeros(7, dtype=np.float32)
@@ -68,8 +65,7 @@ class TopoBeliefROSNode:
         if HAS_ROSPY:
             rospy.init_node("topobelief_strategic_node", anonymous=False)
             rgb_topic = rospy.get_param("~rgb_topic", "/camera/rgb/image_raw")
-            depth_topic = rospy.get_param("~depth_topic", "/camera/depth/image_rect_raw")
-            cam_info_topic = rospy.get_param("~camera_info_topic", "/camera/depth/camera_info")
+            cam_info_topic = rospy.get_param("~camera_info_topic", "/camera/color/camera_info")
             odom_topic = rospy.get_param("~odom_topic", "/drone/odom")
             target_topic = rospy.get_param("~target_topic", "/target/odom_or_det")
             goal_topic = rospy.get_param("~goal_topic", "/topobelief/strategic_goal")
@@ -78,7 +74,6 @@ class TopoBeliefROSNode:
             self.pub_goal = rospy.Publisher(goal_topic, PoseStamped, queue_size=1)
             self.pub_traj = rospy.Publisher(traj_topic, NavPath, queue_size=1)
             rospy.Subscriber(rgb_topic, Image, self._cb_rgb, queue_size=1, buff_size=2**24)
-            rospy.Subscriber(depth_topic, Image, self._cb_depth, queue_size=1, buff_size=2**24)
             rospy.Subscriber(cam_info_topic, CameraInfo, self._cb_cam_info, queue_size=1)
             rospy.Subscriber(odom_topic, Odometry, self._cb_drone_odom, queue_size=1)
             rospy.Subscriber(target_topic, Odometry, self._cb_target_odom, queue_size=1)
@@ -113,30 +108,6 @@ class TopoBeliefROSNode:
         else:
             arr = arr[..., :3]
         self._latest_rgb = np.transpose(arr.astype(np.float32) / 255.0, (2, 0, 1))
-
-    def _cb_depth(self, msg) -> None:
-        """Execute `_cb_depth`.
-
-        中文说明：
-        - 作用：实现 `TopoBeliefROSNode._cb_depth` 功能逻辑。
-        - 输入：`msg`。
-        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
-        - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样。
-        """
-        enc = str(msg.encoding).upper()
-        if enc == "32FC1":
-            arr = np.frombuffer(msg.data, dtype=np.float32).reshape(msg.height, msg.width).copy()
-        else:
-            arr = (
-                np.frombuffer(msg.data, dtype=np.uint16)
-                .reshape(msg.height, msg.width)
-                .astype(np.float32)
-                * 1e-3
-            )
-        # Sanitize NaN/Inf/0 invalid depth pixels from RealSense or local_sensing GPU renderer
-        invalid = (~np.isfinite(arr)) | (arr <= 0.01)
-        arr[invalid] = self.max_depth
-        self._latest_depth = np.clip(arr, 0.05, self.max_depth)[None, :, :]
 
     def _cb_drone_odom(self, msg) -> None:
         """Execute `_cb_drone_odom`.
@@ -230,7 +201,6 @@ class TopoBeliefROSNode:
         """
         if (
             self._latest_rgb is None
-            or self._latest_depth is None
             or self._latest_cam_pose is None
             or self._latest_obs_state is None
         ):
@@ -238,7 +208,6 @@ class TopoBeliefROSNode:
 
         self.buffer.push(
             rgb=self._latest_rgb,
-            depth=self._latest_depth,
             cam_pose=self._latest_cam_pose,
             observer_state=self._latest_obs_state,
             target_state=self._latest_target_state,

@@ -1,6 +1,7 @@
-"""Section 4.4: Non-anticipative observation-branch planner, Action Expert, UNIQUE Executor, and SOTA baselines.
+"""Section 4.4: Non-anticipative observation-branch planner, Action Expert, UNIQUE Executor, and analytical baselines.
 
-§4.4 策略规划器与执行器子包导出：非预知分支评估、Action Expert、级联 MPC、SOTA 基线与消融模块。
+§4.4 策略规划器与执行器子包导出：非预知分支评估、Action Expert、级联 MPC 与解析基线/消融模块。
+（SOTA 学习与外部规划基线已迁移至 third_party/ 与 scripts/run_official_*.py 官方原型接口。）
 """
 
 from topobelief.models.planner.ablations import (
@@ -19,18 +20,6 @@ from topobelief.models.planner.baselines import (
 )
 from topobelief.models.planner.branch_evaluator import NonAnticipativeBranchEvaluator
 from topobelief.models.planner.candidate_gen import CandidateManeuverGenerator
-from topobelief.models.planner.sota_baselines_extra import (
-    BELTABeliefMPCBaseline,
-    EvaTrackerBaseline,
-    GCVATPolicyBaseline,
-    PeekabooWorldModelBaseline,
-    TrackVLAPPBaseline,
-)
-from topobelief.models.planner.sota_baselines import (
-    ElasticTrackerCorridorBaseline,
-    OcclusionAwareRLBaseline,
-    TDMPC2WorldModelBaseline,
-)
 from topobelief.models.planner.temporal_cascaded_mpc import (
     DecoupledSafetyPassthrough,
     TemporalCascadedMPCExecutor,
@@ -49,12 +38,4 @@ __all__ = [
     "OpenLoopExpectedEvaluator",
     "MyopicPursuitBaseline",
     "VisibilityGreedyBaseline",
-    "ElasticTrackerCorridorBaseline",
-    "TDMPC2WorldModelBaseline",
-    "OcclusionAwareRLBaseline",
-    "EvaTrackerBaseline",
-    "BELTABeliefMPCBaseline",
-    "GCVATPolicyBaseline",
-    "TrackVLAPPBaseline",
-    "PeekabooWorldModelBaseline",
 ]

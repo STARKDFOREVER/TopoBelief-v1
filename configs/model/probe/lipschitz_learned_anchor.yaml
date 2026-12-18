@@ -11,7 +11,6 @@ evidence:
   evidence_dim: 64
   surface_tol: 0.25
   max_depth: 20.0
-  use_depth: false               # Default: Pure-RGB frustum + ray-range + JEPA evidence
 
 name: lipschitz_curve_probe
 scene_dim: 128

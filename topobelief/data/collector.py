@@ -1,6 +1,6 @@
 """Stage 0 offline episode collector writing compressed .npz episode archives.
 
-Stage 0 四类三维遮挡/分叉场景的离线 .npz 轨迹与 RGB-D/位姿数据采集器。
+Stage 0 四类三维遮挡/分叉场景的离线 .npz 轨迹与 Pure-RGB/位姿数据采集器。
 """
 
 from __future__ import annotations
@@ -46,7 +46,6 @@ class TrajectoryCollector:
         self._cylinders = np.asarray(cylinders, dtype=np.float32).reshape(-1, 5)
         self._steps = {
             "rgb": [],
-            "depth": [],
             "cam_poses": [],
             "observer_states": [],
             "target_states": [],
@@ -57,7 +56,6 @@ class TrajectoryCollector:
     def add_step(
         self,
         rgb: np.ndarray,
-        depth: np.ndarray,
         cam_pose: np.ndarray,
         observer_state: np.ndarray,
         target_state: np.ndarray,
@@ -73,7 +71,6 @@ class TrajectoryCollector:
         - 计算方法：按输入参数执行对应的张量变换、状态更新或配置封装。
         """
         self._steps["rgb"].append(np.asarray(rgb, dtype=np.float32))
-        self._steps["depth"].append(np.asarray(depth, dtype=np.float32))
         self._steps["cam_poses"].append(np.asarray(cam_pose, dtype=np.float32))
         self._steps["observer_states"].append(np.asarray(observer_state, dtype=np.float32))
         self._steps["target_states"].append(np.asarray(target_state, dtype=np.float32))
@@ -99,7 +96,6 @@ class TrajectoryCollector:
             boxes=self._boxes,
             cylinders=self._cylinders,
             rgb=np.stack(self._steps["rgb"], axis=0),
-            depth=np.stack(self._steps["depth"], axis=0),
             cam_poses=np.stack(self._steps["cam_poses"], axis=0),
             observer_states=np.stack(self._steps["observer_states"], axis=0),
             target_states=np.stack(self._steps["target_states"], axis=0),

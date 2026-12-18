@@ -120,31 +120,22 @@ def _recv_exact(sock: socket.socket, nbytes: int) -> bytes:
     return bytes(buf)
 
 
-def _recv_packet(sock: socket.socket) -> Tuple[Dict[str, Any], Optional[np.ndarray], Optional[np.ndarray]]:
-    """Receive JSON header followed by optional raw float32 RGB & Depth binary blobs.
-
-    中文说明：
-    - 作用：实现 `_recv_packet` 功能逻辑。
-    - 输入：`sock` (socket.socket)。
-    - 输出：`Tuple[Dict[str, Any], Optional[np.ndarray], Optional[np.ndarray]]` 类型结果。
-    - 计算方法：在 [0, 1] 时间区间上对耦合流速度场执行 OT-CFM 数值积分/插值采样；通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
-    """
+def _recv_packet(sock: socket.socket) -> Tuple[Dict[str, Any], Optional[np.ndarray]]:
+    """Receive JSON header followed by optional raw RGB binary blob (Pure-RGB protocol)."""
     hdr_len = struct.unpack("!I", _recv_exact(sock, 4))[0]
     header = json.loads(_recv_exact(sock, hdr_len).decode("utf-8"))
 
     rgb_arr: Optional[np.ndarray] = None
-    depth_arr: Optional[np.ndarray] = None
     if header.get("rgb_bytes", 0) > 0:
         h, w = int(header["img_height"]), int(header["img_width"])
         raw_rgb = _recv_exact(sock, int(header["rgb_bytes"]))
         rgb_arr = np.frombuffer(raw_rgb, dtype=np.uint8).reshape(h, w, 3).astype(np.float32) / 255.0
         rgb_arr = np.transpose(rgb_arr, (2, 0, 1))  # [3, H, W]
+    # Drain any legacy depth_bytes if an older supervisor still sends them, without exposing depth
     if header.get("depth_bytes", 0) > 0:
-        h, w = int(header["img_height"]), int(header["img_width"])
-        raw_depth = _recv_exact(sock, int(header["depth_bytes"]))
-        depth_arr = np.frombuffer(raw_depth, dtype=np.float32).reshape(1, h, w).copy()
+        _recv_exact(sock, int(header["depth_bytes"]))
 
-    return header, rgb_arr, depth_arr
+    return header, rgb_arr
 
 
 class WebotsDATTrackingEnv(BaseTrackingEnv):
@@ -172,7 +163,6 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
         img_width: int = 128,
         dt: float = 0.08,
         episode_steps: int = 100,
-        max_depth: float = 20.0,
         collision_radius: float = 0.35,
         occluded_threshold: float = 0.05,
         scenario_types: Sequence[str] = SCENARIO_TYPES,
@@ -183,13 +173,14 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
         self.host = host
         self.port = port
         self.mode = mode.lower()
+        if self.mode != "tcp":
+            raise ValueError("WebotsDATTrackingEnv only supports live mode='tcp'; mock mode has been removed.")
         self.num_distractors = num_distractors
         self.history_len = history_len
         self.img_height = img_height
         self.img_width = img_width
         self.dt = dt
         self.episode_steps = episode_steps
-        self.max_depth = max_depth
         self.collision_radius = collision_radius
         self.occluded_threshold = occluded_threshold
         self.scenario_types = tuple(scenario_types)
@@ -241,8 +232,7 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
             sock.close()
             raise ConnectionError(
                 f"Failed to connect to Webots DAT Supervisor at {self.host}:{self.port} ({exc}). "
-                "Start sim/webots/worlds/topobelief_dat_urban.wbt first, or run offline with "
-                "`eval.env_type=synthetic` or `eval.webots_dat.mode=mock`."
+                "Start sim/webots/worlds/topobelief_dat_urban.wbt first."
             ) from exc
         self._sock = sock
 
@@ -328,36 +318,9 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
             cyl_valid=cyl_valid,
         )
 
-    def _update_mock_distractors(self, t_sec: float, seed_val: int) -> None:
-        """Execute `_update_mock_distractors`.
-
-        中文说明：
-        - 作用：实现 `WebotsDATTrackingEnv._update_mock_distractors` 功能逻辑。
-        - 输入：`t_sec` (float)、`seed_val` (int)。
-        - 输出：无返回值（原地更新状态、写入文件或完成断言校验）。
-        - 计算方法：通过本地 TCP 协议与 Webots Supervisor 交互同步观测、奖励及动作指令。
-        """
-        if self._p_tgt is None or self.num_distractors <= 0:
-            return
-        pos = []
-        for idx in range(self.num_distractors):
-            phase = 0.7 * idx + 0.13 * seed_val
-            # DAT distractors weave across the target's lateral corridor
-            offset = np.array(
-                [
-                    1.2 * math.cos(0.45 * t_sec + phase),
-                    2.0 * math.sin(0.65 * t_sec + phase),
-                    0.0,
-                ],
-                dtype=np.float32,
-            )
-            pos.append(self._p_tgt + offset)
-        self._distractor_positions = np.stack(pos, axis=0)
-
     def _package_observation(
         self,
         rgb_np: np.ndarray,
-        depth_np: np.ndarray,
         T_WC_np: np.ndarray,
         p_obs_np: np.ndarray,
         v_obs_np: np.ndarray,
@@ -400,10 +363,13 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
             if is_vis
             else np.zeros((1, self.img_height, self.img_width), dtype=np.float32)
         )
-        tgt_state = torch.cat([p_tgt_t[0], v_tgt_t[0], torch.tensor([yaw], device=self.device)], dim=0)
+        tgt_state = (
+            torch.cat([p_tgt_t[0], v_tgt_t[0], torch.tensor([yaw], device=self.device)], dim=0)
+            if is_vis
+            else torch.zeros(7, dtype=torch.float32, device=self.device)
+        )
         entry = (
             torch.from_numpy(rgb_np).to(self.device),
-            torch.from_numpy(depth_np).to(self.device),
             torch.from_numpy(T_WC_np).to(self.device),
             tgt_state,
             torch.tensor(is_vis, dtype=torch.bool, device=self.device),
@@ -414,10 +380,9 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
             while len(buf) < self.history_len:
                 buf.append(item)
 
-        rgb_buf, depth_buf, pose_buf, tgt_buf, valid_buf, mask_buf = self._bufs
+        rgb_buf, pose_buf, tgt_buf, valid_buf, mask_buf = self._bufs
         history = ObservationHistory(
             rgb=torch.stack(list(rgb_buf), dim=0).unsqueeze(0),
-            depth=torch.stack(list(depth_buf), dim=0).unsqueeze(0),
             cam_poses=torch.stack(list(pose_buf), dim=0).unsqueeze(0),
             cam_intrinsics=self.K_t,
             observer_state=torch.cat(
@@ -452,22 +417,7 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
         self._scenario = build_scenario(sc_name, seed_val)
         self._seed_val = seed_val
         self._step_idx = 0
-        self._bufs = tuple(deque(maxlen=self.history_len) for _ in range(6))
-
-        if self.mode == "mock":
-            self._obstacles = self._build_obstacle_primitives(self._scenario.boxes, self._scenario.cylinders)
-            self._p_obs = self._scenario.init_obs_pos.astype(np.float32).copy()
-            self._v_obs = np.zeros(3, dtype=np.float32)
-            self._p_tgt = self._scenario.init_tgt_pos.astype(np.float32).copy()
-            self._v_tgt = self._scenario.target_velocity_fn(0, self._p_tgt, self.dt).astype(np.float32)
-            self._update_mock_distractors(0.0, seed_val)
-            T_WC_np, yaw = look_at_camera_pose(self._p_obs, self._p_tgt)
-            dist = float(np.linalg.norm(self._p_tgt - self._p_obs))
-            depth_np = np.full((1, self.img_height, self.img_width), np.clip(dist, 0.5, self.max_depth), dtype=np.float32)
-            rgb_np = np.repeat((1.0 - depth_np / self.max_depth).clip(0.0, 1.0), 3, axis=0)
-            return self._package_observation(
-                rgb_np, depth_np, T_WC_np, self._p_obs, self._v_obs, self._p_tgt, self._v_tgt, yaw, collided=False
-            )
+        self._bufs = tuple(deque(maxlen=self.history_len) for _ in range(5))
 
         if self._sock is None:
             self._connect()
@@ -486,7 +436,7 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
                 "num_distractors": self.num_distractors,
             },
         )
-        hdr, rgb_np, depth_np = _recv_packet(self._sock)
+        hdr, rgb_np = _recv_packet(self._sock)
         raw_b = np.asarray(hdr.get("boxes", self._scenario.boxes.tolist()), dtype=np.float32)
         boxes = raw_b.reshape(-1, raw_b.shape[-1]) if raw_b.size > 0 else np.zeros((0, 7), dtype=np.float32)
         cyls = np.asarray(hdr.get("cylinders", self._scenario.cylinders.tolist()), dtype=np.float32).reshape(-1, 5)
@@ -501,11 +451,8 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
         yaw = float(hdr["obs_yaw"])
         if rgb_np is None:
             rgb_np = np.zeros((3, self.img_height, self.img_width), dtype=np.float32)
-        if depth_np is None:
-            depth_np = np.full((1, self.img_height, self.img_width), self.max_depth, dtype=np.float32)
         return self._package_observation(
             rgb_np,
-            depth_np,
             T_WC_np,
             self._p_obs,
             self._v_obs,
@@ -543,23 +490,6 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
         v_tgt_cmd = self._scenario.target_velocity_fn(self._step_idx, self._p_tgt, self.dt)
         p_tgt_cmd = self._p_tgt + v_tgt_cmd * self.dt
 
-        if self.mode == "mock":
-            self._v_obs = ((safe_next_np - self._p_obs) / max(self.dt, 1e-3)).astype(np.float32)
-            self._p_obs = safe_next_np.astype(np.float32)
-            self._p_tgt = p_tgt_cmd.astype(np.float32)
-            self._v_tgt = v_tgt_cmd.astype(np.float32)
-            self._update_mock_distractors(self._step_idx * self.dt, self._seed_val)
-            seg = torch.stack([p_cur_t, safe_next_t], dim=1).unsqueeze(1)
-            min_d, _ = compute_curve_min_clearance(seg, self._obstacles, num_samples=16)
-            collided = bool(float(min_d.item()) < self.collision_radius)
-            T_WC_np, yaw = look_at_camera_pose(self._p_obs, self._p_tgt)
-            dist = float(np.linalg.norm(self._p_tgt - self._p_obs))
-            depth_np = np.full((1, self.img_height, self.img_width), np.clip(dist, 0.5, self.max_depth), dtype=np.float32)
-            rgb_np = np.repeat((1.0 - depth_np / self.max_depth).clip(0.0, 1.0), 3, axis=0)
-            return self._package_observation(
-                rgb_np, depth_np, T_WC_np, self._p_obs, self._v_obs, self._p_tgt, self._v_tgt, yaw, collided=collided
-            )
-
         assert self._sock is not None
         _send_packet(
             self._sock,
@@ -572,7 +502,7 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
                 "dt": self.dt,
             },
         )
-        hdr, rgb_np, depth_np = _recv_packet(self._sock)
+        hdr, rgb_np = _recv_packet(self._sock)
         self._p_obs = np.asarray(hdr["obs_pos"], dtype=np.float32)
         self._v_obs = np.asarray(hdr["obs_vel"], dtype=np.float32)
         self._p_tgt = np.asarray(hdr["tgt_pos"], dtype=np.float32)
@@ -583,11 +513,8 @@ class WebotsDATTrackingEnv(BaseTrackingEnv):
         yaw = float(hdr["obs_yaw"])
         if rgb_np is None:
             rgb_np = np.zeros((3, self.img_height, self.img_width), dtype=np.float32)
-        if depth_np is None:
-            depth_np = np.full((1, self.img_height, self.img_width), self.max_depth, dtype=np.float32)
         return self._package_observation(
             rgb_np,
-            depth_np,
             T_WC_np,
             self._p_obs,
             self._v_obs,
