@@ -20,3 +20,6 @@ Thumbs.db
 
 # Runtime logs
 *.log
+
+__pycache__/
+*.py[cod]
